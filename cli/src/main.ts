@@ -26,7 +26,7 @@ const VERB_ROWS = Object.values(VERBS as Record<VerbName, Verb>)
   .flatMap((verb) => verb.cli.map((c) => row(c.usage, c.does)))
   .join('\n');
 
-const HELP = `tobos ${VERSION}: the command line of Tobos, the office suite your coding agent works in.
+const HELP = `tobos ${VERSION}: the command line of Tobos, the tools wired for the AI you use.
 
 Account
 ${row('tobos login [--server URL] [--ref ID]', 'connect this machine: prints an address for the person to open and approve (logging in, or signing up, there); run it again once they did; --ref: the one in the tobos.ai/start address they gave you')}
@@ -77,7 +77,7 @@ ${row('tobos mail discard <draft>', 'delete a draft')}
 ${row('tobos mail send <draft>', 'ask to send it: it waits for the person’s Send on Mail’s page, and goes from their address')}
 A code, password reset or sign-in link is withheld: the person reads it themselves.
 
-The skills (what your harness reads to know Tobos without this help: tobos-present for decks,
+The skills (what your AI reads to know Tobos without this help: tobos-present for decks,
 tobos-mail for Mail)
   tobos skill install                         put them where Claude Code, Codex, OpenCode and
                                               others read skills; later CLIs keep them up to date
