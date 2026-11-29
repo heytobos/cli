@@ -54,6 +54,43 @@ describe('tobos', () => {
     expect(run(['help']).stdout).not.toContain('--presenter');
   });
 
+  it('prints the deck’s page at once, its share link waited for a moment at most, from a server that never answers (TOB-574)', async () => {
+    // A server that takes every request and answers none.
+    const server = createServer(() => {});
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const id = '0d4b7a62-8f5e-4c1b-9a3e-2f6c8d1e5b70';
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const started = Date.now();
+    try {
+      const { stdout } = await promisify(execFile)(
+        'node',
+        [main, 'open', '--deck', id, '--print', '--json'],
+        {
+          env: {
+            ...process.env,
+            HOME: config,
+            CLAUDE_CONFIG_DIR: '',
+            XDG_CONFIG_HOME: config,
+            TOBOS_SERVER: origin,
+            TOBOS_TOKEN: 'tobos_test',
+          },
+          timeout: 15_000,
+        },
+      );
+      // The page, and no word of a link it couldn't learn.
+      expect(JSON.parse(stdout)).toEqual({
+        url: `${origin}/${id}`,
+        opened: false,
+        pushed: false,
+        problems: [],
+      });
+      expect(Date.now() - started).toBeLessThan(6_000);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 20_000);
+
   it('says when the server names a newer CLI: once on stderr, or in the --json result', async () => {
     const server = createServer((_, response) => {
       response.writeHead(200, { 'content-type': 'application/json', 'tobos-latest-cli': '0.2.0' });

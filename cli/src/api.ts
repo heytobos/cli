@@ -28,6 +28,11 @@ export interface ApiOptions {
    * token may go there too (mail.ts).
    */
   mail?: boolean;
+  /**
+   * The most milliseconds the request and its answer may take, for one a command can do without
+   * (`open`'s share link): past it, it fails as an unreachable server does.
+   */
+  timeoutMs?: number;
 }
 
 export async function api<T = Record<string, unknown>>(
@@ -102,6 +107,7 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
       headers,
       body,
       duplex: 'half',
+      ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
     } as RequestInit);
   } catch (error) {
     throw new CliError(

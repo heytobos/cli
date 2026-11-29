@@ -49,7 +49,10 @@ interface DeckInfo {
   /** The folder it is in, by its path from the root: of the person's own decks only. */
   folder?: string;
   rev: string | null;
+  /** Its page, which opens for its owner and the people on it alone. */
   url: string;
+  /** Its share link, for anyone who has it, no account needed; null while it is off. */
+  shareLink?: string | null;
   scenes: { id: string; beats: string[] }[];
   /** Its outline, which Tobos holds apart from its files. */
   outline?: Outline;
@@ -253,6 +256,17 @@ function aboutDeck(d: DeckInfo): string {
   return notes.length ? `  (${notes.join('; ')})` : '';
 }
 
+/**
+ * A deck's share link as `ls` and `open` say it, under its line: the link for anyone who has it,
+ * no account needed, or that it is off. Nothing from a server from before, which gives none.
+ */
+function linkLine(shareLink: string | null | undefined): string {
+  if (shareLink === undefined) return '';
+  return shareLink
+    ? `\n      share link, for people without an account: ${shareLink}`
+    : '\n      share link: off (the person turns it on under Share, on the deck’s page)';
+}
+
 // ─── Folders ────────────────────────────────────────────────────────────────
 
 /** A folder's path as a prefix of what is in it: none for the root. */
@@ -289,7 +303,8 @@ export async function ls(out: Output, args: Args) {
   const { decks, themes = [] } = await api<{ decks: DeckInfo[]; themes?: DeckInfo[] }>(
     '/api/decks',
   );
-  const line = (d: DeckInfo) => `${d.id}  ${inFolder(d.folder ?? '/')}${d.title}${aboutDeck(d)}`;
+  const line = (d: DeckInfo) =>
+    `${d.id}  ${inFolder(d.folder ?? '/')}${d.title}${aboutDeck(d)}${linkLine(d.shareLink)}`;
   out.result({ decks, themes }, () =>
     [
       decks.length === 0
@@ -1017,8 +1032,30 @@ export async function open(out: Output, args: Args) {
   const { pushed, problems } = await pushIfChanged(out, id);
   const url = `${settings().server}/${id}`;
   const full = position ? `${url}#${position}` : url;
+  const shareLink = await shareLinkOf(id);
   const opened = !args.values.print && (await openUrl(full));
-  out.result({ url: full, opened, pushed, problems }, () => full);
+  // The URL alone on stdout, as before, for whoever reads it from there; the link beside it.
+  if (shareLink !== undefined) out.note(linkLine(shareLink).trim());
+  out.result(
+    { url: full, opened, pushed, problems, ...(shareLink !== undefined && { shareLink }) },
+    () => full,
+  );
+}
+
+/** How long `open` waits for the deck's share link before it gives the page without it. */
+const SHARE_LINK_WAIT_MS = 2_000;
+
+/**
+ * The deck's share link, null while it is off, as `read` gives it; undefined where the deck's
+ * info doesn't say (a server from before, or a deck the person may only view), or doesn't within
+ * SHARE_LINK_WAIT_MS: the page's URL waits for it no longer.
+ */
+async function shareLinkOf(id: string): Promise<string | null | undefined> {
+  try {
+    return (await api<DeckInfo>(`/api/decks/${id}`, { timeoutMs: SHARE_LINK_WAIT_MS })).shareLink;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Outside a deck: the person's decks, in Tobos, where they log in at /login if they aren't. */

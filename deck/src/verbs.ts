@@ -104,7 +104,7 @@ const CHANGESET_SCHEMA = {
 
 export const VERBS = {
   list: {
-    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow. Each with its title, the person’s level on it and whose it is, whether it is View only (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos, and, for the person’s own, its folder. With a path, what that folder holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
+    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow. Each with its title, the person’s level on it and whose it is, whether it is View only (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for the person’s own, its folder. With a path, what that folder holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
     input: { properties: { path: { type: 'string', description: FOLDER_PATH } }, required: [] },
     cli: [
       {
@@ -114,7 +114,7 @@ export const VERBS = {
     ],
   },
   read: {
-    does: 'A deck’s files at a version, its latest unless another is named, with that version, `rev`, to write on; and its outline as it is now, its chapters and scenes in order, which Tobos holds, not a file, with the scene files it doesn’t place.',
+    does: 'A deck’s files at a version, its latest unless another is named, with that version, `rev`, to write on; and its outline as it is now, its chapters and scenes in order, which Tobos holds, not a file, with the scene files it doesn’t place. And its page (`url`), which opens for its owner and the people on it alone, and its share link (`shareLink`), for anyone who has it, no account needed, or null while it is off; the person turns that on or off on the deck’s page.',
     input: {
       properties: {
         paths: {
@@ -200,7 +200,7 @@ export const VERBS = {
       },
       required: ['title'],
     },
-    chat: 'Gives the deck’s id, its first version, `rev`, its files, and its address in Tobos.',
+    chat: 'Gives the deck’s id, its first version, `rev`, its files, its address in Tobos, and its share link, off (`null`) until the person turns it on, on the deck’s page.',
     cli: [
       {
         usage: 'tobos new "Title" [--theme <name>] [--dir dir]',
