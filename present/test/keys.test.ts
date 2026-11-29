@@ -19,6 +19,11 @@ describe('the one key map', () => {
       Array(3).fill('next'),
     );
     expect(['ArrowLeft', 'PageUp'].map((k) => action(press(k)))).toEqual(Array(2).fill('prev'));
+    // Space on a focused button presses it.
+    const button = {
+      closest: (s: string) => (s.includes('button') ? {} : null),
+    } as unknown as Element;
+    expect(action(press(' ', { target: button }))).toBeNull();
     expect([action(press('ArrowDown')), action(press('ArrowUp'))]).toEqual([
       'next-scene',
       'prev-scene',

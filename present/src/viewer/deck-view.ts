@@ -18,6 +18,7 @@ import { settled } from './ready.ts';
 import { introduceAudience } from './screens.ts';
 import { joinWindows, type BeatRef } from './windows.ts';
 import { shareBar } from './share-bar.ts';
+import { captions } from './captions.ts';
 import { onSwipe, onTap } from './taps.ts';
 
 /**
@@ -32,6 +33,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   if (view === 'audience' || render) document.documentElement.classList.add('tobos-no-cursor');
 
   let sync: ReturnType<typeof joinWindows> | null = null;
+  /** A share link's captions, which hear each move. */
+  let caption: { moved: () => void } | undefined;
   /** A share link's bar, which hears each move to mark the scene on stage. */
   let bar: ReturnType<typeof shareBar> | undefined;
   let currentRev = config.rev;
@@ -46,6 +49,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     // A render lands on end states anyway; as a still view, it keeps loops at their start too.
     still: render,
     onMove: (position) => {
+      caption?.moved();
       bar?.moved();
       const hash = formatHash(player.outline, position);
       showHash(hash);
@@ -240,6 +244,12 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       go: (scene) => void player.go({ scene, beat: 0 }),
       goTo: (scene, beat) => void player.go({ scene, beat }),
       load: (scene) => player.load(scene),
+    });
+  if (config.shared)
+    caption = captions(root, config.shared.captions ?? {}, {
+      scenes: () => player.manifest.chapters.flatMap((c) => c.scenes),
+      scene: () => player.position?.scene,
+      step: (delta) => player.step(delta),
     });
   follow(
     config,

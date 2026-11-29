@@ -267,6 +267,50 @@ select.input {
   font-style: normal;
   letter-spacing: 0;
 }
+/* Quiet tabs: a panel's own, under the page's tabs (a scene's Notes and Caption): an icon and a
+   word in sentence case, the current one marked in ink, not red, so two rows of tabs don't
+   compete. The row they sit on draws the line under them. */
+.tabs-quiet {
+  gap: var(--s5);
+  border-bottom: 0;
+}
+.tabs-quiet > :is(button, a) {
+  gap: var(--s2);
+  height: 44px;
+  color: var(--ink-3);
+  font: 300 var(--text-ui) / 1 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.tabs-quiet > :is([aria-selected='true'], [aria-current]:not([aria-current='false'])) {
+  border-bottom-color: var(--ink);
+}
+
+/* ---- tooltip (tooltip.ts): a few words on the menu's surface, under what the pointer rests on,
+   taking no pointer: 4px by 8px round its words, a key 8px after them. */
+.tooltip {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: min(520px, calc(100vw - 24px));
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 300 var(--text-small) / 1.4 var(--sans);
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+.tooltip kbd {
+  flex-shrink: 0;
+  padding: 0 var(--s1);
+  border: 1px solid var(--line);
+  color: var(--ink-3);
+  font: 400 var(--text-small) / 1.4 var(--mono);
+}
 
 /* ---- menu: one popover for every menu; in a narrow window, a sheet from the foot */
 .menu {

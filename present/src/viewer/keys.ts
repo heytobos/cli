@@ -102,8 +102,10 @@ export function action(event: KeyboardEvent, arranging = false): Action | null {
     // step beats, so a presenter's goes through every one.
     case 'ArrowRight':
     case 'PageDown':
-    case ' ':
       return 'next';
+    // Space presses a focused button, as everywhere; elsewhere it steps.
+    case ' ':
+      return target?.closest?.(PRESSED) ? null : 'next';
     case 'ArrowLeft':
     case 'PageUp':
       return 'prev';

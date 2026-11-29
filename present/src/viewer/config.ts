@@ -40,7 +40,11 @@ export interface ViewerConfig {
    * its PDF to download (`pdf`, where the server makes them). Never presented, never in sync with
    * another window.
    */
-  shared?: { pdf?: string };
+  shared?: {
+    pdf?: string;
+    /** The deck's captions, by scene id, which the link shows under the slide (captions.ts). */
+    captions?: Record<string, string>;
+  };
 }
 
 /** The view the URL asks for. A share link is only ever clicked through, or printed. */
