@@ -336,14 +336,13 @@ html.tobos-print .tobos-page {
   gap: var(--s2);
   min-width: 0;
 }
-/* Its title over two lines, never cut short with an ellipsis; other rows' a little muted. */
+/* Its title on one line, cut short with an ellipsis, so the dots that come in on the row pointed at
+   take their room from it and the row keeps its height; other rows' a little muted. */
 .tobos-contents .tobos-title {
   min-width: 0;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: color-mix(in srgb, var(--ink) 70%, transparent);
   font-weight: 300;
   line-height: 1.35;
