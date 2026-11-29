@@ -396,6 +396,15 @@ html.tobos-print .tobos-page {
 .tobos-contents-row:not(.tobos-here, .tobos-pointed, :has(:focus-visible)) .tobos-contents-steps {
   display: none;
 }
+/* The step the arrows reach, read out, not seen. */
+.tobos-contents-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* The list's foot fades while there is more below, so a row cut at the edge isn't read as the end. */
 .tobos-contents-chapters::after {
   content: '';

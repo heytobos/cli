@@ -36,6 +36,8 @@ export function shareBar(
     fullscreen = fullscreenButton(toggleFullscreen);
     left.append(fullscreen.element);
   }
+  // Its own, between its buttons too: a tap there never steps the deck (taps.ts).
+  for (const b of bars) b.dataset.interactive = '';
   root.append(...bars);
 
   let timer = 0;
@@ -49,6 +51,52 @@ export function shareBar(
   show();
   root.addEventListener('pointermove', show);
   root.addEventListener('pointerdown', show);
+  // A tap on a faded bar, which lets the pointer through to the stage, only wakes it: not the
+  // stage's tap under it, which would step the deck (taps.ts), nor a press of the button it lands on
+  // once shown, whose click the touch's end cancels. A mouse shows the bar on its way there.
+  let waking: number | null = null;
+  let hush = false;
+  const wake = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return;
+    const faded = bars.find((b) => {
+      const r = b.getBoundingClientRect();
+      const over =
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      return over && getComputedStyle(b).pointerEvents === 'none';
+    });
+    if (!faded) return;
+    waking = e.pointerId;
+    hush = e.pointerType === 'touch';
+    e.stopPropagation();
+    show();
+  };
+  const woken = (e: PointerEvent) => {
+    if (e.pointerId !== waking) return;
+    waking = null;
+    e.stopPropagation();
+    // A pen's click comes with its release, in this task; a touch's after its end (hushed).
+    if (e.pointerType === 'touch') return;
+    const swallow = (click: Event) => {
+      click.preventDefault();
+      click.stopPropagation();
+    };
+    window.addEventListener('click', swallow, { capture: true, once: true });
+    window.setTimeout(() => window.removeEventListener('click', swallow, true));
+  };
+  const unwake = (e: PointerEvent) => {
+    if (e.pointerId === waking) waking = null;
+  };
+  const hushed = (e: TouchEvent) => {
+    if (!hush || e.touches.length) return;
+    hush = false;
+    if (e.type === 'touchend') e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener('pointerdown', wake, true);
+  window.addEventListener('pointerup', woken, true);
+  window.addEventListener('pointercancel', unwake, true);
+  window.addEventListener('touchend', hushed, { capture: true, passive: false });
+  window.addEventListener('touchcancel', hushed, true);
   // The keys in either half show the whole bar, as a video player's controls do, while the focus is
   // in it; a click's focus leaves it to fade as before.
   const focusIn = (e: FocusEvent) => {
@@ -86,6 +134,11 @@ export function shareBar(
       window.clearTimeout(timer);
       root.removeEventListener('pointermove', show);
       root.removeEventListener('pointerdown', show);
+      window.removeEventListener('pointerdown', wake, true);
+      window.removeEventListener('pointerup', woken, true);
+      window.removeEventListener('pointercancel', unwake, true);
+      window.removeEventListener('touchend', hushed, true);
+      window.removeEventListener('touchcancel', hushed, true);
       fullscreen?.dispose();
       contents.dispose();
       for (const b of bars) b.remove();

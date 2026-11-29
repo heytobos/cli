@@ -78,7 +78,11 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   list.hidden = true;
   const chapters = document.createElement('div');
   chapters.className = 'tobos-contents-chapters';
-  list.append(chapters);
+  // The step the arrows reach on a row, read out: the preview and its dot are only seen.
+  const live = document.createElement('div');
+  live.className = 'tobos-contents-live';
+  live.setAttribute('aria-live', 'polite');
+  list.append(chapters, live);
 
   // A row's slide, beside the list: titles don't say what a slide looks like. Not chrome, whose
   // tokens and white words a slide inside it would take as its own.
@@ -182,7 +186,14 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     const host = rowOf(i)?.querySelector<HTMLElement>('.tobos-contents-steps');
     if (!s && host) {
       const beats = deck.manifest().chapters.flatMap((c) => c.scenes)[i]?.beats ?? [];
-      s = strip(host, [...beats], (k) => pickAt(i, k));
+      s = strip(
+        host,
+        [...beats],
+        (k) => pickAt(i, k),
+        // Beside a preview, it shows the step the turn brought in; a sheet has none, and a tap on
+        // the row then goes to the scene's start, as before.
+        (k) => sheet || showStep(i, k),
+      );
       strips.set(i, s);
       paintStrip(i);
     }
@@ -217,7 +228,10 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     pointed?.classList.remove('tobos-pointed');
     row?.classList.add('tobos-pointed');
     pointed = row;
-    if (i >= 0) stripOf(i);
+    if (i < 0) return;
+    stripOf(i);
+    // A page a chevron turned to is the row's while it is pointed at: the others go back to theirs.
+    for (const [j, s] of strips) if (j !== i) s.reset();
   };
 
   /** The list's foot fades while there is more below. */
@@ -272,10 +286,10 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       const foot = document.createElement('div');
       foot.className = 'tobos-contents-foot';
       foot.append(close);
-      list.replaceChildren(chapters, foot);
+      list.replaceChildren(chapters, live, foot);
       list.style.left = list.style.bottom = list.style.maxHeight = '';
     } else {
-      list.replaceChildren(chapters);
+      list.replaceChildren(chapters, live);
       // Out of the button: its left edge on the button's, its foot 8px above it.
       const b = button.getBoundingClientRect();
       list.style.left = `${b.left}px`;
@@ -314,7 +328,11 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     undoPull();
     undoPull = () => {};
     shown = { scene: -1, step: -1 };
-    for (const i of strips.keys()) paintStrip(i);
+    live.textContent = '';
+    for (const [i, s] of strips) {
+      paintStrip(i);
+      s.reset();
+    }
     button.setAttribute('aria-expanded', 'false');
     onToggle(false);
     list.getAnimations().forEach((a) => a.finish());
@@ -466,8 +484,9 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   });
   list.addEventListener('click', (e) => {
     const target = e.target as Element;
-    // A dot's own click goes to its step (BeatStrip's show).
-    if (target.closest('.tobos-contents-steps [data-beat]')) return;
+    // A dot's own click goes to its step (BeatStrip's show), and a chevron's turns its page, even
+    // one unseen at the end: never the row's.
+    if (target.closest('.tobos-contents-steps :is([data-beat], [data-turn])')) return;
     const heading = target.closest<HTMLElement>('h3[data-scene]');
     if (heading) return pickAt(Number(heading.dataset.scene), -1);
     const row = target.closest<HTMLElement>('.tobos-contents-row');
@@ -661,6 +680,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
             e.key === 'ArrowRight' ? Math.min(steps - 1, now + 1) : Math.max(-1, now - 1);
           stripOf(selected);
           showStep(selected, next);
+          live.textContent = next < 0 ? '' : `Step ${next + 1} of ${steps}`;
         }
         return stop(e);
       }
