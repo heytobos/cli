@@ -35,6 +35,18 @@ const CHANGESET_SCHEMA = {
         'Changes to the deck’s outline (its chapters and scenes in order, their titles, which are hidden), which Tobos holds, not a file, made with the files or alone (`files` empty): at once, no version. Each one of: `{"op": "place", "scene": id, "title"?, "hidden"?, "to"}`, a scene file into the outline, as a new one shows nowhere until placed; `{"op": "move", "scenes": [ids], "to"}`; `{"op": "hide", "scenes": [ids], "hidden": true|false}`; `{"op": "rename", "scene": id, "title"}`; `{"op": "remove", "scenes": [ids]}`, out of the outline, its file kept; `{"op": "title", "title"}`, the deck’s; `{"op": "addChapter", "chapter": id, "title", "before"?}`, `renameChapter`, `moveChapter` (`"before"`: a chapter, or null for last), `removeChapter` (an empty one). `to` is `{"after": id}`, `{"before": id}` or `{"chapter": id, "at": "start"|"end"}`. One that names what is gone is refused as a conflict, with the outline as it is.',
       items: { type: 'object', properties: { op: { type: 'string' } }, required: ['op'] },
     },
+    notes: {
+      type: 'object',
+      description:
+        'Scenes’ speaker notes, by scene id: plain text the person says as they present it, which the presenter sees and no one in the audience, nor the share link or the PDF. Each replaces what the scene had, "" takes them out; up to 20,000 characters a scene. Saved at once, with the files or alone (`files` empty), no version; the last save wins, the person’s on the deck’s page too.',
+      additionalProperties: { type: ['string', 'null'] },
+    },
+    captions: {
+      type: 'object',
+      description:
+        'Scenes’ captions, by scene id: plain text for someone going through the shared deck alone, which its share link shows under the slide, for anyone who has it. Each replaces what the scene had, "" takes it out; up to 300 characters a scene. Saved as `notes` are.',
+      additionalProperties: { type: ['string', 'null'] },
+    },
     base: {
       type: ['string', 'null'],
       description:
@@ -114,7 +126,7 @@ export const VERBS = {
     ],
   },
   read: {
-    does: 'A deck’s files at a version, its latest unless another is named, with that version, `rev`, to write on; and its outline as it is now, its chapters and scenes in order, which Tobos holds, not a file, with the scene files it doesn’t place. And its page (`url`), which opens for its owner and the people on it alone, and its share link (`shareLink`), for anyone who has it, no account needed, or null while it is off; the person turns that on or off on the deck’s page.',
+    does: 'A deck’s files at a version, its latest unless another is named, with that version, `rev`, to write on; and its outline as it is now, its chapters and scenes in order, which Tobos holds, not a file, with the scene files it doesn’t place; and each scene’s speaker notes and caption as they are now (`notes`, `captions`, by scene id), for those who may present it. And its page (`url`), which opens for its owner and the people on it alone, and its share link (`shareLink`), for anyone who has it, no account needed, or null while it is off; the person turns that on or off on the deck’s page.',
     input: {
       properties: {
         paths: {
@@ -140,11 +152,15 @@ export const VERBS = {
         usage: 'tobos outline',
         does: 'the deck’s outline: its chapters and scenes in order, and the scene files it doesn’t place',
       },
+      {
+        usage: 'tobos notes [scene]',
+        does: 'each scene’s speaker notes and caption, in the outline’s order, or one scene’s',
+      },
     ],
     chat: 'Without `paths`, lists its files with their sizes; with them, gives each file’s text, many in one call (a path ending in `/` reads every file under it). Reading media/ (`paths: ["media/"]`) shows its pictures, video and sound instead: each file’s name, type and size, when it was added and by whom, and contact sheets to see what they show, with the address of the deck’s page where the person drops files. With `since`, only the files added since that version. Paths of files in media/ show just those, one alone as large as the sheet.',
   },
   write: {
-    does: 'Changes a deck: writes, patches or deletes its files and saves them as one new version, shown at once on the deck’s page. `base` is the version the files were read at; Tobos merges what changed since. Before saving, Tobos checks the deck: if the check fails, or the changes conflict with someone else’s, nothing is saved and the answer says why. With `dry`, it checks and saves no version. With `outline`, it also places, moves, hides or renames scenes, or does only that.',
+    does: 'Changes a deck: writes, patches or deletes its files and saves them as one new version, shown at once on the deck’s page. `base` is the version the files were read at; Tobos merges what changed since. Before saving, Tobos checks the deck: if the check fails, or the changes conflict with someone else’s, nothing is saved and the answer says why. With `dry`, it checks and saves no version. With `outline`, it also places, moves, hides or renames scenes, or does only that; with `notes` and `captions`, it replaces scenes’ speaker notes and captions, or does only that.',
     input: {
       properties: { ...CHANGESET_SCHEMA.properties },
       required: CHANGESET_SCHEMA.required,
@@ -174,8 +190,12 @@ export const VERBS = {
         usage: 'tobos outline <op> …',
         does: 'the outline changed at once, no push: place, move, hide, show, rename, remove, title, chapter (tobos help says each)',
       },
+      {
+        usage: 'tobos notes <scene> [--notes T] [--caption T]',
+        does: 'a scene’s speaker notes or caption replaced at once, no push; - reads it from stdin, "" takes it out',
+      },
     ],
-    chat: 'A file is given as its text in full, a patch of part of it, a web address for a file in media/, or null to delete it. All or nothing: a call’s files and its `outline` changes all land, or none does.',
+    chat: 'A file is given as its text in full, a patch of part of it, a web address for a file in media/, or null to delete it. All or nothing: a call’s files, its `outline` changes, its `notes` and its `captions` all land, or none does.',
   },
   new: {
     does: 'Makes a deck in the person’s account, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The person’s default theme, their own Tobos standard, unless `theme` names another. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it.',

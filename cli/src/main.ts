@@ -129,6 +129,14 @@ const TABLE: Record<string, { run: Handler; options?: ParseArgsConfig['options']
       all: { type: 'boolean' },
     },
   },
+  notes: {
+    run: commands.notes,
+    options: {
+      deck: { type: 'string' },
+      notes: { type: 'string' },
+      caption: { type: 'string' },
+    },
+  },
   check: {
     run: commands.check,
     options: {

@@ -1001,6 +1001,96 @@ export async function outline(out: Output, args: Args) {
   out.result({ ...after }, () => saidOutline(after));
 }
 
+// ─── Notes and captions ─────────────────────────────────────────────────────
+
+/** A deck's scenes' notes and captions, by scene id, as Tobos holds them now. */
+interface SceneTexts {
+  notes: Record<string, string>;
+  captions: Record<string, string>;
+}
+
+/** The text an option gives: itself, or with `-`, what comes on stdin. */
+function textOf(value: unknown, option: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw new CliError(`--${option} takes its text, or - for stdin.`);
+  if (value !== '-') return value;
+  if (process.stdin.isTTY)
+    throw new CliError(`--${option} - reads the text from stdin: pipe it in.`);
+  return readFileSync(0, 'utf8');
+}
+
+/**
+ * Each scene's notes and caption, in the outline's order, the scenes it doesn't place after; only
+ * those with either, and `scene`'s alone if it is named.
+ */
+function saidTexts(texts: SceneTexts, outline: Outline, scene?: string): string {
+  const placed = (outline.scenes ?? (outline.chapters ?? []).flatMap((c) => c.scenes)).map(
+    (s) => s.id,
+  );
+  const ids = scene
+    ? [scene]
+    : [...new Set([...placed, ...Object.keys(texts.notes), ...Object.keys(texts.captions)])].filter(
+        (id) => Object.hasOwn(texts.notes, id) || Object.hasOwn(texts.captions, id),
+      );
+  if (ids.length === 0) return 'No scene has notes or a caption yet.';
+  const indented = (text: string) =>
+    text
+      .split('\n')
+      .map((line) => (line ? `    ${line}` : ''))
+      .join('\n');
+  return ids
+    .map((id) =>
+      [
+        id,
+        '  Notes:',
+        Object.hasOwn(texts.notes, id) ? indented(texts.notes[id]!) : '    (none)',
+        '  Caption:',
+        Object.hasOwn(texts.captions, id) ? indented(texts.captions[id]!) : '    (none)',
+      ].join('\n'),
+    )
+    .join('\n\n');
+}
+
+/**
+ * `tobos notes`: each scene's speaker notes and caption, which Tobos holds, not a file of the copy,
+ * or one scene's. With `--notes` or `--caption`, that scene's are replaced first, at once, with no
+ * push: `write` with `notes` and `captions`, as every door changes them.
+ */
+export async function notes(out: Output, args: Args) {
+  const id = await deckId(args);
+  const server = findCopy()?.base?.server ?? settings().server;
+  const [scene, ...more] = args.positionals;
+  if (more.length)
+    throw new CliError('One scene at a time: `tobos notes <scene> --notes "…" --caption "…"`.');
+  if (args.values.notes === '-' && args.values.caption === '-')
+    throw new CliError('Only one of --notes and --caption reads stdin: give the other its text.');
+  const said = textOf(args.values.notes, 'notes');
+  const caption = textOf(args.values.caption, 'caption');
+  if ((said !== undefined || caption !== undefined) && !scene)
+    throw new CliError('Whose? `tobos notes <scene> --notes "…"`, the scene by its file’s name.');
+  if (said !== undefined || caption !== undefined)
+    await api(`/api/decks/${id}/files`, {
+      server,
+      body: {
+        ...(said !== undefined ? { notes: { [scene!]: said } } : {}),
+        ...(caption !== undefined ? { captions: { [scene!]: caption } } : {}),
+      },
+    });
+  const [texts, outline] = await Promise.all([
+    api<SceneTexts>(`/api/decks/${id}/notes`, { server }),
+    api<Outline>(`/api/decks/${id}/outline`, { server }),
+  ]);
+  const shown = scene
+    ? {
+        scene,
+        // Own keys only: a scene may be called `constructor`.
+        notes: Object.hasOwn(texts.notes, scene) ? texts.notes[scene] : null,
+        caption: Object.hasOwn(texts.captions, scene) ? texts.captions[scene] : null,
+      }
+    : texts;
+  out.result({ ...shown }, () => saidTexts(texts, outline, scene));
+}
+
 // ─── Viewing ────────────────────────────────────────────────────────────────
 
 /**
