@@ -30,7 +30,7 @@ export interface ViewerConfig {
   answers?: true;
   /**
    * Where the presenter reports where they are, that presenting stopped, or a new session. The
-   * presenter's view only, whose `events` carry the speaker's notes too.
+   * presenter's frozen, whose `events` carry the speaker's notes too.
    */
   live?: string;
   /** The projector's link, which the presenter's view opens it with: its own, made with it. */

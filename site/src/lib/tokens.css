@@ -1,8 +1,8 @@
 /*
- * The Tobos look as tokens: colour, type, space, depth, motion and focus. tobos.ai uses them, and
- * the app imports this file (`@tobos/site/tokens.css`) so both read the same values; the app's
- * Tailwind names them too (app.css: `text-ui`, `shadow-float`…). The faces are in fonts/fonts.css.
- * VOICE.md ("The look") describes the look; brand/system/ shows it.
+ * The Tobos look as tokens: colour, type, space, shape, depth, motion and focus. tobos.ai uses them,
+ * and the app imports this file (`@tobos/site/tokens.css`) so both read the same values; the app's
+ * Tailwind names them too (app.css: `text-ui`, `shadow-float`, `rounded-control`…). The faces are
+ * in fonts/fonts.css. VOICE.md ("The look") describes the look; brand/system/ shows it.
  */
 :root {
   /* Ink, from text down to hairlines */
@@ -10,31 +10,45 @@
   /* The ink as a ground, which keeps its value where .on-ink turns --ink white */
   --ground: #121a2c;
   --ink-2: #474f62;
-  --ink-3: #6e7586; /* the lightest text that still reads: 4.6:1 on white */
+  --ink-3: #5f6677; /* the lightest text that still reads: 5:1 on the tint, 5.4:1 on the canvas */
   --grey: #a5abb8;
-  --line: rgba(18, 26, 44, 0.11);
+  --line: rgba(18, 26, 44, 0.11); /* hairlines: rules, rows, a panel's edge */
+  --edge: rgba(18, 26, 44, 0.18); /* a control's border: a button, a field, a keycap */
   /* Shadows are the ink at an alpha: rgba(var(--sh), .2) */
   --sh: 18, 26, 44;
-  /* Ink's tint for highlighted rows, and the one red */
-  --ink-soft: #edf0f6;
+  /* Surfaces: the app's grey canvas, under white panels, and the tint for hover and selection */
+  --canvas: #f7f8fa;
+  --ink-soft: #edf0f6; /* hover, a note, a skeleton */
+  /* Where you are, and what is chosen: the current folder, row, scene, tab's place, setting; a
+     ticked row. With weight 500, never red. ink-3 on it 4.9:1. */
+  --selected: #eaecf0;
+  /* The brand's red, the brand's alone: the app label under the wordmark, where the talk is while
+     presenting (the edge of the presenter's scene on stage), the site's illustrations. No words
+     but the app label's. */
   --pop: #ef4423;
+  /* What destroys and what went wrong: the danger button, a destructive menu item, an error's
+     border, words and notice. White on it 5.5:1 at 13px. */
+  --danger: #c4311a;
 
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
 
-  /* Type: six sizes for the product, and the site's two display sizes */
-  --text-label: 10.5px; /* button and tab labels, captions, tags: always capitals */
-  --text-small: 12px; /* meta, hints, notes, counts */
+  /* Type: eight sizes for the product, and the site's display sizes. Three weights: 400 text,
+     500 labels and controls, 600 titles. Capitals only in the wordmark and the app label. */
+  --text-small: 12px; /* meta, hints, notes, counts, tags, a table's head */
+  --text-label: 13px; /* a control's words: buttons, tabs, a menu's keys, the top bar */
   --text-ui: 14px; /* the app's text: rows, menus, forms, dialogs */
+  --text-cta: 15px; /* a large button's words: the site's main calls to action */
+  --text-heading: 16px; /* a section, a dialog, a card, an empty state */
   --text-read: 17px; /* reading: the site's body, a lead under a title */
-  --text-heading: 24px; /* a section, a dialog, an empty state */
-  --text-title: 36px; /* a page */
+  --text-title: 24px; /* a page */
+  --text-headline: 36px; /* the site's section heads */
   --text-display: clamp(36px, 4.2vw, 62px); /* the site's statements */
   --text-hero: clamp(46px, 6.2vw, 94px); /* the site's opening line */
-  --track-tight: -0.035em; /* everything 24px and up */
+  --track-title: -0.015em; /* a title or heading at 600 */
+  --track-tight: -0.035em; /* the site's light display type, 24px and up */
   --track-hero: -0.045em; /* the site's opening line, so it breaks on a phone as it's written */
-  --track-mono: 0.08em; /* mono capitals */
-  --track-caps: 0.2em; /* sans capitals: buttons, tabs, nav */
+  --track-code: 0.2em; /* a code to type or read out (ABCD-EFGH, 000000): each character apart */
   --track-wordmark: 0.34em;
 
   /* Space: 4px steps, and only these */
@@ -47,22 +61,40 @@
   --s8: 32px;
   --s12: 48px;
   --s16: 64px;
-  --control: 36px; /* a button's or a field's height */
+  --control: 32px; /* a button's or a field's height */
+  --control-lg: 44px; /* a large button: the site's main calls to action */
   --row: 44px; /* a row's height */
+  --bar: 48px; /* the app's top bar */
 
-  /* Depth: two shadows, both the ink, and the scrim behind what stops you */
-  --shadow-float: 0 12px 32px -12px rgba(var(--sh), 0.3); /* menus, toasts, popovers */
-  --shadow-modal: 0 24px 64px -24px rgba(var(--sh), 0.45); /* dialogs, sheets */
+  /* Shape: tight corners, one per kind of thing */
+  --radius-key: 1px; /* a keycap, a menu's row */
+  --radius-control: 2px; /* a button, a field, a nav item, a selected row */
+  --radius-card: 4px; /* a menu, a popover, a panel, a toast */
+  --radius-dialog: 6px; /* a dialog, a sheet's top */
+  --radius-pill: 999px; /* a tag, a status */
+
+  /* Depth: a lift for controls, then what floats and what stops you, each the ink, layered: a
+     ring for the edge, a soft fall, a close shade. And the scrim behind what stops you. */
+  --shadow-lift: 0 1px 2px rgba(var(--sh), 0.06);
+  --shadow-float:
+    0 0 0 1px rgba(var(--sh), 0.1), 0 10px 28px -6px rgba(var(--sh), 0.2),
+    0 2px 6px -2px rgba(var(--sh), 0.08); /* menus, toasts, popovers */
+  --shadow-modal:
+    0 0 0 1px rgba(var(--sh), 0.06), 0 24px 48px -12px rgba(var(--sh), 0.3),
+    0 4px 12px -4px rgba(var(--sh), 0.08); /* dialogs, sheets */
   --scrim: rgba(var(--sh), 0.3);
 
-  /* Things arrive on this curve; a control answers in --t-ui, a page reveals in --t */
+  /* Motion, on one curve: a state answers in --t-state (hover, press), what opens in --t-ui and
+     closes in half that (grow.ts), a page reveals in --t */
   --ease: cubic-bezier(0.22, 0.61, 0.24, 1);
   --t: 0.9s;
-  --t-ui: 0.3s;
+  --t-ui: 0.2s;
+  --t-state: 0.12s;
 
-  /* Focus: one ring for every control, on :focus-visible */
+  /* Focus: one ring for every control, on :focus-visible, flush to it: ink, 16:1 on white and on
+     the canvas */
   --focus: 2px solid var(--ink);
-  --focus-offset: 2px;
+  --focus-offset: 0px;
 }
 
 /* The one dark ground (the presenter): the same names, turned over, so what reads on white reads
@@ -72,7 +104,10 @@
   --ink-2: #a5adbf;
   --ink-3: #8b93a5;
   --line: rgba(255, 255, 255, 0.14);
+  --edge: rgba(255, 255, 255, 0.24);
+  --canvas: #0d1322;
   --ink-soft: #1d2740;
+  --selected: #233050;
   --focus: 2px solid #fff;
   background: var(--ground);
   color: #fff;

@@ -1,8 +1,11 @@
 <!-- A scene's beats, a dot each, to put one on stage. A long scene shows them a page at a time,
-     the page of the beat on stage, with a chevron each side that turns it where there are more. The beat on
-     stage is a pill with its number, and the dot under the pointer shows its number, drawn over its
-     neighbours so nothing moves. The deck's page has it (its outline, under the stage), and a share
-     link's contents (code/present/src/viewer/contents.ts), turned over on the dark list: its
+     the page of the beat on stage, with a chevron each side that turns it where there are more. The
+     beat on stage is the dot in ink, a little larger, with no number, which read as a count; the dot
+     under the pointer shows its number, drawn over its neighbours so nothing moves. Large, under the
+     stage, on a touch screen the dots stand further apart, each one's target the gap's half on
+     either side and the row's height. The presenter has it (its rows, on its ink), and a share
+     link's contents (code/present/src/viewer/contents.ts), turned over on the dark list; the deck's
+     page has none, its stage stepping the scene: its
      colours are the ink's, and the paper's, which .on-ink turns over. -->
 <script module lang="ts">
   /** The dots on a page. A scene with up to ALL beats shows them all, without chevrons. */
@@ -19,6 +22,7 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { tooltip } from './tooltip.ts';
   import type { Attachment } from 'svelte/attachments';
 
   let {
@@ -43,7 +47,7 @@
     title: (beat: string, index: number) => string;
     label: (beat: string, index: number) => string;
     show: (beat: string) => void;
-    /** Under the stage, rather than in a list of scenes. */
+    /** A size larger, under the stage, rather than in a list of scenes; a finger's on a touch screen. */
     large?: boolean;
     /**
      * The dots it shows at once, where the row has little room: more beats than that go a page at
@@ -113,12 +117,6 @@
   const ahead = $derived(steps(start + page + 1, Math.min(beats.length, start + 2 * page)));
 
   const shown = $derived(paged ? beats.slice(start, start + page) : beats);
-  // The pill is as wide as the scene's highest number, so the strip doesn't move while stepping.
-  const digits = $derived(String(beats.length).length);
-  const pill = $derived(large ? Math.max(17, 8 + digits * 6.5) : Math.max(15, 7 + digits * 6));
-  // A paged strip is as wide as its widest page, the pill on it, so its chevrons stay under the
-  // pointer as pages turn, whether the beat on stage is on the page or not.
-  const widest = $derived((page - 1) * (large ? 6 + 4 : 5 + 3) + pill);
   const noop: Attachment<HTMLElement> = () => {};
 
   // A page turned, its new dots slide in from the side it was turned to.
@@ -155,7 +153,7 @@
     class="chevron"
     class:off
     data-turn={by}
-    title={off ? undefined : name}
+    {@attach off ? undefined : tooltip({ text: name })}
     aria-label={off ? undefined : name}
     aria-hidden={off ? 'true' : undefined}
     tabindex={off ? -1 : undefined}
@@ -175,7 +173,7 @@
   class="strip"
   class:large
   class:paged
-  style:--dots={paged ? `${widest}px` : undefined}
+  style:--page={paged ? page : undefined}
   role={summary ? 'group' : undefined}
   aria-label={summary}
 >
@@ -187,15 +185,16 @@
     <button
       type="button"
       data-beat={index}
-      title={title(beat, index)}
+      {@attach title(beat, index)
+        ? tooltip({ kind: 'point', text: title(beat, index) })
+        : undefined}
       aria-label={label(beat, index)}
       aria-current={here ? 'step' : undefined}
       onclick={() => show(beat)}
-      style:min-width={here ? `${pill}px` : undefined}
-      class={here ? 'here' : 'dot'}
+      class="dot"
+      class:here
       class:on
-      class:pointed={!here && index === pointed}
-      >{#if here}{index + 1}{:else}<span aria-hidden="true">{index + 1}</span>{/if}</button
+      class:pointed={index === pointed}><span aria-hidden="true">{index + 1}</span></button
     >
   {/each}
   {#if paged}{@render chevron(1, start + page >= beats.length, ahead)}{/if}
@@ -208,20 +207,28 @@
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 3px;
+    /* A dot's size and the gap after it, which a paged strip's width counts. */
+    --dot: 5px;
+    --between: 3px;
+    gap: var(--between);
   }
   :global(.on-ink) .strip {
     --paper: var(--ground);
   }
   .large {
-    gap: var(--s1);
+    --dot: 6px;
+    --between: var(--s1);
   }
   /* Paged: a chevron at each end, the dots centred between them, at least --gap from either. */
   .paged {
     --chevron: 20px;
     --gap: 8px;
     box-sizing: border-box;
-    width: calc(2 * var(--chevron) + 2 * var(--gap) + var(--dots));
+    /* As wide as a full page, so its chevrons stay under the pointer as pages turn. */
+    width: calc(
+      2 * var(--chevron) + 2 * max(var(--gap), var(--between)) + var(--page) * var(--dot) +
+        (var(--page) - 1) * var(--between)
+    );
   }
   /* A finger's: a fair target, further from the dot beside it. */
   @media (pointer: coarse) {
@@ -288,28 +295,12 @@
     cursor: pointer;
     appearance: none;
   }
-  /* The beat on stage: a pill with its number, in its place. */
-  .here {
-    height: 15px;
-    padding: 0 var(--s1);
-    border-radius: 999px;
-    background: var(--ink);
-    color: var(--paper);
-    font: 500 9px / 15px var(--mono);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
-  .large.strip .here {
-    height: 17px;
-    font-size: 10px;
-    line-height: 17px;
-  }
   /* A dot; its target spans half the gap each side, and above and below it. */
   .dot {
     position: relative;
     flex: none;
-    width: 5px;
-    height: 5px;
+    width: var(--dot);
+    height: var(--dot);
     border-radius: 50%;
     background: color-mix(in srgb, var(--ink) 15%, transparent);
   }
@@ -317,11 +308,27 @@
     background: color-mix(in srgb, var(--ink) 35%, transparent);
   }
   .large .dot {
-    width: 6px;
-    height: 6px;
+    width: var(--dot);
+    height: var(--dot);
   }
   .large .dot.on {
     background: color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+  /* The beat on stage: the dot in ink, a little larger, in its place: a ring of its ink grows it
+     without moving its neighbours, the large strip's as the small one's. */
+  .dot.here,
+  .large .dot.here {
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  /* Large, under the stage, a finger's: further apart, each target the row's height. */
+  @media (pointer: coarse) {
+    .large {
+      --between: 20px;
+    }
+    .large .dot::before {
+      inset: -18px -10px;
+    }
   }
   .dot::before {
     content: '';
@@ -342,7 +349,7 @@
     background: var(--ink);
     box-shadow: 0 0 0 2px var(--paper);
     color: var(--paper);
-    font: 500 9.5px / 17px var(--mono);
+    font: 500 9.5px / 17px var(--sans);
     font-variant-numeric: tabular-nums;
     text-align: center;
     pointer-events: none;

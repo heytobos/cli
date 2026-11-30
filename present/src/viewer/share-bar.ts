@@ -1,3 +1,4 @@
+import { setTooltip } from '@tobos/site/tooltip';
 import { contents as contentsOf, type ContentsDeck } from './contents.ts';
 import { icon } from './icon.ts';
 
@@ -149,7 +150,7 @@ export function shareBar(
 function button(label: string, onClick: (button: HTMLButtonElement) => void): HTMLButtonElement {
   const element = document.createElement('button');
   element.type = 'button';
-  element.className = 'btn btn-quiet';
+  element.className = 'btn';
   element.append(text(label));
   element.addEventListener('click', (event) => {
     // Clicked, the arrow keys and space step the deck again, rather than press this. Pressed from
@@ -193,7 +194,7 @@ function animationToggle(setAnimate: (on: boolean) => void): HTMLButtonElement {
     element.querySelector('svg')?.remove();
     element.prepend(icon(on ? SPARKLES : SPARKLES_OFF));
     element.setAttribute('aria-pressed', String(on));
-    element.title = `Turn the animations ${on ? 'off' : 'on'}`;
+    setTooltip(element, { kind: 'name', text: `Turn the animations ${on ? 'off' : 'on'}` });
     setAnimate(on);
   };
   update();
@@ -212,7 +213,7 @@ function fullscreenButton(toggleFullscreen: () => void) {
     element.replaceChildren(icon(on ? MINIMIZE : MAXIMIZE));
     const label = on ? 'Exit fullscreen' : 'Fullscreen';
     element.setAttribute('aria-label', label);
-    element.title = `${label} (F)`;
+    setTooltip(element, { kind: 'name', text: label, shortcut: 'F' });
   };
   update();
   document.addEventListener('fullscreenchange', update);

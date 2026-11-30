@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tooltip } from '@tobos/site/tooltip';
   import AArrowDown from '@lucide/svelte/icons/a-arrow-down';
   import AArrowUp from '@lucide/svelte/icons/a-arrow-up';
   import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -10,6 +11,8 @@
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import { onMount, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
+  import type { Attachment } from 'svelte/attachments';
+  import BeatStrip from '@tobos/site/BeatStrip.svelte';
   import { letterbox } from '../letterbox.ts';
   import {
     firstShown,
@@ -370,10 +373,33 @@
     });
   });
 
+  // The pane resized: whether there is more below than the list shows (its fading foot).
+  $effect(() => {
+    void [mainHeight, sized.pane];
+    void tick().then(measureList);
+  });
+
   function refOf(p: Position): BeatRef {
     const scene = current.outline.scenes[p.scene]!;
     return { scene: scene.id, beat: scene.beats[p.beat]! };
   }
+
+  /**
+   * The scene, at a beat, that the mouse points at in the list, shown in Next's frame while it does,
+   * as the share link's contents preview it: a scene at its last beat, a beat's dot at that beat.
+   * The frame goes back to Next as the pointer leaves the list, or once a row is clicked.
+   */
+  let peek = $state<Position | null>(null);
+  function peekAt(to: Position | null) {
+    if (to && peek && same(to, peek)) return;
+    peek = to;
+    next?.go(to ?? step(current.outline, position, 1), false);
+  }
+  /** A scene at its last beat: the whole slide, built up. */
+  const whole = (scene: number): Position => ({
+    scene,
+    beat: Math.max(0, (current.outline.scenes[scene]?.beats.length ?? 1) - 1),
+  });
 
   function show(to: Position, publish: boolean, keepBack = false) {
     if (!keepBack && to.scene !== position.scene) back = null;
@@ -382,7 +408,7 @@
     current.go(to, false);
     const after = step(current.outline, to, 1);
     atEnd = same(after, to);
-    next.go(after, false);
+    if (!peek) next.go(after, false);
     const hash = formatHash(current.outline, to);
     showHash(hash);
     if (publish) sync.publish(refOf(to));
@@ -474,6 +500,8 @@
   /** A click in the list: from another scene, Back then returns to where the presenter was. */
   function jump(scene: number, beat: number) {
     const to = { scene, beat };
+    // Picked: the frame is Next again, until the pointer moves to another row.
+    if (peek) peekAt(null);
     if (same(to, position)) return;
     const away = scene !== position.scene;
     const from = formatHash(current.outline, position);
@@ -505,13 +533,51 @@
     if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
   };
 
+  /**
+   * A scene's dots (BeatStrip), to the mouse: the one pointed at previewed in Next's frame, the
+   * scene's whole again once the pointer leaves them, and a click's focus let go, as the list's.
+   */
+  const peeking =
+    (scene: number): Attachment<HTMLElement> =>
+    (strip) => {
+      const dot = (target: EventTarget | null) =>
+        target instanceof Element ? target.closest<HTMLElement>('[data-beat]') : null;
+      const over = (event: PointerEvent) => {
+        const at = dot(event.target);
+        if (event.pointerType === 'mouse' && at) peekAt({ scene, beat: Number(at.dataset.beat) });
+      };
+      const out = (event: PointerEvent) => {
+        if (event.pointerType === 'mouse' && dot(event.target) && !dot(event.relatedTarget))
+          peekAt(whole(scene));
+      };
+      const click = (event: MouseEvent) => {
+        if (event.detail > 0) dot(event.target)?.blur();
+      };
+      strip.addEventListener('pointerover', over);
+      strip.addEventListener('pointerout', out);
+      strip.addEventListener('click', click);
+      return () => {
+        strip.removeEventListener('pointerover', over);
+        strip.removeEventListener('pointerout', out);
+        strip.removeEventListener('click', click);
+      };
+    };
+
   async function present() {
     if (showing) return;
     audience = await openAudience(projectorUrl(config, formatHash(current.outline, position)));
     timer = started(timer, (now = Date.now()));
   }
 
+  /**
+   * Stopped, by the second click or Esc: until the page has gone home, the button stays, disabled,
+   * saying so, rather than turning back into Present for the moment the audience is closed. A
+   * presenter with no home to go to (a shared link's) stays, so its button turns back.
+   */
+  let stopped = $state(false);
+
   function end() {
+    stopped = Boolean(config.home);
     stopping.cancel();
     sync.end();
     audience?.close();
@@ -679,31 +745,40 @@
 >
   <header class="tobos-chrome on-ink">
     <strong>{title}</strong>
-    <span class="mono at">{at} / {total}</span>
+    <span class="meta at">{at} / {total}</span>
     {#if (showing || answered) && config.live && hasActivities}
-      <span class="mono">{room}</span>
+      <span class="meta">{room}</span>
     {/if}
     <span class="spacer"></span>
     {#if answered && config.live && hasActivities}
-      <!-- Asking again, a button is edged in red: the label says what the next click does. -->
-      <button class="btn" class:armed={confirming} disabled={startingSession} onclick={newSession}
-        >{confirming ? 'Click again to start it' : 'New session'}</button
+      <!-- Asking again, a button fills with white, the one to press: the label says what the next
+           click does. -->
+      <button
+        class="btn"
+        class:btn-primary={confirming}
+        disabled={startingSession}
+        onclick={newSession}>{confirming ? 'Click again to start it' : 'New session'}</button
       >
     {/if}
-    {#if showing}
+    {#if showing || stopped}
       <!-- Quiet, and a click asks once more: ending the talk is the one thing here not to hit by
-           accident. Esc ends it at once. -->
+           accident. Esc ends it at once. Ended, it stays, disabled, until the page has gone. -->
       <button
-        class="btn btn-quiet stop"
-        class:armed={stopping.armed}
+        class="btn stop"
+        class:btn-primary={stopping.armed}
+        disabled={stopped}
         onclick={(event) => {
           stopping.press(end);
           blurred(event);
         }}
       >
-        <Square size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />{stopping.armed
-          ? 'Click again to stop'
-          : 'Stop presenting'}
+        <Square size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+        <!-- Every label in one cell, the others hidden: as wide as the longest, so it doesn't move. -->
+        <span class="swap"
+          ><span class:gone={stopped || stopping.armed}>Stop presenting</span><span
+            class:gone={stopped || !stopping.armed}>Click again to stop</span
+          ><span class:gone={!stopped}>Stopping…</span></span
+        >
       </button>
     {:else}
       <button class="btn btn-primary" onclick={present}>
@@ -716,20 +791,24 @@
       <div class="pane" style:height="{sized.pane}px">
         <div class="tobos-chrome on-ink now-label" bind:offsetHeight={nowLabel}>
           <span class="cap"
-            >Now{#if hiddenHere}&nbsp;·&nbsp;<span class="flag"
-                >hidden<EyeOff size={12} strokeWidth={1.5} aria-hidden="true" /></span
-              >{/if}{#if !animate}&nbsp;·&nbsp;<span class="flag"
-                >no animations<SparklesOff size={12} strokeWidth={1.5} aria-hidden="true" /></span
+            >Now{#if hiddenHere}<span class="tag"
+                ><EyeOff size={12} strokeWidth={1.5} aria-hidden="true" />Hidden</span
+              >{/if}{#if !animate}<span class="tag"
+                ><SparklesOff size={12} strokeWidth={1.5} aria-hidden="true" />No animations</span
               >{/if}</span
           >
           <!-- The audience's animations: at the right of the caption over what the audience sees,
                as the notes' sizes are over the notes. Off, the caption says so. -->
           <span class="spacer"></span>
           <button
-            class="btn btn-quiet btn-icon"
+            class="btn btn-ghost btn-icon"
             aria-pressed={animate}
             aria-label="Animations"
-            title={`Turn the audience's animations ${animate ? 'off' : 'on'} (A)`}
+            {@attach tooltip({
+              kind: 'name',
+              text: `Turn the audience's animations ${animate ? 'off' : 'on'}`,
+              shortcut: 'A',
+            })}
             onclick={(event) => {
               toggleAnimate();
               blurred(event);
@@ -741,7 +820,8 @@
               />{:else}<SparklesOff size={16} strokeWidth={1.5} aria-hidden="true" />{/if}</button
           >
         </div>
-        <!-- Showing a hidden scene, the audience sees what is off the plan: Now is framed in red. -->
+        <!-- Showing a hidden scene, the audience sees what is off the plan: Now is framed, and its
+             caption says so. -->
         <div class="box now" class:off={hiddenHere} bind:this={currentBox}></div>
       </div>
       {#if hasNotes}
@@ -754,7 +834,7 @@
           aria-label="Slide and notes: drag, or ↑ ↓, to resize; double-click to reset"
           aria-valuenow={Math.round((sized.pane / mainHeight) * 100) || 0}
           tabindex="0"
-          title="Drag to resize · double-click to reset"
+          {@attach tooltip({ text: 'Drag to resize, double-click to reset' })}
           onpointerdown={(event) => drag('slide', event)}
           ondblclick={fitAgain}
           onkeydown={(event) => nudge('slide', event)}
@@ -769,8 +849,8 @@
               >
             {/if}
             <button
-              class="btn btn-quiet btn-icon"
-              title="Smaller notes (−)"
+              class="btn btn-ghost btn-icon"
+              {@attach tooltip({ kind: 'name', text: 'Smaller notes', shortcut: '−' })}
               aria-label="Smaller notes"
               disabled={layout.notes <= NOTE_SIZES[0]!}
               onclick={(event) => {
@@ -779,8 +859,8 @@
               }}><AArrowDown size={16} strokeWidth={1.5} aria-hidden="true" /></button
             >
             <button
-              class="btn btn-quiet btn-icon"
-              title="Larger notes (+)"
+              class="btn btn-ghost btn-icon"
+              {@attach tooltip({ kind: 'name', text: 'Larger notes', shortcut: '+' })}
               aria-label="Larger notes"
               disabled={layout.notes >= NOTE_SIZES.at(-1)!}
               onclick={(event) => {
@@ -814,7 +894,7 @@
       aria-label="Columns: drag, or ← →, to resize; double-click to reset"
       aria-valuenow={Math.round(((sized.left + GUTTER / 2) / mainWidth) * 100) || 0}
       tabindex="0"
-      title="Drag to resize · double-click to reset"
+      {@attach tooltip({ text: 'Drag to resize, double-click to reset' })}
       onpointerdown={(event) => drag('left', event)}
       ondblclick={fitAgain}
       onkeydown={(event) => nudge('left', event)}
@@ -829,11 +909,15 @@
           <div class="time-row">
             <span class="elapsed">{duration(elapsed)}</span>
             <span class="ctls">
-              <!-- Paused, the way on is an ink outline, not a hairline: the one to press. -->
+              <!-- Paused, the way on fills with white: the one to press. -->
               <button
                 class="btn btn-icon"
-                class:btn-quiet={!timer.paused}
-                title={timer.paused ? 'Resume the timer (P)' : 'Pause the timer (P)'}
+                class:btn-primary={timer.paused}
+                {@attach tooltip({
+                  kind: 'name',
+                  text: timer.paused ? 'Resume the timer' : 'Pause the timer',
+                  shortcut: 'P',
+                })}
                 aria-label={timer.paused ? 'Resume the timer' : 'Pause the timer'}
                 onclick={(event) => {
                   pauseTimer();
@@ -852,11 +936,14 @@
                   />{/if}</button
               >
               <button
-                class="btn btn-quiet btn-icon"
-                class:armed={resetting.armed}
-                title={resetting.armed
-                  ? 'Click again to reset the timer to 0:00'
-                  : 'Reset the timer to 0:00'}
+                class="btn btn-icon"
+                class:btn-primary={resetting.armed}
+                {@attach tooltip({
+                  kind: 'name',
+                  text: resetting.armed
+                    ? 'Click again to reset the timer to 0:00'
+                    : 'Reset the timer to 0:00',
+                })}
                 aria-label={resetting.armed ? 'Click again to reset the timer' : 'Reset the timer'}
                 onclick={(event) => {
                   resetting.press(() => (timer = reset(timer, (now = Date.now()))));
@@ -864,8 +951,8 @@
                 }}><RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" /></button
               >
             </span>
-            {#if timer.paused}<span class="paused-word"
-                ><span class="dot dot-pop" aria-hidden="true"></span>Paused</span
+            {#if timer.paused}<span class="tag"
+                ><Pause size={12} strokeWidth={1.5} aria-hidden="true" />Paused</span
               >{/if}
           </div>
         </div>
@@ -875,12 +962,18 @@
         </div>
       </div>
       <div class="tobos-chrome on-ink next-head">
-        <span class="cap">{atEnd ? 'Next: the end of the deck' : 'Next'}</span>
+        <span class="cap"
+          >{#if peek}Preview: {peek.scene + 1} · {scenes[peek.scene]?.title ??
+              ''}{:else if atEnd}Next: the end of the deck{:else}Next{/if}</span
+        >
         <span class="spacer"></span>
         {#if backTo}
           <button
             class="btn"
-            title={`Back to ${backTo.scene + 1} · ${scenes[backTo.scene]?.title ?? ''} (Backspace)`}
+            {@attach tooltip({
+              text: `Back to ${backTo.scene + 1} · ${scenes[backTo.scene]?.title ?? ''}`,
+              shortcut: '⌫',
+            })}
             onclick={goBack}
             ><Undo2 size={16} strokeWidth={1.5} aria-hidden="true" />Back to {backTo.scene +
               1}</button
@@ -889,7 +982,7 @@
       </div>
       <div
         class="box next"
-        class:end={atEnd}
+        class:end={atEnd && !peek}
         style:max-width="{sized.next}px"
         bind:this={nextBox}
       ></div>
@@ -900,6 +993,7 @@
         bind:this={nav}
         onscroll={measureList}
         onwheel={() => (heldUntil = Date.now() + 4000)}
+        onpointerleave={() => peekAt(null)}
       >
         {#each chapters as chapter, c (chapter.id)}
           <!-- Each chapter's heading stays at the top while its scenes scroll, until the next one's
@@ -915,17 +1009,30 @@
                   class:current={index === position.scene}
                   class:hidden={scene.hidden}
                   class:done={index !== position.scene && seen.has(scene.id)}
+                  class:peeked={peek?.scene === index}
                   aria-current={index === position.scene ? 'step' : undefined}
+                  onpointerover={(event) => {
+                    // The row, but not a step's dot on it, which previews its own step (peeking):
+                    // entering straight onto a dot, the row's turn would come after the dot's.
+                    if (
+                      event.pointerType === 'mouse' &&
+                      !(event.target as Element).closest('[data-beat]')
+                    )
+                      peekAt(whole(index));
+                  }}
                 >
+                  <!-- The row is the button, its ::after the whole row: the pointer rests on it, and
+                       its title, cut after two lines, shows whole over itself (data-cut). -->
                   <button
                     class="scene"
-                    title={scene.hidden ? `${scene.title} (hidden)` : scene.title}
                     onclick={(event) => {
                       jump(index, 0);
                       blurred(event);
                     }}
+                    {@attach tooltip({ kind: 'reveal', text: scene.title })}
                     ><span class="count" style:min-width="{digits}ch">{index + 1}</span><span
-                      class="scene-title">{scene.title}</span
+                      class="scene-title"
+                      data-cut>{scene.title}</span
                     >{#if scene.hidden}<EyeOff
                         size={12}
                         strokeWidth={1.5}
@@ -933,23 +1040,27 @@
                         aria-label="hidden"
                       />{/if}</button
                   >
-                  <span class="beats" class:one={scene.beats.length < 2}>
-                    {#each scene.beats as beat, b (beat)}
-                      {@const here = index === position.scene && b === position.beat}
-                      <button
-                        class="beat"
-                        class:current={here}
-                        class:shown={index === position.scene && b < position.beat}
-                        title={beat}
-                        aria-label={`${scene.title}: ${beat}`}
-                        aria-current={here ? 'step' : undefined}
-                        onclick={(event) => {
-                          jump(index, b);
-                          blurred(event);
-                        }}
-                      ></button>
-                    {/each}
-                  </span>
+                  <!-- Its steps, the deck page's and the share link's dots (BeatStrip): the one on
+                       stage the dot in ink, the one pointed at showing its number over its
+                       neighbours. Pointing at one previews that step in Next's frame, a click goes
+                       there. Every step, not a page of them: the presenter goes to any. Shown on the
+                       scene on stage and the one pointed at; none for a single step. -->
+                  {#if scene.beats.length > 1}
+                    <span class="beats" {@attach peeking(index)}>
+                      <BeatStrip
+                        beats={scene.beats}
+                        on={index === position.scene}
+                        current={index === position.scene
+                          ? (scene.beats[position.beat] ?? null)
+                          : null}
+                        title={() => ''}
+                        label={(_, b) => `Step ${b + 1}`}
+                        show={(beat) => jump(index, scene.beats.indexOf(beat))}
+                        summary="{scene.beats.length} steps"
+                        perPage={scene.beats.length}
+                      />
+                    </span>
+                  {/if}
                 </li>
               {/each}
             </ol>
@@ -973,9 +1084,9 @@
 </div>
 
 <style>
-  /* Dark, so the slides are what you look at: tobos.ai's look turned over (.on-ink), its faces,
-     and its one red, kept for what needs the speaker. The ground is written out here, as the tokens are set only
-     on the chrome's parts (chrome-style.ts), never round a slide. */
+  /* Dark, so the slides are what you look at: tobos.ai's look turned over (.on-ink), and its faces.
+     The ground is written out here, as the tokens are set only on the chrome's parts
+     (chrome-style.ts), never round a slide. */
   .presenter {
     position: fixed;
     inset: 0;
@@ -987,7 +1098,7 @@
     background: #121a2c;
     color: #fff;
     font:
-      300 14px/1.4 'Tobos Sans',
+      400 14px/1.4 'Tobos Sans',
       system-ui,
       sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -1010,12 +1121,14 @@
     border-bottom: 1px solid var(--line);
   }
   header strong {
-    font: 400 var(--text-read) / 1.4 var(--sans);
+    font: 600 var(--text-heading) / 1.35 var(--sans);
+    letter-spacing: var(--track-title);
   }
-  .mono {
+  /* Where the talk is and who is in the room: numbers, in the sans, each the same width. */
+  .meta {
     flex: none;
     color: var(--ink-2);
-    font: 400 var(--text-small) / 1 var(--mono);
+    font: 400 var(--text-ui) / 1 var(--sans);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -1025,18 +1138,15 @@
   .spacer {
     flex: 1;
   }
-  /* Asking once more: dark, edged with the 2px red mark, under the pointer too, so it never reads
-     as the filled Present beside it; the label says what the next click does. */
-  .btn.armed,
-  .btn.armed:not(:disabled):hover {
-    border-color: var(--pop);
-    background: transparent;
-    box-shadow: inset 0 0 0 1px var(--pop);
-    color: var(--ink);
+  /* Stop: as wide as what it says when it asks, so it doesn't jump. */
+  .swap {
+    display: grid;
   }
-  /* Stop: quiet, and as wide as what it says when it asks, so it doesn't jump. */
-  .stop {
-    width: 216px;
+  .swap > span {
+    grid-area: 1 / 1;
+  }
+  .swap > .gone {
+    visibility: hidden;
   }
   main {
     display: flex;
@@ -1074,17 +1184,17 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .cap :global(svg) {
-    vertical-align: -2px;
-    margin-left: var(--s1);
+  /* What the caption over Now flags (hidden, no animations), each a tag beside it. */
+  .now-label .tag {
+    margin-left: var(--s2);
+    vertical-align: middle;
   }
-  /* What a caption flags (hidden, asking again) is in ink; the red mark is elsewhere: the frame
-     round a hidden scene, the edge of the button that asks again. */
+  /* What a caption says when a button asks again is in ink. */
   .flag {
     color: var(--ink);
   }
   /* A letterbox: the slides sit on the ground, under their labels, not in black bars. The tokens
-     stop above them, so their values are written out: the ground's line, the red. */
+     stop above them, so their values are written out: the ground's line, its ink-2. */
   .box {
     box-sizing: border-box;
     background: transparent;
@@ -1093,7 +1203,8 @@
     min-height: 0;
     overflow: hidden;
   }
-  /* A hairline round each slide, so a dark one doesn't melt into the ground; red round a hidden one. */
+  /* A hairline round each slide, so a dark one doesn't melt into the ground; round a hidden one, a
+     frame twice as thick in the ground's ink-2. */
   .box :global(.tobos-stage::after) {
     content: '';
     position: absolute;
@@ -1103,7 +1214,7 @@
     box-shadow: inset 0 0 0 calc(1px / var(--tobos-scale, 1)) rgba(255, 255, 255, 0.28);
   }
   .box.now.off :global(.tobos-stage::after) {
-    box-shadow: inset 0 0 0 calc(2px / var(--tobos-scale, 1)) #ef4423;
+    box-shadow: inset 0 0 0 calc(2px / var(--tobos-scale, 1)) #a5adbf;
   }
   .box.next {
     flex: none;
@@ -1142,7 +1253,7 @@
   .gutter::before {
     content: '';
     position: absolute;
-    transition: background-color var(--t-ui) var(--ease);
+    transition: background-color var(--t-state) var(--ease);
   }
   .gutter::after {
     background: var(--line);
@@ -1159,7 +1270,9 @@
     left: 0;
     right: 0;
   }
+  /* The grip, a pill. */
   .gutter::before {
+    border-radius: var(--radius-pill);
     background: var(--ink-3);
   }
   .gutter.along::before {
@@ -1198,7 +1311,7 @@
   .more-cue {
     margin-right: var(--s3);
     color: var(--ink);
-    font: 500 var(--text-ui) / 1 var(--mono);
+    font: 500 var(--text-label) / 1 var(--sans);
   }
   .notes {
     position: relative;
@@ -1261,25 +1374,16 @@
     flex: none;
     gap: var(--s2);
   }
+  /* The digits in the sans, each the same width, so the number doesn't shift as it counts. */
   .elapsed {
-    min-width: 5ch;
-    font: 400 clamp(32px, 12cqi, 52px) / 1 var(--mono);
+    min-width: 4ch;
+    font: 400 clamp(32px, 12cqi, 52px) / 1 var(--sans);
     font-variant-numeric: tabular-nums;
-    letter-spacing: var(--track-tight);
+    letter-spacing: var(--track-title);
   }
-  /* Paused: the digits dim and hold still; a red dot and the word say why. */
+  /* Paused: the digits dim and hold still; a tag says why. */
   .time.paused .elapsed {
     opacity: 0.45;
-  }
-  .paused-word {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-    color: var(--ink);
-    font: 500 var(--text-ui) / 1 var(--mono);
-    letter-spacing: var(--track-mono);
-    text-transform: uppercase;
-    white-space: nowrap;
   }
   .clock-block {
     flex: none;
@@ -1287,8 +1391,9 @@
   }
   .clock {
     color: var(--ink-2);
-    font: 300 clamp(18px, 7cqi, 34px) / 1 var(--mono);
+    font: 400 clamp(18px, 7cqi, 34px) / 1 var(--sans);
     font-variant-numeric: tabular-nums;
+    letter-spacing: var(--track-title);
   }
 
   /* Next, and the way back after a jump; as tall as the button, so it doesn't jump when it comes. */
@@ -1307,24 +1412,26 @@
     flex: 1;
     min-height: 150px;
     margin-top: var(--s4);
-    padding-bottom: 30%;
     overflow: auto;
   }
   nav.more {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
   }
+  /* A chapter's heading, as the share link's contents have it: stuck at the top while its scenes
+     scroll, its words in the middle of its padding, no line under it; the current chapter's
+     white. The room between chapters is theirs, outside the heading. */
   h3 {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2;
     margin: 0;
-    padding: var(--s3) 0 var(--s1);
+    padding: var(--s2) 0;
     background: rgb(var(--sh));
     color: var(--ink-3);
     font: 500 var(--text-small) / 1.4 var(--sans);
   }
-  section:first-child h3 {
-    padding-top: 0;
+  section + section {
+    margin-top: var(--s2);
   }
   section.here h3 {
     color: var(--ink);
@@ -1334,28 +1441,34 @@
     margin: 0;
     padding: 0;
   }
-  /* A row's states, as the app's lists have them: the tint under the pointer, and where you are
-     the tint with a mark at its edge, in ink: the presenter keeps its red for what needs the
-     speaker (paused, hidden, asking again), one at a time. */
+  /* A row's states, as the share link's contents have them: titles a little clear, whole under
+     the pointer; the scene on stage whole, at 500, on the tint, with the brand's red at its edge:
+     where the talk is, while presenting, is the one place outside the app label that red marks a
+     position (VOICE.md). Under the pointer, a faint wash. */
+  /* At the share link's contents' measures: 8px above and below, a control's height at least. */
   li {
     position: relative;
+    box-sizing: border-box;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--s2);
-    padding: var(--s1) var(--s2);
+    min-height: var(--control);
+    padding: var(--s2);
     border-left: 2px solid transparent;
-    transition: background-color var(--t-ui) var(--ease);
+    transition: background-color var(--t-state) var(--ease);
   }
-  /* The app's half tint is too faint on the dark ground, the whole one the current row's: two
-     thirds. */
   @media (hover: hover) {
     li:hover {
-      background: color-mix(in srgb, var(--ink-soft) 65%, transparent);
+      background: color-mix(in srgb, var(--ink) 4%, transparent);
     }
   }
   li.current {
-    border-left-color: var(--ink);
+    border-left-color: var(--pop);
     background: var(--ink-soft);
+  }
+  li.current .scene-title {
+    color: var(--ink);
+    font-weight: 500;
   }
   /* The whole row is the scene's button; its beats sit above it. */
   .scene {
@@ -1372,16 +1485,18 @@
     position: absolute;
     inset: 0;
   }
+  /* Two lines at most, never cut short with … on the first. */
   .scene-title {
+    display: -webkit-box;
     overflow: hidden;
-    font: 400 var(--text-ui) / 1.4 var(--sans);
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    color: color-mix(in srgb, var(--ink) 70%, transparent);
+    font: 400 var(--text-ui) / 1.35 var(--sans);
   }
-  li.current .scene-title {
-    white-space: normal;
-  }
-  li:hover .scene-title {
+  li:hover .scene-title,
+  li:focus-within .scene-title {
     color: var(--ink);
   }
   li.done .scene-title {
@@ -1402,6 +1517,7 @@
   }
   .count {
     display: inline-block;
+    line-height: 1.35;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
@@ -1409,50 +1525,25 @@
     outline: var(--focus);
     outline-offset: var(--focus-offset);
   }
-  .beat:focus-visible {
-    outline: var(--focus);
-    outline-offset: -2px;
-  }
-  /* Beats: dots, a larger target than the dot; the one on stage the largest. One beat has none. */
+  /* A scene's steps (BeatStrip, turned over by .on-ink): above the row's button, on the scene on
+     stage and the row pointed at or focused only. */
   .beats {
     position: relative;
+    z-index: 1;
     display: flex;
+    flex: none;
+    align-self: center;
     margin-left: var(--s1);
   }
-  .beats.one {
+  li:not(.current, .peeked, :focus-within) .beats {
     visibility: hidden;
-  }
-  .beat {
-    all: unset;
-    width: 18px;
-    height: 18px;
-    padding: 5px;
-    border-radius: 50%;
-    box-sizing: border-box;
-    background-clip: content-box;
-    background-color: var(--ink-3);
-    cursor: pointer;
-  }
-  li:not(.current) .beat {
-    background-color: color-mix(in srgb, var(--ink-3) 50%, transparent);
-  }
-  .beat.shown {
-    background-color: var(--ink-2);
-  }
-  .beat:hover {
-    background-color: var(--ink);
-  }
-  .beat.current {
-    padding: 3px;
-    background-color: var(--ink);
   }
   footer span {
     white-space: nowrap;
   }
   footer {
     color: var(--ink-3);
-    font: 400 var(--text-small) / 1.4 var(--mono);
-    font-variant-numeric: tabular-nums;
+    font: 400 var(--text-small) / 1.4 var(--sans);
   }
   footer .lit {
     color: var(--ink);

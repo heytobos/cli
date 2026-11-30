@@ -1,9 +1,11 @@
 /**
- * How what opens moves: a menu or popover grows out of what opened it, from the edge that meets
- * it, at its middle, and closes by fading. In a narrow window (SHEET) a sheet rises from the foot
- * instead, and a swipe down closes it (pullToClose). Under reduced motion only the fades stay. In
- * --t-ui on --ease, the tokens' own (VOICE.md, Motion). The design system's Menu · opening shows
- * it (brand/system, #p-menu-motion). The app's menus and a share link's contents use it.
+ * How what opens moves: what belongs to something comes from it. A menu or popover grows out of
+ * what opened it, from the edge that meets it, at its middle; a dialog, which belongs to no
+ * control, appears in place, from 96% about its own middle. Each closes by fading, in half the
+ * time. In a narrow window (SHEET) a sheet rises from the foot instead, and a swipe down closes it
+ * (pullToClose). Under reduced motion only the fades stay. In --t-ui on --ease, the tokens' own
+ * (VOICE.md, Motion); rows that make room slide on Svelte's cubicOut, as flip takes a function. The design system's Menu · opening shows it (brand/system, #p-menu-motion).
+ * The app's menus and dialogs and a share link's contents use it.
  */
 import { cubicOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
@@ -29,15 +31,18 @@ export interface Box {
 /** The scale it grows from. */
 const FROM = 0.95;
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () =>
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** --t-ui in milliseconds, and --ease, as tokens.css has them. */
 function tokens() {
+  if (typeof document === 'undefined')
+    return { ms: 200, ease: 'cubic-bezier(0.22, 0.61, 0.24, 1)' };
   const css = getComputedStyle(document.documentElement);
   const t = css.getPropertyValue('--t-ui').trim();
   const ms = t.endsWith('ms') ? parseFloat(t) : parseFloat(t) * 1000;
   return {
-    ms: Number.isFinite(ms) ? ms : 300,
+    ms: Number.isFinite(ms) ? ms : 200,
     ease: css.getPropertyValue('--ease').trim() || 'cubic-bezier(0.22, 0.61, 0.24, 1)',
   };
 }
@@ -103,6 +108,97 @@ export function grow(el: HTMLElement, box: Box, from: Box) {
 /** `el` grown out of `from` where it was drawn, as a popover placed by CSS is. */
 export function growHere(el: HTMLElement, from: Box) {
   grow(el, el.getBoundingClientRect(), from);
+}
+
+/**
+ * A dialog appearing, in place: from 96% at its own middle, and transparent, as Linear's and
+ * Radix's do. It belongs to no control, as a menu does to its trigger: it stops the page, centred
+ * across the window and 18% down it (.dialog), so it comes from nowhere else. Its scrim fades in with it.
+ */
+export function appear(el: HTMLElement) {
+  if (!el.animate) return;
+  const { ms, ease } = tokens();
+  const backdrop = { duration: ms, easing: ease, pseudoElement: '::backdrop' };
+  try {
+    el.animate([{ opacity: 0 }, { opacity: 1 }], backdrop);
+  } catch {
+    // A browser that can't animate a ::backdrop shows it at once.
+  }
+  if (reduced())
+    return void el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: ease });
+  el.style.transformOrigin = 'center';
+  el.animate(
+    [
+      { opacity: 0, transform: 'scale(0.96)' },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: ms, easing: ease },
+  );
+}
+
+/**
+ * A dialog going, which has shut already, so what it asked for happens at once: a copy of it over
+ * a copy of its scrim, which takes no pointer, focus or reader, fades in half the time and goes.
+ */
+export function fadeAway(el: HTMLElement) {
+  if (!el.animate) return;
+  const { ms, ease } = tokens();
+  const box = el.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  Object.assign(layer.style, {
+    position: 'fixed',
+    inset: '0',
+    zIndex: '60',
+    pointerEvents: 'none',
+    background: 'var(--scrim)',
+  });
+  const copy = el.cloneNode(true) as HTMLElement;
+  for (const node of [copy, ...copy.querySelectorAll('[id]')]) node.removeAttribute('id');
+  // Still [open] (its own layout may hang on that), but not modal: the layer takes it out of reach.
+  Object.assign(copy.style, {
+    position: 'fixed',
+    left: `${box.left}px`,
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+    margin: '0',
+    maxHeight: 'none',
+    overflow: 'hidden',
+  });
+  layer.append(copy);
+  document.body.append(layer);
+  // Scrolled where it was, and what scrolls in it too.
+  copy.scrollTop = el.scrollTop;
+  const from = el.querySelectorAll('*');
+  const to = copy.querySelectorAll('*');
+  from.forEach((node, i) => {
+    if (node.scrollTop || node.scrollLeft) {
+      to[i]!.scrollTop = node.scrollTop;
+      to[i]!.scrollLeft = node.scrollLeft;
+    }
+  });
+  const gone = () => layer.remove();
+  layer
+    .animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms / 2, easing: ease })
+    .finished.then(gone, gone);
+}
+
+/**
+ * Rows coming and going in a list (a move, a delete, a restore): what Svelte's `animate:flip`,
+ * `in:fade` and `out:fade` take, so the rows around them slide into the room they make or leave,
+ * in --t-ui, and they fade in it, out in half. Under reduced motion only the fades.
+ */
+export function rows() {
+  const { ms } = tokens();
+  return {
+    flip: { duration: reduced() ? 0 : ms, easing: cubicOut },
+    in: { duration: ms },
+    out: { duration: ms / 2 },
+    /** A bar rising from the foot (Svelte's `fly`): under reduced motion, only fading in. */
+    rise: { y: reduced() ? 0 : 16, duration: ms },
+  };
 }
 
 /** A sheet rising from the foot of the screen; under reduced motion, fading in. */

@@ -43,12 +43,13 @@ describe("the chrome's stylesheet", () => {
   it('keeps the keyframes outside the scope, which holds only style rules', () => {
     const keyframes = [...css.matchAll(/@keyframes [\w-]+/g)];
     expect(keyframes.map((k) => k[0])).toEqual([
+      '@keyframes tobos-chrome-row-flash',
       '@keyframes tobos-chrome-skeleton-pulse',
       '@keyframes tobos-chrome-spinner-turn',
     ]);
     for (const k of keyframes) expect(k.index).toBeLessThan(scope);
     // Under names a deck's own keyframes can't meet, and the rules use them by those names.
-    expect(css).not.toMatch(/(?<![\w-])(skeleton-pulse|spinner-turn)/);
+    expect(css).not.toMatch(/(?<![\w-])(row-flash|skeleton-pulse|spinner-turn)/);
     expect(css).toContain('animation: tobos-chrome-skeleton-pulse');
   });
 

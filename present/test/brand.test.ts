@@ -8,14 +8,17 @@ const value = (css: string, name: string) =>
   new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim();
 
 describe("the engine's copies of tobos.ai's colours", () => {
-  it("are the brand's: only the presenter's ground and red, round a slide", () => {
+  it("are the brand's: only the presenter's ground and ink-2, round a slide", () => {
     const presenter = read('../src/viewer/Presenter.svelte');
     // The presenter takes the tokens from system.css (chrome-style.ts), and keeps no copy of them.
     for (const name of ['--ink', '--grey', '--line', '--pop'])
       expect(value(presenter, name), name).toBeUndefined();
-    // Only what is round a slide, where the tokens don't reach, writes the ground and the red out.
+    // Only what is round a slide, where the tokens don't reach, writes the ground and the frame
+    // round a hidden scene out: the ground's ink-2 (.on-ink's), not the red, which is the brand's.
+    const onInk = /\.on-ink\s*\{([^}]*)\}/.exec(brand)![1]!;
     expect(presenter).toContain(value(brand, '--ink'));
-    expect(presenter).toContain(value(brand, '--pop'));
+    expect(presenter).toContain(value(onInk, '--ink-2'));
+    expect(presenter).not.toContain(value(brand, '--pop'));
   });
 
   it("aren't on the phone page, which takes the tokens and classes themselves", () => {

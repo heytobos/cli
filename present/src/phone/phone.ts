@@ -446,7 +446,11 @@ const spinner = (label: string) =>
   el('span', { className: 'spinner' }, icon('M21 12a9 9 0 1 1-6.219-8.56', 16), label);
 
 function actions(onSend: () => void): HTMLElement {
-  sendButton = el('button', { type: 'button', className: 'send', onclick: onSend }, 'Send');
+  sendButton = el(
+    'button',
+    { type: 'button', className: 'btn btn-primary send', onclick: onSend },
+    'Send',
+  );
   errorLine = el('p', { className: 'error alert', role: 'alert' });
   return el('div', { className: 'actions' }, sendButton, errorLine);
 }

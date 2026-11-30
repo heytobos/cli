@@ -40,11 +40,11 @@ interface DeckInfo {
   role?: 'owner' | 'editor' | 'presenter' | 'viewer';
   /** Whose it is; for one shared with you, on their plan. */
   owner?: string;
-  /** View only, under the name servers from before give it. */
+  /** frozen, under the name servers from before give it. */
   archived?: boolean;
   /** Beyond the decks its owner's plan keeps editable: no pushes, until its owner chooses it. */
   viewOnly?: boolean;
-  /** Made by `new` where the plan kept no more editable: the deck that is View only now. */
+  /** Made by `new` where the plan kept no more editable: the deck that is frozen now. */
   madeViewOnly?: { id: string; title: string; note: string };
   /** The folder it is in, by its path from the root: of the person's own decks only. */
   folder?: string;
@@ -244,14 +244,14 @@ export async function whoami(out: Output) {
   );
 }
 
-/** What `tobos ls` says of one besides its title: someone else's, View only. */
+/** What `tobos ls` says of one besides its title: someone else's, frozen. */
 function aboutDeck(d: DeckInfo): string {
   const can = d.theme
     ? ({ editor: 'you edit', presenter: 'you use', viewer: 'you view' } as const)
     : ({ editor: 'you edit', presenter: 'you present', viewer: 'you view' } as const);
   const notes = [
     d.role && d.role !== 'owner' && `${d.owner ?? 'someone else'}’s, ${can[d.role]}`,
-    (d.viewOnly ?? d.archived) && 'View only: no pushes',
+    (d.viewOnly ?? d.archived) && 'Frozen: no pushes',
   ].filter(Boolean);
   return notes.length ? `  (${notes.join('; ')})` : '';
 }
@@ -535,7 +535,7 @@ export async function create(out: Output, args: Args) {
     [
       `Created ${info.theme ? 'the theme ' : ''}${info.title}: ${info.url}`,
       info.followed ? `${info.followed} follows it now.` : '',
-      // Made where the plan kept no more editable: which deck is View only now, for the person.
+      // Made where the plan kept no more editable: which deck is frozen now, for the person.
       info.madeViewOnly ? info.madeViewOnly.note : '',
       dir ? `Pulled into ${relative(process.cwd(), dir) || '.'}. Read AGENTS.md there first.` : '',
     ]

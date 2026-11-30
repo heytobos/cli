@@ -56,7 +56,7 @@ export function showSheet(root: HTMLElement, config: ViewerConfig): Promise<void
   });
   // Its words in the face they ask for, before the picture is taken; in the fallback if the face
   // doesn't come in time, as a file that can't be shown doesn't hold the picture up either.
-  const face = within(document.fonts.load("300 14px 'Tobos Sans'"), 5_000).catch(() => undefined);
+  const face = within(document.fonts.load("400 14px 'Tobos Sans'"), 5_000).catch(() => undefined);
   return Promise.all([...drawn, face]).then(() => undefined);
 }
 
@@ -65,7 +65,7 @@ const COLUMNS = [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4];
 
 const STYLE = `
 .grid { position: absolute; inset: 0; display: grid; gap: var(--s3); padding: var(--s4);
-  font: 300 var(--text-ui) / 1.3 var(--sans); color: var(--ink); background: #fff }
+  font: 400 var(--text-ui) / 1.3 var(--sans); color: var(--ink); background: #fff }
 figure { margin: 0; display: flex; flex-direction: column; min-height: 0; min-width: 0 }
 .view { position: relative; flex: 1; min-height: 0; display: grid; place-items: center;
   overflow: hidden;

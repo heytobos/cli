@@ -35,7 +35,7 @@ body {
   background: #fff;
   color: var(--ink);
   /* A phone reads: the site's reading size, not the app's 14px. */
-  font: 300 var(--text-read) / 1.45 var(--sans);
+  font: 400 var(--text-read) / 1.45 var(--sans);
   -webkit-text-size-adjust: 100%;
 }
 /* The screen is what the script shows. At its foot, what happens to the answers: held on the first
@@ -82,7 +82,7 @@ footer p + p {
 /* As .link draws one: the server writes the notice, the look is this file's. */
 footer a {
   color: var(--ink);
-  text-decoration-color: var(--ink-3);
+  text-decoration-color: var(--edge);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
@@ -96,8 +96,7 @@ footer a {
 .message {
   margin: auto 0;
   color: var(--ink-2);
-  font: 300 var(--text-heading) / 1.3 var(--sans);
-  letter-spacing: var(--track-tight);
+  font: 400 var(--text-heading) / 1.35 var(--sans);
   text-align: center;
 }
 .message.sent {
@@ -107,30 +106,34 @@ footer a {
   gap: var(--s2);
   color: var(--ink);
 }
+/* The question: a heading, as the app's are. */
 h1 {
   margin: 0;
-  font: 500 var(--text-heading) / 1.3 var(--sans);
-  letter-spacing: var(--track-tight);
+  font: 600 var(--text-heading) / 1.35 var(--sans);
+  letter-spacing: var(--track-title);
 }
 .options {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
 }
-/* Square on every phone: Safari draws a native button rounded until its appearance is reset. */
-button {
-  appearance: none;
-  border-radius: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
+/* An option: a control's soft edge and corners, a finger's height, the page's reading size; picked,
+   the tint with an ink edge of two. */
 .option {
+  appearance: none;
   min-height: var(--s12);
   padding: var(--s3) var(--s4);
-  border: 1px solid var(--ink-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-control);
   background: #fff;
+  box-shadow: var(--shadow-lift);
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--t-state) var(--ease),
+    border-color var(--t-state) var(--ease);
 }
 .option[aria-checked='true'] {
   border-color: var(--ink);
@@ -138,8 +141,8 @@ button {
   background: var(--ink-soft);
 }
 @media (hover: hover) {
-  .option:hover {
-    border-color: var(--ink);
+  .option:not([aria-checked='true']):hover {
+    background: var(--ink-soft);
   }
 }
 label {
@@ -169,27 +172,9 @@ textarea.input {
   flex-direction: column;
   gap: var(--s2);
 }
+/* Send: the primary button (system.css), at the height a sheet gives a finger. */
 .send {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
   height: var(--s12);
-  padding: 0 var(--s4);
-  border: 0;
-  background: var(--ink);
-  color: #fff;
-  font-weight: 500;
-  transition: background-color var(--t-ui) var(--ease);
-}
-@media (hover: hover) {
-  .send:not(:disabled):hover {
-    background: var(--ink-2);
-  }
-}
-.send:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 /* Sending: system.css's spinner beside the words, in the button's white, the button held until the
    server answers. It stops under reduced motion, as every spinner does. */
@@ -201,13 +186,13 @@ textarea.input {
   font: inherit;
 }
 /* .alert at the page's reading size, its words where an option's start. The line keeps its place
-   while empty, so Send doesn't move when one comes or goes. */
+   while empty, unseen, so Send doesn't move when one comes or goes. */
 .error {
   margin: 0;
-  min-height: calc(1.5em + 4px);
+  min-height: calc(1.5em + 22px);
   padding-left: var(--s4);
   font-size: inherit;
 }
 .error:empty {
-  border-left-color: transparent;
+  visibility: hidden;
 }

@@ -1,3 +1,4 @@
+import { setTooltip } from '@tobos/site/tooltip';
 import type { SharedManifest } from '@tobos/deck';
 import { dim, fade, grow, isSheet, pullToClose, rise, sink } from '@tobos/site/grow';
 import type { SceneModule } from '../stage.svelte.ts';
@@ -69,7 +70,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'btn btn-quiet tobos-contents-button';
-  button.title = 'Contents';
+  setTooltip(button, { kind: 'name', text: 'Contents' });
   button.setAttribute('aria-expanded', 'false');
 
   const list = document.createElement('nav');
@@ -163,6 +164,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         const words = document.createElement('span');
         words.className = 'tobos-title';
         words.textContent = scene.title;
+        // Cut short with … on its one line, whole on hover, as the drive's titles are.
+        setTooltip(words, { kind: 'reveal', text: scene.title });
         go.append(count, words);
         item.append(go);
         if (scene.beats.length > 1) {

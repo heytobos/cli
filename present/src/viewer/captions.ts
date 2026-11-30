@@ -17,6 +17,7 @@
  * - Motion: turning captions off fades them before the slide grows over their place; turning them
  *   on shows them once it has made room. None with less motion asked for.
  */
+import { hasTooltip, setTooltip } from '@tobos/site/tooltip';
 import { onSwipe, onTap } from './taps.ts';
 
 export interface CaptionsDeck {
@@ -269,6 +270,7 @@ export function captions(
     'Slide and caption: drag, or ↑ ↓, to resize; Enter or double-click to reset',
   );
   divider.tabIndex = 0;
+  setTooltip(divider, { text: 'Drag to resize, double-click or Enter to reset' });
   document.body.append(divider);
 
   /** Whether a long caption has more below or above, shown by its edge fading; and then focusable. */
@@ -468,6 +470,7 @@ export function captions(
         // Private browsing: until the page closes.
       }
     button.setAttribute('aria-pressed', String(on));
+    setTooltip(button, { kind: 'name', text: `${on ? 'Hide' : 'Show'} captions`, shortcut: 'C' });
     button.setAttribute('aria-label', on ? 'Hide captions' : 'Show captions');
     button.querySelector('svg')!.innerHTML = on ? CAPTIONS : CAPTIONS_OFF;
     // Turning on, the caption waits for the slide to make room before it shows.
@@ -522,6 +525,7 @@ function nameTheButtons() {
     for (const b of buttons) {
       const words = b.querySelector('span')?.textContent?.trim();
       if (words && !b.getAttribute('aria-label')) b.setAttribute('aria-label', words);
+      if (words && !hasTooltip(b)) setTooltip(b, { kind: 'name', text: words });
     }
   };
   run();
