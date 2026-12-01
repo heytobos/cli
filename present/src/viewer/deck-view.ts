@@ -256,7 +256,9 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   // A swipe only steps: the browser may not count the end of a moving finger as the tap that
   // fullscreen, or sound, wants.
   onSwipe(root, (delta) => player.step(delta));
-  if (config.shared)
+  // The link's own page has its controls and captions around the slide. Embedded, the stage is
+  // the deck page's slide box, 16:9, and that page has its own: the slide alone.
+  if (config.shared && !embedded)
     bar = shareBar(root, config.shared, (on) => player.stage.animate(on), toggleFullscreen, {
       manifest: () => player.manifest,
       scene: () => player.position?.scene,
@@ -265,7 +267,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       goTo: (scene, beat) => void player.go({ scene, beat }),
       load: (scene) => player.load(scene),
     });
-  if (config.shared)
+  if (config.shared && !embedded)
     caption = captions(root, config.shared.captions ?? {}, {
       scenes: () => player.manifest.chapters.flatMap((c) => c.scenes),
       scene: () => player.position?.scene,
