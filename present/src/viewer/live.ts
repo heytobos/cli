@@ -10,8 +10,9 @@ import { listen } from './events.ts';
  * with its version. The scene on screen stays as it is unless what it shows changed, which swaps
  * it in at the same beat; an outline changed reorders, hides and renames around it; what only a
  * fresh page can take reloads the page (which keeps the position in its hash; Player.update says
- * which). Back from a lost connection, as after a release restarts the server, the latest manifest
- * says whether a push was missed meanwhile.
+ * which). Once the stream is open, and back from a lost connection, as after a release restarts
+ * the server, the latest manifest says whether a push was missed meanwhile: one between the page
+ * being made and its stream opening is published to no one.
  */
 export function follow(
   config: ViewerConfig,
@@ -57,6 +58,7 @@ export function follow(
       if (!current(JSON.parse(data) as { rev: string; outline?: number })) catchUp();
     },
     catchUp,
+    true,
   );
   return stop;
 }

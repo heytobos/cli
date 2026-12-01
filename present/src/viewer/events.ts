@@ -12,8 +12,11 @@ const TYPES = ['push', 'results', 'notes'] as const;
 export type EventType = (typeof TYPES)[number];
 
 const listeners = new Map<EventType, Set<Listener>>(TYPES.map((type) => [type, new Set()]));
-/** Told each time the stream opens again after a gap, when what was sent meanwhile is missed. */
-const reopened = new Set<() => void>();
+/**
+ * Told each time the stream opens again after a gap, when what was sent meanwhile is missed; with
+ * `first`, when it first opens too, when what was sent since the page was made is.
+ */
+const reopened = new Map<() => void, boolean>();
 let stop: (() => void) | undefined;
 
 /** Listen for one type of event on `url`, the window's stream: until the returned function runs. */
@@ -22,15 +25,16 @@ export function listen(
   type: EventType,
   listener: Listener,
   onReopen?: () => void,
+  first = false,
 ): () => void {
   listeners.get(type)!.add(listener);
-  if (onReopen) reopened.add(onReopen);
+  if (onReopen) reopened.set(onReopen, first);
   stop ??= stream(
     url,
     Object.fromEntries(
       TYPES.map((t) => [t, (data: string) => listeners.get(t)!.forEach((l) => l(data))]),
     ),
-    (again) => again && reopened.forEach((f) => f()),
+    (again) => reopened.forEach((first, f) => (again || first) && f()),
   );
   return () => {
     listeners.get(type)!.delete(listener);

@@ -217,6 +217,8 @@ export class Player {
       return 'reload';
 
     const outline = outlineOf(next, this.options.presenting);
+    // A share link's deck left with nothing to show: a fresh page says so (deck-view.ts).
+    if (!outline.scenes.length) return 'reload';
     // A scene just hidden while it's on stays on: the next step goes on from it. One gone is
     // carried by beat count, which may land in a hidden scene: then at the next that shows.
     const id = this.position && this.outline.scenes[this.position.scene]?.id;

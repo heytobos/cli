@@ -72,7 +72,8 @@ html.tobos-no-cursor:fullscreen * {
    ink, a little clear, so the slide shows through, with a toast's corners. With .on-ink, to weigh
    as its ground does. */
 .tobos-fullscreen-hint.on-ink,
-.tobos-sound-hint.on-ink {
+.tobos-sound-hint.on-ink,
+.tobos-nothing.on-ink {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -99,6 +100,16 @@ html:fullscreen .tobos-fullscreen-hint {
 }
 .tobos-sound-hint[hidden] {
   display: none;
+}
+/* A share link with nothing to show (deck-view.ts), in the middle, its line wrapping. */
+.tobos-nothing.on-ink {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--s4));
+  margin: 0;
+  line-height: 1.4;
+  text-align: center;
 }
 
 /* Embedded in a page, the stage shows that page's background where it doesn't reach. */

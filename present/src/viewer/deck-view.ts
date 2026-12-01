@@ -30,6 +30,26 @@ import { onSwipe, onTap } from './taps.ts';
 export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   const { stage } = letterbox(root);
   const render = view === 'render';
+  // A share link shows no poll, nor a hidden scene: of a deck that is only those, nothing. It says
+  // so, and opens afresh once a push brings something to show (Player.update). Only a share link's
+  // page: a deck itself always keeps a scene, and a render has its own way (__tobos).
+  if (
+    config.shared &&
+    !render &&
+    !config.manifest.chapters.some((chapter) => chapter.scenes.length)
+  ) {
+    const nothing = document.createElement('p');
+    nothing.className = 'tobos-nothing tobos-chrome on-ink';
+    nothing.textContent =
+      'Nothing to show here yet: each scene is a poll, which shows only while the deck is presented.';
+    root.append(nothing);
+    follow(
+      config,
+      () => [],
+      () => location.reload(),
+    );
+    return;
+  }
   if (view === 'audience' || render) document.documentElement.classList.add('tobos-no-cursor');
 
   let sync: ReturnType<typeof joinWindows> | null = null;
