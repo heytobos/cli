@@ -301,8 +301,10 @@ export function tooltip(options: TooltipOptions) {
 
     const escaped = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !tip) return;
-      // Its own Escape: what else listens for one (a menu, a dialog) doesn't close as well.
+      // Its own Escape: what else listens for one (a menu, a dialog) doesn't close as well; a
+      // <dialog> closes by the key's default, not by a listener, so that is prevented too.
       event.stopPropagation();
+      event.preventDefault();
       dismissed = true;
       hide();
     };

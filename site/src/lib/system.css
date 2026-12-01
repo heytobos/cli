@@ -1205,6 +1205,127 @@ select.input {
   font: 400 var(--text-small) / 1.5 var(--sans);
 }
 
+/* ---- recipients: addresses in a field, each a chip (.recipient) with × to take it off, the text
+   typed after them (the invite's, InviteField.svelte), as wide as what is typed: beside the last
+   chip while it fits there, on a row of its own once it doesn't. The field grows a row at a time
+   to four, then scrolls, a row at a time. A chip for someone on it already is greyed on white. */
+.recipients {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  height: auto;
+  min-height: var(--control);
+  /* Four rows of chips, whole: 24px each, 4px between, the field's padding and edge. */
+  max-height: calc(4 * 24px + 3 * var(--s1) + 8px);
+  padding: 3px var(--s1);
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  scroll-padding: 3px;
+  cursor: text;
+}
+.recipients:focus-within {
+  border-color: var(--ink);
+  outline: var(--focus);
+  outline-offset: -1px;
+}
+.recipients-text {
+  /* Its basis is what is typed (InviteField's style): it grows into the row's rest. */
+  flex: 1 1 auto;
+  min-width: 1rem;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.recipients-text::placeholder {
+  color: var(--ink-3);
+}
+.recipient {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 2px 0 var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--ink-soft);
+  color: var(--ink);
+  font: 400 var(--text-ui) / 1 var(--sans);
+  scroll-snap-align: start;
+}
+.recipient-name {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.recipient-name:focus-visible {
+  outline: none;
+}
+/* The one focus ring, on the chip as a whole. */
+.recipient:has(.recipient-name:focus-visible) {
+  outline: var(--focus);
+  outline-offset: -1px;
+}
+.recipient-x {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color var(--t-state) var(--ease);
+}
+@media (hover: hover) {
+  .recipient-x:hover {
+    color: var(--ink);
+  }
+}
+/* For a finger: chips of 28px, × of 24px, its target 44px wide and 36px tall, the rows 8px apart
+   and the chips 6px, so no two targets overlap, and the field's padding wide enough that the
+   target stays inside it. */
+@media (pointer: coarse) {
+  .recipients {
+    max-height: calc(4 * 28px + 3 * var(--s2) + 14px);
+    gap: var(--s2) 6px;
+    padding: 6px;
+  }
+  .recipient,
+  .recipients-text {
+    height: 28px;
+  }
+  .recipient-x {
+    width: 24px;
+    height: 24px;
+  }
+  .recipient-x::after {
+    position: absolute;
+    inset: -6px -10px;
+    content: '';
+  }
+}
+.recipient-on {
+  background: #fff;
+  color: var(--ink-3);
+}
+
 /* ---- panel, monogram */
 .panel {
   padding: var(--s5);
