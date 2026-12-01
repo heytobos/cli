@@ -882,6 +882,14 @@ select.input {
   color: var(--ink-2);
   font: 400 var(--text-ui) / 1.55 var(--sans);
 }
+/* What happens, as a list under its lines (Confirm's `items`): in their words' size and ink. */
+.dialog-body > ul {
+  margin: var(--s1) 0 0;
+  padding-left: 1.25em;
+  list-style: disc;
+  color: var(--ink-2);
+  font: 400 var(--text-ui) / 1.55 var(--sans);
+}
 /* The head, when it has buttons beside the title: from edge to edge, held at the top as what it
    says scrolls under it. */
 .dialog-head {

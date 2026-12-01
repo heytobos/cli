@@ -217,6 +217,11 @@ export const VERBS = {
           description:
             'Goes in the next release, replaced by `theme`: the id of a deck, whose theme the new deck follows.',
         },
+        folder: {
+          type: 'string',
+          description:
+            'Makes the deck in a folder shared with the person at Can edit, by its id as `list` gives it in `sharedFolders` (the folder, or one in it): the folder’s owner keeps it, and it follows their default theme, so give it without `theme`.',
+        },
       },
       required: ['title'],
     },
@@ -225,6 +230,10 @@ export const VERBS = {
       {
         usage: 'tobos new "Title" [--theme <name>] [--dir dir]',
         does: 'a deck that follows a theme (your default unless --theme); pulled into ./<id> or dir (--no-pull: only made)',
+      },
+      {
+        usage: 'tobos new "Title" --folder <id>',
+        does: 'a deck in a folder shared with you at Can edit (its id from `tobos ls`): its owner keeps it',
       },
       {
         usage: 'tobos new "Name" --theme-from <id>',

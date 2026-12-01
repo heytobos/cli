@@ -110,6 +110,7 @@ const TABLE: Record<string, { run: Handler; options?: ParseArgsConfig['options']
       'no-pull': { type: 'boolean' },
       theme: { type: 'string' },
       'theme-from': { type: 'string' },
+      folder: { type: 'string' },
       from: { type: 'string' },
     },
   },

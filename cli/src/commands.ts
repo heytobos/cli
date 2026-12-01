@@ -33,6 +33,18 @@ export interface Args {
   values: Record<string, string | boolean | string[] | undefined>;
 }
 
+/** A folder shared with the person (`list`'s sharedFolders): `new --folder <id>` makes a deck there. */
+interface SharedFolder {
+  id: string;
+  name: string;
+  owner: string;
+  role: 'editor' | 'presenter' | 'viewer';
+  /** An editor who views meanwhile: its owner has no Tobos Pro now. */
+  paused?: boolean;
+  folders: { id: string; path: string }[];
+  decks: { id: string; title: string; folder: string }[];
+}
+
 interface DeckInfo {
   id: string;
   title: string;
@@ -300,12 +312,16 @@ export async function ls(out: Output, args: Args) {
     );
     return;
   }
-  const { decks, themes = [] } = await api<{ decks: DeckInfo[]; themes?: DeckInfo[] }>(
+  const {
+    decks,
+    themes = [],
+    sharedFolders = [],
+  } = await api<{ decks: DeckInfo[]; themes?: DeckInfo[]; sharedFolders?: SharedFolder[] }>(
     '/api/decks',
   );
   const line = (d: DeckInfo) =>
     `${d.id}  ${inFolder(d.folder ?? '/')}${d.title}${aboutDeck(d)}${linkLine(d.shareLink)}`;
-  out.result({ decks, themes }, () =>
+  out.result({ decks, themes, sharedFolders }, () =>
     [
       decks.length === 0
         ? 'No decks yet. `tobos new "Title"` starts one.'
@@ -313,6 +329,17 @@ export async function ls(out: Output, args: Args) {
       // Themes apart, as the person's home lists them.
       themes.length
         ? `\nThemes (\`tobos new "Title" --theme <name>\` starts a deck that follows one)\n${themes.map((d) => `${d.id}  ${d.title}${aboutDeck({ ...d, theme: true })}`).join('\n')}`
+        : '',
+      // Folders shared with the person: at Can edit, `tobos new --folder <id>` makes a deck there.
+      sharedFolders.length
+        ? `\nFolders shared with you\n${sharedFolders
+            .map((f) =>
+              [
+                `${f.id}  ${f.name}/  (${f.owner}'s, ${f.role === 'editor' ? 'you can edit' : f.role === 'presenter' ? 'you can present' : f.paused ? 'you can view: editing waits for its owner’s Tobos Pro' : 'you can view'})`,
+                ...f.folders.map((sub) => `${sub.id}  ${f.name}${sub.path}/`),
+              ].join('\n'),
+            )
+            .join('\n')}`
         : '',
     ]
       .filter(Boolean)
@@ -522,6 +549,7 @@ export async function create(out: Output, args: Args) {
       theme: args.values.theme,
       themeFrom: args.values['theme-from'],
       from: args.values.from,
+      folder: args.values.folder,
     },
   });
   if (info.warning) out.note(info.warning, true);
