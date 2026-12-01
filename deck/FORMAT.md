@@ -311,7 +311,6 @@ A scene declares at most one poll, as `activity` in its module script (the forma
     kind: 'choice',
     prompt: 'Have you called an LLM API yourself?',
     options: ['Never', 'Once or twice', 'Regularly'],
-    reveals: 'result',
   };
 </script>
 
@@ -343,9 +342,9 @@ export const activity: Activity = {
 };
 ```
 
-- **When it is open.** While the deck is presented (its audience window is open) and the presenter is on the poll's scene, up to, not including, its `reveals` beat. Nothing else opens or closes one: no buttons, no timers. Moving to another scene closes it, and every phone moves on to the next scene's poll or waits. Stopping presenting closes everything.
+- **When it is open.** While the deck is presented (its audience window is open) and the presenter is on the poll's scene, on any of its beats. So show the result on a later beat of the poll's own scene: the room can still answer while it shows. Nothing else opens or closes one: no buttons, no timers. Moving to another scene closes it, and every phone moves on to the next scene's poll or waits. Stopping presenting closes everything.
 - **`activity`** is `export const`, an object literal of string, number and boolean literals and arrays of them, read without running the scene, as beats are. Its `id` is lowercase letters, digits and dashes, unique across the deck's scenes, placed or not: it names the poll's answers, so keep it when you reword the prompt.
-- **Multiple-choice poll**, `kind: 'choice'`: a `prompt` (up to 200 characters), 2 to 8 different `options` (up to 80 characters each), and optionally `reveals`, a later beat of its scene, which closes the poll and is where the scene shows the result.
+- **Multiple-choice poll**, `kind: 'choice'`: a `prompt` (up to 200 characters), 2 to 8 different `options` (up to 80 characters each). `reveals`, a beat of its scene that older decks name, is accepted and does nothing.
 - **Open-text poll**, `kind: 'text'`: an optional `prompt` (up to 200 characters) and 1 to 5 `fields`, each with an `id` unique in the poll, a `label` (up to 200 characters), optionally `multiline: true`, and `max`, the characters it takes (500 unless set, at most 2000). Its answers are stored and never shown on stage, so it has no `reveals`.
 - **On a phone** there is no account, name or cookie. A phone answers each poll once per session; a draft of an open-text answer survives a reload. A phone makes an id for the session when it first answers, and forgets it, with its drafts, when the next session starts or 3 hours after the page was last open.
 - **Results**: `useResponses(id)` gives `joined` (the most phones that had the link open at once during this session, and never fewer than answered), `answered` (those that answered this poll), and for multiple choice `counts`, one number per option in the order declared (open text's is empty). They count from the start of the session. A reload or a dropped connection carries the session on; it ends when the presenter stops presenting (presenting again within two minutes carries it on), or after an hour without the presenter. **New session** in the presenter's view starts the next session at once, so a rehearsal's or the last class's answers don't show. The audience and presenter windows get results as they come in, and so does the preview on the deck's page; renders and PDFs show zeros. An open-text poll's text never reaches the viewer, only how many answered.

@@ -48,13 +48,13 @@ export interface MediaEntry {
 /** media.json: path inside media/ → the file's content hash. */
 export type MediaJson = Record<string, MediaEntry>;
 
-/** A multiple-choice poll: each phone picks one option; its result shows from `reveals` on. */
+/** A multiple-choice poll: each phone picks one option. */
 export interface ChoiceActivity {
   id: string;
   kind: 'choice';
   prompt: string;
   options: string[];
-  /** The beat of its scene that closes the poll and shows its result. */
+  /** The beat of its scene that shows its result. It opens or closes nothing. */
   reveals?: string;
 }
 
@@ -76,7 +76,7 @@ export interface TextActivity {
 
 /**
  * A poll: what a scene asks the room, who answer on their phones (the format's `activity`). It
- * is open while the deck is presented on its scene, up to its `reveals` beat.
+ * is open while the deck is presented on its scene, on every beat of it.
  */
 export type Activity = ChoiceActivity | TextActivity;
 

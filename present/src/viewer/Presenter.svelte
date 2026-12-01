@@ -100,7 +100,7 @@
     const id = scenes[position.scene]?.id ?? '';
     return Object.hasOwn(notes, id) ? notes[id]! : [];
   });
-  /** The current scene's activity, open or revealed. */
+  /** The current scene's poll, open on each of its beats while presenting. */
   const activityHere = $derived(scenes[position.scene]?.activity);
   /** Answers in the session, to every poll: before Present, what is left from the last one. */
   const answeredAll = $derived(

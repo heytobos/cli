@@ -438,11 +438,6 @@ function readActivity(
     if (revealsLiteral) {
       const names = (beats ?? []).map((b) => b.id);
       if (reveals === undefined) at(revealsLiteral.node, '`reveals` names a beat of this scene.');
-      else if (names[0] === reveals)
-        at(
-          revealsLiteral.node,
-          `\`reveals\` names "${reveals}", the scene's first beat: the poll would never be open. Name a later beat.`,
-        );
       else if (beats && !names.includes(reveals))
         at(
           revealsLiteral.node,

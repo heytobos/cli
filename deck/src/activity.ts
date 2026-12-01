@@ -4,9 +4,10 @@ import type { Activity, Manifest } from './types.ts';
 export const TEXT_MAX = 500;
 
 /**
- * The activity the room may answer while the deck is presented at a position: the scene's,
- * from its first beat up to, not including, its `reveals` beat. The one rule for what is open,
- * on the server and in the viewer alike.
+ * The activity the room may answer while the deck is presented at a position: the scene's, on
+ * every beat of it. A poll's `reveals` beat closes nothing: a teacher who goes on to the result
+ * before the room has answered loses no answer, and a phone that answered can't change it on
+ * seeing the result (its first answer counts). The one rule for what is open.
  */
 export function openActivity(
   manifest: Manifest,
@@ -15,12 +16,7 @@ export function openActivity(
   for (const chapter of manifest.chapters)
     for (const scene of chapter.scenes) {
       if (scene.id !== at.scene) continue;
-      const { activity } = scene;
-      const beat = scene.beats.indexOf(at.beat);
-      if (!activity || beat < 0) return undefined;
-      const reveals = activity.kind === 'choice' && activity.reveals;
-      if (reveals && beat >= scene.beats.indexOf(reveals)) return undefined;
-      return activity;
+      return scene.beats.includes(at.beat) ? scene.activity : undefined;
     }
   return undefined;
 }

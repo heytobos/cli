@@ -60,14 +60,8 @@ describe('openActivity', () => {
     expect(at('title', 'title')).toBeUndefined();
   });
 
-  it("is the scene's activity from its first beat up to its reveals beat", () => {
-    expect(at('poll', 'intro')).toBe(poll);
-    expect(at('poll', 'ask')).toBe(poll);
-  });
-
-  it('closes at the reveals beat and stays closed after it', () => {
-    expect(at('poll', 'result')).toBeUndefined();
-    expect(at('poll', 'after')).toBeUndefined();
+  it("is the scene's activity on every beat of it, its reveals beat and those after too", () => {
+    for (const beat of ['intro', 'ask', 'result', 'after']) expect(at('poll', beat)).toBe(poll);
   });
 
   it('is open on every beat of a scene without reveals', () => {

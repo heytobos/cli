@@ -1684,15 +1684,14 @@ export const activity = {
     ).toEqual(['An option is 81 characters; it may have 80.']);
   });
 
-  it("reveal a poll's result on a later beat of its own scene", async () => {
+  it("reveal a poll's result on a beat of its own scene", async () => {
     const reveals = (beat: string) =>
       messages(
         poll(`id: 'x', kind: 'choice', prompt: 'Q?', options: ['a', 'b'], reveals: '${beat}',`),
       );
     expect(await reveals('result')).toEqual([]);
-    expect(await reveals('ask')).toEqual([
-      '`reveals` names "ask", the scene\'s first beat: the poll would never be open. Name a later beat.',
-    ]);
+    // The first beat too: the poll is open on it all the same.
+    expect(await reveals('ask')).toEqual([]);
     expect(await reveals('nope')).toEqual([
       '`reveals` names "nope", which is not a beat of this scene (ask, result).',
     ]);
