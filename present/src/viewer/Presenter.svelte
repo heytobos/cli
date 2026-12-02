@@ -155,12 +155,15 @@
 
   /** Notes come from the server, with a live deck: without, the slide takes the column. */
   const hasNotes = $derived(!!(config.live && config.events));
+  /** Next's caption's height: Next is as large as the column leaves it under the caption. */
+  let nextHead = $state(0);
   const sized = $derived(
     arrange(layout, {
       width: mainWidth,
       height: mainHeight,
       label: nowLabel + 8,
       notes: hasNotes,
+      nextLabel: nextHead + 8,
     }),
   );
 
@@ -743,48 +746,110 @@
   class:dragging-left={dragging === 'left'}
   class:dragging-slide={dragging === 'slide'}
 >
+  <!-- Three columns: where the talk is, the time in the middle, the buttons at the right. The
+       sides share what is left equally, so the time stays put whatever either side holds. -->
   <header class="tobos-chrome on-ink">
-    <strong>{title}</strong>
-    <span class="meta at">{at} / {total}</span>
-    {#if (showing || answered) && config.live && hasActivities}
-      <span class="meta">{room}</span>
-    {/if}
-    <span class="spacer"></span>
-    {#if answered && config.live && hasActivities}
-      <!-- Asking again, a button fills with white, the one to press: the label says what the next
-           click does. -->
-      <button
-        class="btn"
-        class:btn-primary={confirming}
-        disabled={startingSession}
-        onclick={newSession}>{confirming ? 'Click again to start it' : 'New session'}</button
-      >
-    {/if}
-    {#if showing || stopped}
-      <!-- Quiet, and a click asks once more: ending the talk is the one thing here not to hit by
-           accident. Esc ends it at once. Ended, it stays, disabled, until the page has gone. -->
-      <button
-        class="btn stop"
-        class:btn-primary={stopping.armed}
-        disabled={stopped}
-        onclick={(event) => {
-          stopping.press(end);
-          blurred(event);
-        }}
-      >
-        <Square size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-        <!-- Every label in one cell, the others hidden: as wide as the longest, so it doesn't move. -->
-        <span class="swap"
-          ><span class:gone={stopped || stopping.armed}>Stop presenting</span><span
-            class:gone={stopped || !stopping.armed}>Click again to stop</span
-          ><span class:gone={!stopped}>Stopping…</span></span
+    <div class="where">
+      <strong>{title}</strong>
+      <span class="meta at">{at} / {total}</span>
+      {#if (showing || answered) && config.live && hasActivities}
+        <span class="meta">{room}</span>
+      {/if}
+    </div>
+    <!-- The timer is the one large number; the clock is smaller beside it. Up here, so Next has
+         the right column to itself, level with Now. -->
+    <div class="time" class:paused={timer.paused}>
+      <span class="elapsed" role="timer" aria-label="Elapsed">{duration(elapsed)}</span>
+      <span class="ctls">
+        <!-- Paused, the way on fills with white: the one to press. -->
+        <button
+          class="btn btn-icon"
+          class:btn-primary={timer.paused}
+          {@attach tooltip({
+            kind: 'name',
+            text: timer.paused ? 'Resume the timer' : 'Pause the timer',
+            shortcut: 'P',
+          })}
+          aria-label={timer.paused ? 'Resume the timer' : 'Pause the timer'}
+          onclick={(event) => {
+            pauseTimer();
+            blurred(event);
+          }}
+          >{#if timer.paused}<Play
+              size={16}
+              strokeWidth={1.5}
+              fill="currentColor"
+              aria-hidden="true"
+            />{:else}<Pause
+              size={16}
+              strokeWidth={1.5}
+              fill="currentColor"
+              aria-hidden="true"
+            />{/if}</button
         >
-      </button>
-    {:else}
-      <button class="btn btn-primary" onclick={present}>
-        <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />Present
-      </button>
-    {/if}
+        <button
+          class="btn btn-icon"
+          class:btn-primary={resetting.armed}
+          {@attach tooltip({
+            kind: 'name',
+            text: resetting.armed
+              ? 'Click again to reset the timer to 0:00'
+              : 'Reset the timer to 0:00',
+          })}
+          aria-label={resetting.armed ? 'Click again to reset the timer' : 'Reset the timer'}
+          onclick={(event) => {
+            resetting.press(() => (timer = reset(timer, (now = Date.now()))));
+            blurred(event);
+          }}><RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" /></button
+        >
+      </span>
+      <!-- The clock, or for the moment the reset asks again, what to do: one cell as wide as the
+           longer, so the time doesn't move when it asks. Paused needs no word here: the digits dim
+           and the way on fills with white. -->
+      <span class="swap clock-cell"
+        ><span class="clock" class:gone={resetting.armed}>{wall}</span><span
+          class="flag"
+          class:gone={!resetting.armed}>Click again to reset</span
+        ></span
+      >
+    </div>
+    <div class="acts">
+      {#if answered && config.live && hasActivities}
+        <!-- Asking again, a button fills with white, the one to press: the label says what the next
+           click does. -->
+        <button
+          class="btn"
+          class:btn-primary={confirming}
+          disabled={startingSession}
+          onclick={newSession}>{confirming ? 'Click again to start it' : 'New session'}</button
+        >
+      {/if}
+      {#if showing || stopped}
+        <!-- Quiet, and a click asks once more: ending the talk is the one thing here not to hit by
+           accident. Esc ends it at once. Ended, it stays, disabled, until the page has gone. -->
+        <button
+          class="btn stop"
+          class:btn-primary={stopping.armed}
+          disabled={stopped}
+          onclick={(event) => {
+            stopping.press(end);
+            blurred(event);
+          }}
+        >
+          <Square size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+          <!-- Every label in one cell, the others hidden: as wide as the longest, so it doesn't move. -->
+          <span class="swap"
+            ><span class:gone={stopped || stopping.armed}>Stop presenting</span><span
+              class:gone={stopped || !stopping.armed}>Click again to stop</span
+            ><span class:gone={!stopped}>Stopping…</span></span
+          >
+        </button>
+      {:else}
+        <button class="btn btn-primary" onclick={present}>
+          <Play size={12} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />Present
+        </button>
+      {/if}
+    </div>
   </header>
   <main bind:this={mainEl} bind:clientWidth={mainWidth} bind:clientHeight={mainHeight}>
     <section class="left" style:width="{sized.left}px">
@@ -900,68 +965,7 @@
       onkeydown={(event) => nudge('left', event)}
     ></div>
     <aside>
-      <!-- The timer is the one large number; the clock is smaller beside it. -->
-      <div class="tobos-chrome on-ink time" class:paused={timer.paused}>
-        <div class="elapsed-block">
-          <div class="cap label">
-            {#if resetting.armed}<span class="flag">Click again to reset</span>{:else}Elapsed{/if}
-          </div>
-          <div class="time-row">
-            <span class="elapsed">{duration(elapsed)}</span>
-            <span class="ctls">
-              <!-- Paused, the way on fills with white: the one to press. -->
-              <button
-                class="btn btn-icon"
-                class:btn-primary={timer.paused}
-                {@attach tooltip({
-                  kind: 'name',
-                  text: timer.paused ? 'Resume the timer' : 'Pause the timer',
-                  shortcut: 'P',
-                })}
-                aria-label={timer.paused ? 'Resume the timer' : 'Pause the timer'}
-                onclick={(event) => {
-                  pauseTimer();
-                  blurred(event);
-                }}
-                >{#if timer.paused}<Play
-                    size={16}
-                    strokeWidth={1.5}
-                    fill="currentColor"
-                    aria-hidden="true"
-                  />{:else}<Pause
-                    size={16}
-                    strokeWidth={1.5}
-                    fill="currentColor"
-                    aria-hidden="true"
-                  />{/if}</button
-              >
-              <button
-                class="btn btn-icon"
-                class:btn-primary={resetting.armed}
-                {@attach tooltip({
-                  kind: 'name',
-                  text: resetting.armed
-                    ? 'Click again to reset the timer to 0:00'
-                    : 'Reset the timer to 0:00',
-                })}
-                aria-label={resetting.armed ? 'Click again to reset the timer' : 'Reset the timer'}
-                onclick={(event) => {
-                  resetting.press(() => (timer = reset(timer, (now = Date.now()))));
-                  blurred(event);
-                }}><RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" /></button
-              >
-            </span>
-            {#if timer.paused}<span class="tag"
-                ><Pause size={12} strokeWidth={1.5} aria-hidden="true" />Paused</span
-              >{/if}
-          </div>
-        </div>
-        <div class="clock-block">
-          <div class="cap label">Clock</div>
-          <div class="clock">{wall}</div>
-        </div>
-      </div>
-      <div class="tobos-chrome on-ink next-head">
+      <div class="tobos-chrome on-ink next-head" bind:offsetHeight={nextHead}>
         <span class="cap"
           >{#if peek}Preview: {peek.scene + 1} · {scenes[peek.scene]?.title ??
               ''}{:else if atEnd}Next: the end of the deck{:else}Next{/if}</span
@@ -1114,13 +1118,29 @@
     user-select: none;
   }
   header {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--s6);
     padding-bottom: var(--s3);
     border-bottom: 1px solid var(--line);
   }
+  .where,
+  .acts {
+    display: flex;
+    align-items: center;
+    gap: var(--s6);
+    min-width: 0;
+  }
+  .acts {
+    justify-content: flex-end;
+  }
+  /* On one line, cut short with … rather than run into the time. */
   header strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font: 600 var(--text-heading) / 1.35 var(--sans);
     letter-spacing: var(--track-title);
   }
@@ -1170,14 +1190,13 @@
   .notes-col {
     flex: 1;
   }
-  .now-label,
-  .label {
+  .now-label {
     flex: none;
     margin-bottom: var(--s2);
     white-space: nowrap;
   }
-  /* A block, so the Now caption's row is as tall as Elapsed's and Clock's beside it; in a narrow
-     column, cut short rather than run under the switch. */
+  /* A block, so the Now caption's row is as tall as Next's beside it; in a narrow column, cut
+     short rather than run under the switch. */
   .now-label .cap {
     display: block;
     min-width: 0;
@@ -1303,8 +1322,8 @@
     align-items: center;
     gap: var(--s2);
   }
-  /* The Now caption stays level with Elapsed's and Clock's: the switch (36px) at its right makes
-     the row taller below it. */
+  /* The Now caption stays level with Next's: the switch (36px) at its right makes the row taller
+     below it, as Back to makes Next's. */
   .now-label {
     align-items: flex-start;
   }
@@ -1347,24 +1366,8 @@
     );
   }
 
-  /* Time: the digits scale with the column, so they and their buttons fit however narrow it gets. */
+  /* Time: one row in the header's middle column, as tall as its buttons. */
   .time {
-    flex: none;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--s4);
-    padding-bottom: var(--s4);
-    container-type: inline-size;
-  }
-  .elapsed-block {
-    min-width: 0;
-  }
-  .elapsed-block .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .time-row {
     display: flex;
     align-items: center;
     gap: var(--s3);
@@ -1374,36 +1377,44 @@
     flex: none;
     gap: var(--s2);
   }
-  /* The digits in the sans, each the same width, so the number doesn't shift as it counts. */
+  /* The digits in the sans, each the same width, so the number doesn't shift as it counts; room
+     for 10:00 kept from the start, the digits against the buttons. */
   .elapsed {
-    min-width: 4ch;
-    font: 400 clamp(32px, 12cqi, 52px) / 1 var(--sans);
+    min-width: 5ch;
+    text-align: right;
+    font: 400 var(--text-headline) / var(--control) var(--sans);
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--track-title);
   }
-  /* Paused: the digits dim and hold still; a tag says why. */
+  /* Paused: the digits dim and hold still. */
   .time.paused .elapsed {
-    opacity: 0.45;
+    opacity: 0.6;
   }
-  .clock-block {
-    flex: none;
-    text-align: right;
+  .clock-cell {
+    margin-left: var(--s3);
+    align-items: center;
   }
   .clock {
     color: var(--ink-2);
-    font: 400 clamp(18px, 7cqi, 34px) / 1 var(--sans);
+    font: 400 var(--text-title) / 1 var(--sans);
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--track-title);
+    white-space: nowrap;
+  }
+  .clock-cell .flag {
+    font: 500 var(--text-label) / 1 var(--sans);
+    white-space: nowrap;
   }
 
-  /* Next, and the way back after a jump; as tall as the button, so it doesn't jump when it comes. */
+  /* Next, and the way back after a jump; as tall as the button, so it doesn't jump when it comes,
+     and its slide starts level with Now's. */
   .next-head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--s3);
     min-width: 0;
     min-height: var(--control);
-    margin-bottom: var(--s1);
+    margin-bottom: var(--s2);
   }
 
   /* The scenes */

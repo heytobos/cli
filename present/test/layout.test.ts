@@ -4,6 +4,7 @@ import {
   DEFAULT_LAYOUT,
   dragLeft,
   dragSlide,
+  LIST_LEAST,
   loadAnimate,
   loadLayout,
   noteSize,
@@ -18,8 +19,38 @@ describe("the presenter's view's layout", () => {
     expect(pane).toBeCloseTo(fullSlide);
     expect(pane).toBeLessThanOrEqual(800 - NOTES_ROOM);
     expect(left / 1400).toBeGreaterThanOrEqual(0.45 - 0.01);
-    // Next is half as wide as Now's slide.
-    expect(next).toBeCloseTo(Math.min(left, ((pane - 30) * 16) / 9) / 2);
+    // Next fills the right column, Now's slide being wider than it.
+    expect(next).toBeCloseTo(1400 - left - 18);
+    expect(next).toBeLessThanOrEqual(Math.min(left, ((pane - 30) * 16) / 9));
+  });
+
+  it('keeps Next no wider than Now as it comes, nor so tall that the scenes lose their room', () => {
+    // Fitted, on a screen wide enough that the right column outgrows Now's slide.
+    const wide = arrange(DEFAULT_LAYOUT, { ...screen, width: 2400 });
+    expect(wide.next).toBeCloseTo(Math.min(wide.left, ((wide.pane - 30) * 16) / 9));
+    expect(wide.next).toBeLessThan(2400 - wide.left - 18);
+    // A short screen: Next as tall as the scenes leave it, under its caption.
+    const short = arrange(
+      { ...DEFAULT_LAYOUT, left: 0.45 },
+      { ...screen, height: 400, notes: false, nextLabel: 44 },
+    );
+    expect((short.next * 9) / 16).toBeCloseTo(400 - 44 - LIST_LEAST);
+  });
+
+  it('gives Next the whole column once a divider was dragged, so dragging toward Now grows it', () => {
+    const fitted = arrange(DEFAULT_LAYOUT, screen);
+    const narrow = arrange({ ...DEFAULT_LAYOUT, left: 0.45 }, screen);
+    expect(narrow.next).toBeCloseTo(1400 - narrow.left - 18);
+    expect(narrow.next).toBeGreaterThan(narrow.left);
+    expect(narrow.next).toBeGreaterThan(fitted.next);
+    const shorter = arrange({ ...DEFAULT_LAYOUT, slide: 0.35 }, screen);
+    expect(shorter.next).toBeCloseTo(1400 - shorter.left - 18);
+  });
+
+  it('leaves Next a column worth its size when there are no notes', () => {
+    const { left, next } = arrange(DEFAULT_LAYOUT, { ...screen, notes: false });
+    expect(left).toBeCloseTo(0.62 * 1400 - 9);
+    expect(next).toBeCloseTo(1400 - left - 18);
   });
 
   it('keeps the notes to less than half of a short screen', () => {

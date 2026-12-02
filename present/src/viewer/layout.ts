@@ -24,10 +24,11 @@ export const NOTES_ROOM = 40 + 9 * 24 * 1.5;
 const KEY = 'tobos:presenter-layout';
 /**
  * The left column's share: no less than this, nor more; fitted to the notes' room, no more than
- * LEFT_FITTED_MOST, so the right column keeps room.
+ * LEFT_FITTED_MOST, so the right column keeps room for a Next worth looking at, as with no notes,
+ * where Now's slide would take the height.
  */
 const LEFT_LEAST = 0.45;
-const LEFT_FITTED_MOST = 0.7;
+const LEFT_FITTED_MOST = 0.62;
 const LEFT_MOST = 0.8;
 /** The slide's share of its column, dragged or followed: between these, so notes keep a fifth. */
 const SLIDE_LEAST = 0.3;
@@ -92,19 +93,33 @@ export interface Arranged {
   pane: number;
   /** The height at which Now's slide fills the column's width: the most it takes. */
   fullSlide: number;
-  /** Next's widest: half of Now's slide, so it reads as the smaller of the two. */
+  /**
+   * Next's widest: the right column's, so Next is as large as the column lets it; while neither
+   * divider has been dragged, no wider than Now's slide; and short enough that the scenes keep
+   * LIST_LEAST below it.
+   */
   next: number;
 }
 
+/** The scenes' least height under Next: three rows and their gap. */
+export const LIST_LEAST = 150 + 16;
+
 /**
- * Sizes for a main area `width` by `height`, Now's label `label` high (with its gap), and notes or
- * none. The slide gets the height the notes leave, or the height its divider was dragged to, and
- * the left column is as wide as that slide, so no empty ground opens beside it; the right column
- * takes the rest. A column dragged wider has the slide fill it.
+ * Sizes for a main area `width` by `height`, Now's label `label` high and Next's `nextLabel` (each
+ * with its gap), and notes or none. The slide gets the height the notes leave, or the height its
+ * divider was dragged to, and the left column is as wide as that slide, so no empty ground opens
+ * beside it; the right column takes the rest, and Next fills it. A column dragged wider has the
+ * slide fill it.
  */
 export function arrange(
   layout: Layout,
-  { width, height, label, notes }: { width: number; height: number; label: number; notes: boolean },
+  {
+    width,
+    height,
+    label,
+    notes,
+    nextLabel = 0,
+  }: { width: number; height: number; label: number; notes: boolean; nextLabel?: number },
 ): Arranged {
   const room = notes ? Math.min(NOTES_ROOM, 0.45 * height) + GUTTER / 2 : 0;
   // The slide's height: where its divider was dragged, or what the notes' room leaves.
@@ -130,7 +145,10 @@ export function arrange(
       ? clamp(fullSlide, SLIDE_LEAST * height, most)
       : Math.min(dragged, fullSlide);
   const now = Math.min(left, ((pane - label) * 16) / 9);
-  return { left, pane: Math.max(0, pane), fullSlide, next: Math.max(0, now / 2) };
+  // Laid out as it comes, Next goes no wider than Now; a divider dragged, it takes what it was given.
+  const given = layout.left || (notes && layout.slide < 1) ? Infinity : now;
+  const next = Math.min(given, width - left - GUTTER, ((height - nextLabel - LIST_LEAST) * 16) / 9);
+  return { left, pane: Math.max(0, pane), fullSlide, next: Math.max(0, next) };
 }
 
 /** The left column's share for a divider dragged to `x` of a main area `width` wide. */
