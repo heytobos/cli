@@ -323,7 +323,7 @@ A scene declares at most one poll, as `activity` in its module script (the forma
 </script>
 
 <Content>
-  <h2>Have you called an LLM API yourself?</h2>
+  <h2>{activity.prompt}</h2>
   {#if beat === 'result'}
     {#each responses.counts as count, i (i)}<p>{count}</p>{/each}
   {/if}
@@ -344,6 +344,7 @@ export const activity: Activity = {
 
 - **When it is open.** While the deck is presented (its audience window is open) and the presenter is on the poll's scene, on any of its beats. So show the result on a later beat of the poll's own scene: the room can still answer while it shows. Nothing else opens or closes one: no buttons, no timers. Moving to another scene closes it, and every phone moves on to the next scene's poll or waits. Stopping presenting closes everything.
 - **`activity`** is `export const`, an object literal of string, number and boolean literals and arrays of them, read without running the scene, as beats are. Its `id` is lowercase letters, digits and dashes, unique across the deck's scenes, placed or not: it names the poll's answers, so keep it when you reword the prompt.
+- **One question, written once.** The phone shows `prompt`, the slide what the scene draws. So a slide that asks the poll's question draws it from the poll, `{activity.prompt}`, not from a copy (an open-text poll may ask it in a field's `label` instead, which is copied the same way): a copy stays as it was when the prompt is reworded, and the slide goes on asking the old question while the phones ask the new one. A shorter question on the slide is a copy too: reword it whenever you reword the prompt, and what it shows of the options with them.
 - **Multiple-choice poll**, `kind: 'choice'`: a `prompt` (up to 200 characters), 2 to 8 different `options` (up to 80 characters each). `reveals`, a beat of its scene that older decks name, is accepted and does nothing.
 - **Open-text poll**, `kind: 'text'`: an optional `prompt` (up to 200 characters) and 1 to 5 `fields`, each with an `id` unique in the poll, a `label` (up to 200 characters), optionally `multiline: true`, and `max`, the characters it takes (500 unless set, at most 2000). Its answers are stored and never shown on stage, so it has no `reveals`.
 - **On a phone** there is no account, name or cookie. A phone answers each poll once per session; a draft of an open-text answer survives a reload. A phone makes an id for the session when it first answers, and forgets it, with its drafts, when the next session starts or 3 hours after the page was last open.
