@@ -38,9 +38,9 @@ body {
   font: 400 var(--text-read) / 1.45 var(--sans);
   -webkit-text-size-adjust: 100%;
 }
-/* The screen is what the script shows. At its foot, what happens to the answers: held on the first
-   screen, however long the question, until the person starts answering in this session (the
-   script's `answering`), and from then on below the question, so as not to hide its Send button. */
+/* The screen is what the script shows. After it, in the page's flow, so it never covers an option, a
+   field or Send, not even with the keyboard up, what happens to the answers: two lines of small
+   print, at the foot of a short screen and right after Send on a long one. */
 body {
   min-height: 100dvh;
   display: flex;
@@ -57,31 +57,82 @@ main {
   gap: var(--s5);
 }
 footer {
-  position: sticky;
-  bottom: 0;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
   padding: var(--s3) var(--s5) max(var(--s4), env(safe-area-inset-bottom));
+  /* Small print: the system's 12px, in ink-3, which still reads on white (5.4:1). */
+  color: var(--ink-3);
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+/* Two rows, each with its words at the left and its action at the right: what becomes of the
+   answers and More, which opens the rest between them (the script); the right to object and the
+   privacy page. Once the phone has sent an answer in this session (the script's `answered`), the
+   first row has been read and goes; the second stays, as the objection's mail carries the phone's
+   random number, which only an answer makes. */
+.notice-line,
+.notice-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+/* Each action as tall as its row and a little past it, so a finger finds it (33px, above WCAG's
+   24px; 44px would double what the notice takes), without spacing the words apart. */
+.notice-more,
+.notice-links a {
+  padding: var(--s2) 0;
+}
+.notice-more {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+/* More and Less in one cell, the other one unseen, so the button keeps its width and the line
+   beside it doesn't rewrap as it opens. */
+.notice-labels {
+  display: grid;
+}
+.notice-labels > span {
+  grid-area: 1 / 1;
+  text-align: right;
+}
+.notice-more[aria-expanded='true'] .notice-labels > :first-child,
+.notice-more:not([aria-expanded='true']) .notice-labels > :last-child {
+  visibility: hidden;
+}
+.notice-more svg {
+  transition: transform var(--t-state) var(--ease);
+}
+.notice-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.notice-details p {
+  margin: var(--s1) 0;
+  padding: var(--s3) 0;
   border-top: 1px solid var(--line);
-  background: #fff;
-  /* Small print that has to be read: the app's text size in ink-2, not a caption's 12px ink-3. */
+  border-bottom: 1px solid var(--line);
+  /* Opened to be read: the app's text size, in ink-2. */
   color: var(--ink-2);
   font-size: var(--text-ui);
   line-height: 1.5;
 }
-.answering footer {
-  position: static;
-}
-footer p {
-  margin: 0;
-}
-footer p + p {
-  margin-top: var(--s2);
+.answered .notice-line,
+.answered .notice-details {
+  display: none;
 }
 /* As .link draws one: the server writes the notice, the look is this file's. */
 footer a {
-  color: var(--ink);
+  color: var(--ink-2);
   text-decoration-color: var(--edge);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -89,6 +140,9 @@ footer a {
 @media (hover: hover) {
   footer a:hover {
     text-decoration-color: var(--ink);
+  }
+  .notice-more:hover {
+    color: var(--ink);
   }
 }
 /* What there is to say when there is nothing to answer: a heading's size, at the text's weight so

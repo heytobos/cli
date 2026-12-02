@@ -141,8 +141,8 @@ describe('the phone page', () => {
     state = live('show-1');
     await open();
     expect(kept()).toBeNull();
-    // The notice holds the first screen until the person starts answering.
-    expect(document.body.classList.contains('answering')).toBe(false);
+    // The notice whole until the phone has sent an answer.
+    expect(document.body.classList.contains('answered')).toBe(false);
     await answer('Tea');
     expect(screen()).toBe('Sent');
     const participant = answers[0]!.participant;
@@ -153,8 +153,8 @@ describe('the phone page', () => {
     await open();
     expect(screen()).toBe('Sent');
     expect(answers).toHaveLength(1);
-    // Answered: the notice needn't hold the first screen any more.
-    expect(document.body.classList.contains('answering')).toBe(true);
+    // Answered: the notice's first line has been read.
+    expect(document.body.classList.contains('answered')).toBe(true);
     // The next question, in the same show: the same id.
     streams.at(-1)!.tell(live('show-1', poll('food')));
     await answer('Coffee');
@@ -216,37 +216,38 @@ describe('the phone page', () => {
     });
   });
 
-  it('holds the notice on the first screen again in another show, until it is answered there', async () => {
-    const answering = () => document.body.classList.contains('answering');
+  it('takes the notice’s first line away once it has sent an answer in the show, and gives it back in another', async () => {
+    const answered = () => document.body.classList.contains('answered');
     state = live('show-1');
     await open();
-    expect(answering()).toBe(false);
-    // Picked, not sent yet: answering.
+    expect(answered()).toBe(false);
+    // Picked, not sent yet: the notice stays whole.
     document.querySelector<HTMLButtonElement>('button.option')!.click();
-    expect(answering()).toBe(true);
-    // A new session: it isn't answered yet.
-    streams.at(-1)!.tell(live('show-2'));
-    expect(answering()).toBe(false);
+    expect(answered()).toBe(false);
     await answer('Tea');
-    expect(answering()).toBe(true);
-    // Sent, then cleared: the same.
-    streams.at(-1)!.tell(live('show-3'));
-    expect(answering()).toBe(false);
-    // Opened again with what it kept of a show that is over, sent there: not answering here.
+    expect(answered()).toBe(true);
+    // A new session: nothing sent in it yet.
+    streams.at(-1)!.tell(live('show-2'));
+    expect(answered()).toBe(false);
     await answer('Coffee');
-    state = live('show-4');
+    expect(answered()).toBe(true);
+    // Reloaded in the same show: still answered.
     await open();
-    expect(answering()).toBe(false);
-    // A form: typing is answering.
+    expect(answered()).toBe(true);
+    // Opened again with what it kept of a show that is over, sent there: not answered here.
+    state = live('show-3');
+    await open();
+    expect(answered()).toBe(false);
+    // A form: typing keeps a draft, which isn't an answer.
     streams
       .at(-1)!
       .tell(
-        live('show-4', { id: 'wish', kind: 'text', fields: [{ id: 'w', label: 'W', max: 9 }] }),
+        live('show-3', { id: 'wish', kind: 'text', fields: [{ id: 'w', label: 'W', max: 9 }] }),
       );
     const field = document.querySelector('input')!;
     field.value = 'More';
     field.dispatchEvent(new Event('input'));
-    expect(answering()).toBe(true);
+    expect(answered()).toBe(false);
   });
 
   it('forgets it 3 hours after the page was last open, and not while it stays open', async () => {

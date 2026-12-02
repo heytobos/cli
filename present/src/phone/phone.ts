@@ -125,19 +125,23 @@ const lookSoon = () => (soonUntil = Date.now() + SOON_FOR_MS);
 const objection = document.querySelector<HTMLAnchorElement>('a[data-object]');
 const mailto = objection?.getAttribute('href') ?? '';
 
-/** The session in which the person started answering here, by picking or typing. */
-let started: string | null = null;
+/** More, in the notice: opens the rest in place, and brings it into view on a short screen. */
+const more = document.querySelector<HTMLButtonElement>('button.notice-more');
+const details = document.getElementById('notice-details');
+more?.addEventListener('click', () => {
+  const open = more.getAttribute('aria-expanded') !== 'true';
+  more.setAttribute('aria-expanded', String(open));
+  if (!details) return;
+  details.hidden = !open;
+  if (open) details.scrollIntoView({ block: 'nearest' });
+});
 
 /** What follows from what the phone keeps, outside the screen the script draws. */
 function changed() {
-  // Answering in this session, here or before a reload: the notice, which was on the first screen,
-  // gives way to the question's Send button (phone.css). Another session, the next one or a new one
-  // the presenter started, isn't answered yet, and has it on the first screen again.
-  const show = state?.live ? state.show : null;
-  document.body.classList.toggle(
-    'answering',
-    !!kept?.sent.length || (show !== null && started === show),
-  );
+  // Sent an answer in this session, here or before a reload: the notice's first line has been read,
+  // and goes (phone.css). Another session, the next one or a new one the presenter started, has
+  // forgotten what was sent, and has it again.
+  document.body.classList.toggle('answered', !!kept?.sent.length);
   if (!objection) return;
   const [ask, codeIs, idIs] =
     objection.closest('[lang]')?.getAttribute('lang') === 'de'
@@ -455,12 +459,6 @@ function actions(onSend: () => void): HTMLElement {
   return el('div', { className: 'actions' }, sendButton, errorLine);
 }
 
-/** The person picks or types: they have started answering in this session. */
-function start() {
-  if (state?.live) started = state.show;
-  changed();
-}
-
 function showChoice(activity: Extract<PhoneActivity, { kind: 'choice' }>) {
   // Nothing picked yet on this screen: not what was picked before it was sent, or another session.
   picked = null;
@@ -475,7 +473,6 @@ function showChoice(activity: Extract<PhoneActivity, { kind: 'choice' }>) {
         onclick: () => {
           picked = option;
           for (const b of buttons) b.setAttribute('aria-checked', String(b.textContent === option));
-          start();
           update();
         },
       },
@@ -511,7 +508,6 @@ function showText(activity: Extract<PhoneActivity, { kind: 'text' }>) {
         const here = mine() ?? blank(state.show);
         keep({ ...here, drafts: { ...here.drafts, [activity.id]: values } });
       }
-      start();
       update();
     });
     return input;
