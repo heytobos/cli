@@ -1119,7 +1119,9 @@
   }
   header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    /* The buttons' column never narrower than the buttons, so on a narrow screen they never run
+       over the time: the title's gives way first, and is cut short. */
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
     gap: var(--s6);
     padding-bottom: var(--s3);
@@ -1154,6 +1156,17 @@
   }
   .at {
     color: var(--ink);
+  }
+  /* Who is in the room gives way after the title, cut with …; on the narrowest window, what is
+     left is clipped at its column, so it never runs into the time. */
+  .where {
+    overflow: hidden;
+  }
+  .where .meta:not(.at) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .spacer {
     flex: 1;
@@ -1378,9 +1391,10 @@
     gap: var(--s2);
   }
   /* The digits in the sans, each the same width, so the number doesn't shift as it counts; room
-     for 10:00 kept from the start, the digits against the buttons. */
+     for 1:00:00 kept from the start, as a lecture runs past the hour, the digits against the
+     buttons. */
   .elapsed {
-    min-width: 5ch;
+    min-width: 7ch;
     text-align: right;
     font: 400 var(--text-headline) / var(--control) var(--sans);
     font-variant-numeric: tabular-nums;
