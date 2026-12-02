@@ -3,9 +3,9 @@
      beat on stage is the dot in ink, a little larger, with no number, which read as a count; the dot
      under the pointer shows its number, drawn over its neighbours so nothing moves. Large, under the
      stage, on a touch screen the dots stand further apart, each one's target the gap's half on
-     either side and the row's height. The presenter has it (its rows, on its ink), and a share
-     link's contents (code/present/src/viewer/contents.ts), turned over on the dark list; the deck's
-     page has none, its stage stepping the scene: its
+     either side and the row's height. The deck's page has it (its outline), the presenter (its
+     rows, on its ink), and a share link's contents (code/present/src/viewer/contents.ts), turned
+     over on the dark list: its
      colours are the ink's, and the paper's, which .on-ink turns over. -->
 <script module lang="ts">
   /** The dots on a page. A scene with up to ALL beats shows them all, without chevrons. */
