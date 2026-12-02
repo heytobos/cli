@@ -302,6 +302,7 @@
     width: var(--dot);
     height: var(--dot);
     border-radius: 50%;
+    --corner: round;
     background: color-mix(in srgb, var(--ink) 15%, transparent);
   }
   .dot.on {
@@ -346,6 +347,7 @@
     min-width: 17px;
     padding: 0 var(--s1);
     border-radius: 999px;
+    --corner: round;
     background: var(--ink);
     box-shadow: 0 0 0 2px var(--paper);
     color: var(--paper);

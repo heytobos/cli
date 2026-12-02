@@ -17,7 +17,12 @@ export function letterbox(
   container.append(stage);
   const fit = () => {
     const { width, height } = container.getBoundingClientRect();
-    const scale = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT);
+    const contain = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT);
+    const cover = Math.max(width / STAGE_WIDTH, height / STAGE_HEIGHT);
+    // A room within two pixels of 16:9 across (9/8 of one down), as a 16:9 frame is once the
+    // browser rounds its page's width and height to whole pixels, is filled, the sliver of stage
+    // past it cut: a bar that thin is only a dark hairline.
+    const scale = (cover - contain) * STAGE_WIDTH < 2 ? cover : contain;
     const dpr = window.devicePixelRatio || 1;
     // The share of the room left over that goes before the stage: half, or none.
     const before = align === 'center' ? 1 / 2 : 0;

@@ -11,6 +11,19 @@
  * (--radius-*), sentence case throughout: capitals are the wordmark's and the app label's alone.
  */
 
+/* ---- corners: continuous, Apple's squircle, at the tokens' radii, where the browser draws one
+   (Chromium); elsewhere the same radius, round. A circle or a pill sets `--corner: round` beside
+   its radius, so it stays one; what is inside it is a squircle again. Through a property, as
+   svelte-check doesn't know corner-shape yet. :root too, which the presenter's chrome makes its
+   scope's root (chrome-style.ts), as * there reaches only below it. */
+:where(:root),
+*,
+::before,
+::after {
+  --corner: squircle;
+  corner-shape: var(--corner);
+}
+
 /* ---- focus: one ring for every control, flush to it, shown only to the keyboard */
 :focus-visible {
   outline: var(--focus);
@@ -817,6 +830,7 @@ select.input {
   width: 28px;
   height: 16px;
   border-radius: var(--radius-pill);
+  --corner: round;
   background: var(--edge);
   transition: background-color var(--t-state) var(--ease);
 }
@@ -828,6 +842,7 @@ select.input {
   width: 12px;
   height: 12px;
   border-radius: var(--radius-pill);
+  --corner: round;
   background: #fff;
   transition: transform var(--t-state) var(--ease);
 }
@@ -956,6 +971,7 @@ select.input {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  --corner: round;
   background: var(--danger);
 }
 .toast small {
@@ -1062,6 +1078,7 @@ select.input {
   padding: 0 var(--s2);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
+  --corner: round;
   background: var(--ink-soft);
   color: var(--ink-2);
   font: 500 var(--text-small) / 1 var(--sans);
@@ -1160,6 +1177,7 @@ select.input {
   height: 16px;
   padding: 0 var(--s1);
   border-radius: var(--radius-pill);
+  --corner: round;
   background: var(--ink);
   color: #fff;
   font: 500 var(--text-small) / 1 var(--sans);
@@ -1170,6 +1188,7 @@ select.input {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  --corner: round;
   background: var(--ink);
 }
 .dot-danger {
@@ -1254,6 +1273,7 @@ select.input {
   padding: 0 2px 0 var(--s2);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
+  --corner: round;
   background: var(--ink-soft);
   color: var(--ink);
   font: 400 var(--text-ui) / 1 var(--sans);
@@ -1357,6 +1377,7 @@ select.input {
   width: 24px;
   height: 24px;
   border-radius: 50%;
+  --corner: round;
   background: var(--ink-soft);
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink-2);

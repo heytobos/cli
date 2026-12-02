@@ -1305,6 +1305,7 @@
   /* The grip, a pill. */
   .gutter::before {
     border-radius: var(--radius-pill);
+    --corner: round;
     background: var(--ink-3);
   }
   .gutter.along::before {
