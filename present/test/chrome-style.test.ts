@@ -36,7 +36,9 @@ describe("the chrome's stylesheet", () => {
     expect(css).toMatch(/:scope\s*\{\s*--ink:/);
     // .on-ink marks a chrome element itself, which a selector in @scope reaches only as :scope,
     // and weighs as it does in the app.
-    expect(css).not.toMatch(/(?<!:where\(:scope\))\.on-ink/);
+    expect(css).not.toMatch(/(?<!:where\(:scope\)|\.tooltip)\.on-ink/);
+    // A tooltip is below its host, which is the root (tooltip.ts): its turn on ink stays its own.
+    expect(css).toContain('.tooltip.on-ink');
     expect(css).toContain(':where(:scope).on-ink .btn-primary');
   });
 

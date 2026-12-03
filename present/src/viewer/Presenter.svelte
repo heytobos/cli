@@ -3,6 +3,7 @@
   import AArrowDown from '@lucide/svelte/icons/a-arrow-down';
   import AArrowUp from '@lucide/svelte/icons/a-arrow-up';
   import EyeOff from '@lucide/svelte/icons/eye-off';
+  import Keyboard from '@lucide/svelte/icons/keyboard';
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -13,6 +14,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import type { Attachment } from 'svelte/attachments';
   import BeatStrip from '@tobos/site/BeatStrip.svelte';
+  import { grow } from '@tobos/site/grow';
   import { letterbox } from '../letterbox.ts';
   import {
     firstShown,
@@ -41,6 +43,7 @@
     arrange,
     DEFAULT_LAYOUT,
     dragLeft,
+    dragNext,
     dragSlide,
     GUTTER,
     loadAnimate,
@@ -140,7 +143,7 @@
   let mainWidth = $state(0);
   let mainHeight = $state(0);
   let nowLabel = $state(0);
-  let dragging = $state<'left' | 'slide' | null>(null);
+  let dragging = $state<'left' | 'slide' | 'next' | null>(null);
   let mainEl: HTMLElement;
   /**
    * Whether the audience plays the animations, or lands each step on its end state; this browser
@@ -163,7 +166,8 @@
       height: mainHeight,
       label: nowLabel + 8,
       notes: hasNotes,
-      nextLabel: nextHead + 8,
+      // Next's caption and its gap, and the room under it for its ring, clear of the divider.
+      nextLabel: nextHead + 8 + 8,
     }),
   );
 
@@ -173,22 +177,28 @@
   }
 
   /**
-   * The layout a divider sets, put at `at` of `size`: the columns' sets the width, and the slide
-   * fills it; the slide's sets the slide's height, and the column widens or narrows to it. Either
-   * way the slide fills its column, and the divider stays where it was put.
+   * The layout a divider sets, put at `at` of `size`, each keeping what the other set: the
+   * columns' sets the width; the slide's sets the slide's height, as far as the column's width lets
+   * it, so the notes below keep the column's whole width; Next's sets Next's height, as far as its
+   * column's width lets it, and the scenes take the rest. A column never dragged widens or narrows
+   * to the slide instead, so no ground opens beside it.
    */
   const dividerAt = {
-    left: (at: number, size: number): Partial<Layout> => ({ left: dragLeft(at, size), slide: 1 }),
-    slide: (at: number, size: number): Partial<Layout> => ({ slide: dragSlide(at, size), left: 0 }),
+    left: (at: number, size: number): Partial<Layout> => ({ left: dragLeft(at, size) }),
+    slide: (at: number, size: number): Partial<Layout> => ({ slide: dragSlide(at, size) }),
+    next: (at: number, size: number): Partial<Layout> => ({ next: dragNext(at, size) }),
   };
-  /** A double click on either divider fits both again, as each drag let go of the other. */
-  const fitAgain = () => relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide });
+  /** Where Next's divider is: under Next's caption and frame. */
+  const nextAt = $derived(nextHead + 8 + (sized.next * 9) / 16 + 8 + GUTTER / 2);
+  /** A double click on any divider fits them all again. */
+  const fitAgain = () =>
+    relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide, next: DEFAULT_LAYOUT.next });
 
   /**
    * A divider follows the pointer while it is down, once a frame however often the pointer moves,
    * as each move lays both slides out again; a double click puts it back.
    */
-  function drag(which: 'left' | 'slide', event: PointerEvent) {
+  function drag(which: 'left' | 'slide' | 'next', event: PointerEvent) {
     const gutter = event.currentTarget as HTMLElement;
     const across = which === 'left';
     const area = (across ? mainEl : gutter.parentElement!).getBoundingClientRect();
@@ -204,7 +214,7 @@
     const place = (e: PointerEvent) => {
       const change = across
         ? dividerAt.left(e.clientX - held - area.left, area.width)
-        : dividerAt.slide(e.clientY - held - area.top, area.height);
+        : dividerAt[which](e.clientY - held - area.top, area.height);
       layout = { ...layout, ...change };
     };
     const onMove = (e: PointerEvent) => {
@@ -232,13 +242,15 @@
   }
 
   /** By keyboard, a divider in focus moves with its arrows, not the stage. */
-  function nudge(which: 'left' | 'slide', event: KeyboardEvent) {
+  function nudge(which: 'left' | 'slide' | 'next', event: KeyboardEvent) {
     const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
     if (by === undefined) return;
     event.preventDefault();
     event.stopPropagation();
     if (which === 'left')
       relayout(dividerAt.left(sized.left + GUTTER / 2 + by * 0.02 * mainWidth, mainWidth));
+    else if (which === 'next')
+      relayout(dividerAt.next(nextAt + by * 0.02 * mainHeight, mainHeight));
     else relayout(dividerAt.slide(sized.pane + GUTTER / 2 + by * 0.02 * mainHeight, mainHeight));
   }
 
@@ -390,14 +402,32 @@
   /**
    * The scene, at a beat, that the mouse points at in the list, shown in Next's frame while it does,
    * as the share link's contents preview it: a scene at its last beat, a beat's dot at that beat.
-   * The frame goes back to Next as the pointer leaves the list, or once a row is clicked.
+   * The frame goes back to Next as the pointer leaves the list, or rests where no scene is (a
+   * chapter's heading, the ground under the last row), or once a row is clicked. It shows a row
+   * once the pointer rests on it (PEEK_REST), so one crossing the list to a row further down
+   * flashes none of those it passes. It swaps in at once: a fade dims a white slide toward the
+   * dark ground, a flicker.
    */
   let peek = $state<Position | null>(null);
+  let peekTimer = 0;
+  const PEEK_REST = 120;
   function peekAt(to: Position | null) {
-    if (to && peek && same(to, peek)) return;
+    window.clearTimeout(peekTimer);
+    if (to ? peek && same(to, peek) : !peek) return;
     peek = to;
     next?.go(to ?? step(current.outline, position, 1), false);
   }
+  /** The frame to show `to`, once the pointer has rested there. */
+  function peekSoon(to: Position | null, rest = PEEK_REST) {
+    window.clearTimeout(peekTimer);
+    if (to ? peek && same(to, peek) : !peek) return;
+    peekTimer = window.setTimeout(() => peekAt(to), rest);
+  }
+  /** The step a dot points at, of its scene's; none for a whole scene. */
+  const peekStep = $derived.by(() => {
+    const of = peek ? (outline.scenes[peek.scene]?.beats.length ?? 0) : 0;
+    return peek && of > 1 && peek.beat < of - 1 ? { at: peek.beat + 1, of } : null;
+  });
   /** A scene at its last beat: the whole slide, built up. */
   const whole = (scene: number): Position => ({
     scene,
@@ -407,11 +437,16 @@
   function show(to: Position, publish: boolean, keepBack = false) {
     if (!keepBack && to.scene !== position.scene) back = null;
     if (showing) markSeen(to);
+    // Wherever the move came from (the keys, a clicker, the list, the audience's window, a push),
+    // Next is what comes next again, whatever the pointer rests on, and a preview still waiting
+    // doesn't come after it: it comes back once the pointer moves. Drawn once, below.
+    window.clearTimeout(peekTimer);
+    peek = null;
     position = to;
     current.go(to, false);
     const after = step(current.outline, to, 1);
     atEnd = same(after, to);
-    if (!peek) next.go(after, false);
+    next.go(after, false);
     const hash = formatHash(current.outline, to);
     showHash(hash);
     if (publish) sync.publish(refOf(to));
@@ -503,9 +538,8 @@
   /** A click in the list: from another scene, Back then returns to where the presenter was. */
   function jump(scene: number, beat: number) {
     const to = { scene, beat };
-    // Picked: the frame is Next again, until the pointer moves to another row.
-    if (peek) peekAt(null);
-    if (same(to, position)) return;
+    // Picked where it is: the frame is Next again, as show() makes it for any other.
+    if (same(to, position)) return peekAt(null);
     const away = scene !== position.scene;
     const from = formatHash(current.outline, position);
     fromList = away;
@@ -528,6 +562,7 @@
     else if (what === 'notes-down' || what === 'notes-up')
       scrollNotes(what === 'notes-down' ? 1 : -1);
     else if (what === 'animations') toggleAnimate();
+    else if (what === 'keys') keysEl?.togglePopover();
     else goBack();
   }
 
@@ -547,11 +582,11 @@
         target instanceof Element ? target.closest<HTMLElement>('[data-beat]') : null;
       const over = (event: PointerEvent) => {
         const at = dot(event.target);
-        if (event.pointerType === 'mouse' && at) peekAt({ scene, beat: Number(at.dataset.beat) });
+        if (event.pointerType === 'mouse' && at) peekSoon({ scene, beat: Number(at.dataset.beat) });
       };
       const out = (event: PointerEvent) => {
         if (event.pointerType === 'mouse' && dot(event.target) && !dot(event.relatedTarget))
-          peekAt(whole(scene));
+          peekSoon(whole(scene));
       };
       const click = (event: MouseEvent) => {
         if (event.detail > 0) dot(event.target)?.blur();
@@ -661,6 +696,8 @@
     show(current.startOf(location.hash), false);
 
     const onKey = (event: KeyboardEvent) => {
+      // Esc with the keys open closes them (the popover's own), and ends nothing.
+      if (event.key === 'Escape' && keysEl?.matches(':popover-open')) return;
       const own = presenterKey(event);
       const forNotes =
         own === 'larger' || own === 'smaller' || own === 'notes-down' || own === 'notes-up';
@@ -717,6 +754,7 @@
       window.removeEventListener('message', onMessage);
       window.clearInterval(closed);
       window.clearTimeout(confirmTimer);
+      window.clearTimeout(peekTimer);
       stopping.cancel();
       resetting.cancel();
       stop();
@@ -733,9 +771,109 @@
     return n + scene;
   }
 
-  const wall = $derived(
-    new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+  const wallFormat = { hour: 'numeric', minute: '2-digit' } as const;
+  const wall = $derived(new Date(now).toLocaleTimeString([], wallFormat));
+  /** The clock's widest readings, two-digit hours either side of noon, for its cell's width. */
+  const wallWidest = [10, 22].map((hour) =>
+    new Date(2026, 0, 1, hour, 0).toLocaleTimeString([], wallFormat),
   );
+
+  /**
+   * The view's keys, in a popover from the keyboard button or ?, rather than a line under the
+   * view: read once, then known, so the height goes to the notes. As a menu's rows, and as most
+   * apps' key lists have them: what it does, then its keys at the right, in groups by what they
+   * work on; keys that do the same joined by "or", keys held together by "+". Those of the moment
+   * only: the notes' with notes, fullscreen's with an audience to take it.
+   */
+  let keysEl = $state<HTMLElement>();
+  /** Its rows are there only while it is open: closed, their tooltips go with them. */
+  let keysOpen = $state(false);
+  let keysButton = $state<HTMLElement>();
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  /**
+   * Each row: what it does, its keys (alternatives, each the keys held together), and what it
+   * does said whole, in the row's tooltip.
+   */
+  type KeyRow = [string, string[][], string];
+  const keyGroups = $derived<{ name: string; rows: KeyRow[] }[]>([
+    {
+      name: 'Moving',
+      rows: [
+        [
+          'Next',
+          [['→'], ['Space']],
+          'The next step of this scene, or the next scene after its last.',
+        ],
+        ['Previous', [['←']], 'The step before, or the end of the scene before.'],
+        ['Next scene', [['↓']], "The start of the next scene, past this one's steps."],
+        ['Previous scene', [['↑']], 'The start of the scene before.'],
+        // The key a Mac labels delete.
+        [
+          backTo ? `Back to ${backTo.scene + 1}` : 'Back after a jump',
+          [[mac ? 'Delete' : 'Backspace']],
+          'After you click another scene in the list, back to where you were.',
+        ],
+      ],
+    },
+    {
+      name: 'Timer and audience',
+      rows: [
+        [
+          'Pause or resume the timer',
+          [['P']],
+          'The elapsed time stops, and runs on from there. Paused before Present, it waits.',
+        ],
+        [
+          'Animations on or off',
+          [['A']],
+          "Whether the audience sees the slides' animations played, or each step at once.",
+        ],
+        ...(audience && !fullscreenRefused
+          ? ([
+              [
+                'Fullscreen on or off',
+                [['F']],
+                "The audience's window fills its screen, or goes back to a window.",
+              ],
+            ] as KeyRow[])
+          : []),
+        showing
+          ? [
+              'Stop presenting',
+              [['Esc']],
+              "Closes the audience's window and goes back to the deck's page.",
+            ]
+          : [
+              'Present',
+              [[mac ? '⌘' : 'Ctrl', 'Enter']],
+              "Opens the audience's window and starts the timer.",
+            ],
+      ],
+    },
+    ...(hasNotes
+      ? [
+          {
+            name: 'Notes',
+            rows: [
+              ['Larger', [['+']], 'The notes a size larger.'],
+              ['Smaller', [['−']], 'The notes a size smaller.'],
+              ['Scroll down', [['Shift', '↓']], 'The notes a paragraph on; the slides stay.'],
+              ['Scroll up', [['Shift', '↑']], 'The notes a paragraph back; the slides stay.'],
+            ] as KeyRow[],
+          },
+        ]
+      : []),
+  ]);
+  /** Where the audience won't take F (Safari, Firefox): a click in it is the way. */
+  const fullscreenByClick = $derived(showing && !(audience && !fullscreenRefused));
+  /** Opened, under its button, its right edge on the button's, grown out of it. */
+  function placeKeys(event: ToggleEvent) {
+    if (event.newState !== 'open' || !keysEl || !keysButton) return;
+    const b = keysButton.getBoundingClientRect();
+    keysEl.style.top = `${b.bottom + 8}px`;
+    keysEl.style.right = `${Math.max(12, innerWidth - b.right)}px`;
+    grow(keysEl, keysEl.getBoundingClientRect(), b);
+  }
 </script>
 
 <!-- The chrome's parts are each marked .tobos-chrome on-ink: tobos.ai's tokens and classes, turned
@@ -745,25 +883,35 @@
   class="presenter"
   class:dragging-left={dragging === 'left'}
   class:dragging-slide={dragging === 'slide'}
+  class:dragging-next={dragging === 'next'}
 >
   <!-- Three columns: where the talk is, the time in the middle, the buttons at the right. The
        sides share what is left equally, so the time stays put whatever either side holds. -->
   <header class="tobos-chrome on-ink">
     <div class="where">
       <strong>{title}</strong>
-      <span class="meta at">{at} / {total}</span>
+      <span class="meta at" {@attach tooltip({ text: `Scene ${at} of ${total}` })}
+        >{at} / {total}</span
+      >
       {#if (showing || answered) && config.live && hasActivities}
         <span class="meta">{room}</span>
       {/if}
     </div>
-    <!-- The timer is the one large number; the clock is smaller beside it. Up here, so Next has
-         the right column to itself, level with Now. -->
+    <!-- One quiet row, as a presenter's view has it: the time since Present, its pause and reset,
+         and past a hairline the time of day. No captions: each reading is named by its tooltip.
+         Up here, so Next has the right column to itself, level with Now. -->
     <div class="time" class:paused={timer.paused}>
-      <span class="elapsed" role="timer" aria-label="Elapsed">{duration(elapsed)}</span>
+      <span
+        class="elapsed"
+        role="timer"
+        aria-label="Elapsed"
+        {@attach tooltip({ kind: 'name', text: 'Elapsed time' })}>{duration(elapsed)}</span
+      >
       <span class="ctls">
         <!-- Paused, the way on fills with white: the one to press. -->
         <button
           class="btn btn-icon"
+          class:btn-ghost={!timer.paused}
           class:btn-primary={timer.paused}
           {@attach tooltip({
             kind: 'name',
@@ -789,31 +937,74 @@
         >
         <button
           class="btn btn-icon"
+          class:btn-ghost={!resetting.armed}
           class:btn-primary={resetting.armed}
-          {@attach tooltip({
-            kind: 'name',
-            text: resetting.armed
-              ? 'Click again to reset the timer to 0:00'
-              : 'Reset the timer to 0:00',
-          })}
+          {@attach tooltip({ kind: 'name', text: 'Reset the timer to 0:00' })}
           aria-label={resetting.armed ? 'Click again to reset the timer' : 'Reset the timer'}
           onclick={(event) => {
             resetting.press(() => (timer = reset(timer, (now = Date.now()))));
             blurred(event);
-          }}><RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" /></button
+          }}
+          ><!-- At 2, as heavy to the eye as the filled bars of pause beside it. --><RotateCcw
+            size={16}
+            strokeWidth={2}
+            aria-hidden="true"
+          /></button
         >
       </span>
+      <span class="time-sep" aria-hidden="true"></span>
       <!-- The clock, or for the moment the reset asks again, what to do: one cell as wide as the
-           longer, so the time doesn't move when it asks. Paused needs no word here: the digits dim
-           and the way on fills with white. -->
-      <span class="swap clock-cell"
-        ><span class="clock" class:gone={resetting.armed}>{wall}</span><span
-          class="flag"
-          class:gone={!resetting.armed}>Click again to reset</span
-        ></span
+           widest of them, the clock's widest hours included, so the time doesn't move when it
+           asks, nor at 10:00. Paused needs no word here: the digits dim and the way on fills with
+           white. -->
+      <span class="swap clock-cell" {@attach tooltip({ kind: 'name', text: 'Time of day' })}
+        ><span class="clock" class:gone={resetting.armed}>{wall}</span
+        >{#each wallWidest as widest, i (i)}<span class="clock gone" aria-hidden="true"
+            >{widest}</span
+          >{/each}<span class="flag" class:gone={!resetting.armed}>Click again to reset</span></span
       >
     </div>
     <div class="acts">
+      <button
+        class="btn btn-ghost btn-icon"
+        popovertarget="presenter-keys"
+        aria-label="Keyboard shortcuts"
+        bind:this={keysButton}
+        {@attach tooltip({ kind: 'name', text: 'Keyboard shortcuts', shortcut: '?' })}
+        onclick={blurred}><Keyboard size={16} strokeWidth={1.5} aria-hidden="true" /></button
+      >
+      <div
+        id="presenter-keys"
+        class="keys"
+        popover
+        bind:this={keysEl}
+        onbeforetoggle={(event) => (keysOpen = event.newState === 'open')}
+        ontoggle={placeKeys}
+      >
+        <!-- Its own key at the right of its title, as each row's are. -->
+        <p class="keys-head">Keyboard shortcuts<kbd class="kbd">?</kbd></p>
+        {#each keysOpen ? keyGroups : [] as group (group.name)}
+          <p class="keys-group">{group.name}</p>
+          <div role="list">
+            {#each group.rows as [what, keys, why] (what)}
+              <div
+                class="keys-row"
+                role="listitem"
+                {@attach tooltip({ text: why, placement: 'left', outside: '.keys' })}
+              >
+                {what}<span class="keys-of"
+                  >{#each keys as held, i (i)}{#if i}<span class="keys-join">or</span
+                      >{/if}{#each held as key, j (j)}{#if j}<span class="keys-join">+</span
+                        >{/if}<kbd class="kbd">{key}</kbd>{/each}{/each}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/each}
+        {#if fullscreenByClick}
+          <p class="keys-note">For fullscreen, click the audience's window.</p>
+        {/if}
+      </div>
       {#if answered && config.live && hasActivities}
         <!-- Asking again, a button fills with white, the one to press: the label says what the next
            click does. -->
@@ -893,7 +1084,7 @@
         <!-- A window splitter, as WAI-ARIA has it: a separator that takes the focus and moves. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
-          class="tobos-chrome on-ink gutter across"
+          class="tobos-chrome on-ink gutter across for-slide"
           role="separator"
           aria-orientation="horizontal"
           aria-label="Slide and notes: drag, or ↑ ↓, to resize; double-click to reset"
@@ -966,10 +1157,18 @@
     ></div>
     <aside>
       <div class="tobos-chrome on-ink next-head" bind:offsetHeight={nextHead}>
-        <span class="cap"
-          >{#if peek}Preview: {peek.scene + 1} · {scenes[peek.scene]?.title ??
-              ''}{:else if atEnd}Next: the end of the deck{:else}Next{/if}</span
-        >
+        <!-- A scene pointed at in the list: a tag after its title says the frame shows it, not
+             what comes next, as Now's caption flags its own; a step's dot, which step. The title
+             gives way first, cut with …, the step and the tag never. -->
+        {#if peek}
+          <span class="cap peek-cap"
+            ><span class="peek-title">{peek.scene + 1} · {scenes[peek.scene]?.title ?? ''}</span
+            >{#if peekStep}<span class="peek-step">· step {peekStep.at} of {peekStep.of}</span
+              >{/if}<span class="tag">Preview</span></span
+          >
+        {:else}
+          <span class="cap">{atEnd ? 'Next: the end of the deck' : 'Next'}</span>
+        {/if}
         <span class="spacer"></span>
         {#if backTo}
           <button
@@ -984,11 +1183,23 @@
           >
         {/if}
       </div>
+      <!-- Showing a scene pointed at, the frame is ringed with a dashed line, on the ground outside
+           it: a stand-in, not what comes next. -->
+      <div class="next-frame" class:peeking={peek} style:max-width="{sized.next}px">
+        <div class="box next" class:end={atEnd && !peek} bind:this={nextBox}></div>
+      </div>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
-        class="box next"
-        class:end={atEnd && !peek}
-        style:max-width="{sized.next}px"
-        bind:this={nextBox}
+        class="tobos-chrome on-ink gutter across for-next"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Next and scenes: drag, or ↑ ↓, to resize; double-click to reset"
+        aria-valuenow={Math.round((nextAt / mainHeight) * 100) || 0}
+        tabindex="0"
+        {@attach tooltip({ text: 'Drag to resize, double-click to reset' })}
+        onpointerdown={(event) => drag('next', event)}
+        ondblclick={fitAgain}
+        onkeydown={(event) => nudge('next', event)}
       ></div>
       <nav
         class="tobos-chrome on-ink"
@@ -998,6 +1209,12 @@
         onscroll={measureList}
         onwheel={() => (heldUntil = Date.now() + 4000)}
         onpointerleave={() => peekAt(null)}
+        onpointerover={(event) => {
+          // Over no scene: Next again, after a moment, so crossing a heading from one scene to
+          // another doesn't flash it.
+          if (event.pointerType !== 'mouse' || (event.target as Element).closest('li')) return;
+          peekSoon(null, 150);
+        }}
       >
         {#each chapters as chapter, c (chapter.id)}
           <!-- Each chapter's heading stays at the top while its scenes scroll, until the next one's
@@ -1022,7 +1239,7 @@
                       event.pointerType === 'mouse' &&
                       !(event.target as Element).closest('[data-beat]')
                     )
-                      peekAt(whole(index));
+                      peekSoon(whole(index));
                   }}
                 >
                   <!-- The row is the button, its ::after the whole row: the pointer rests on it, and
@@ -1073,18 +1290,6 @@
       </nav>
     </aside>
   </main>
-  <footer class="tobos-chrome on-ink">
-    <!-- Each hint whole on its line: a narrow window breaks the list only between them. -->
-    <span>→ / Space next</span> · <span>← previous</span> ·
-    <span>↓ ↑ scene</span>{#if backTo}&nbsp;· <span class="lit"
-        >Backspace back to {backTo.scene + 1}</span
-      >{/if} ·
-    <span>P pause timer</span> · <span>A animations</span>{#if hasNotes}&nbsp;·
-      <span>+ / − notes size</span> · <span>Shift ↓ ↑ scroll notes</span>{/if}
-    · {#if audience && !fullscreenRefused}<span>F fullscreen</span> ·
-      <span>Esc stop</span>{:else if showing}<span>click the audience for fullscreen</span> ·
-      <span>Esc stop</span>{:else}<span>⌘/Ctrl-Enter present</span>{/if}
-  </footer>
 </div>
 
 <style>
@@ -1095,9 +1300,10 @@
     position: fixed;
     inset: 0;
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     gap: 12px;
-    padding: 12px 20px;
+    /* None at the foot: the notes and the scenes run to the screen's edge, as they scroll. */
+    padding: 12px 20px 0;
     box-sizing: border-box;
     background: #121a2c;
     color: #fff;
@@ -1113,7 +1319,9 @@
     user-select: none;
   }
   .dragging-slide,
-  .dragging-slide :global(*) {
+  .dragging-slide :global(*),
+  .dragging-next,
+  .dragging-next :global(*) {
     cursor: row-resize !important;
     user-select: none;
   }
@@ -1248,10 +1456,52 @@
   .box.now.off :global(.tobos-stage::after) {
     box-shadow: inset 0 0 0 calc(2px / var(--tobos-scale, 1)) #a5adbf;
   }
-  .box.next {
+  /* Room under it for its ring, in every state, so the divider below doesn't move. */
+  .next-frame {
+    position: relative;
     flex: none;
     width: 100%;
+    /* --s2, as layout.ts counts it: outside the chrome, where the system's tokens don't reach. */
+    margin-bottom: 8px;
+  }
+  .box.next {
+    width: 100%;
     aspect-ratio: 16 / 9;
+  }
+  /* The ground's ink-2, written out, as the tokens stop above the slides (TOB-535). */
+  /* 2px, so the frame alone says it from a lectern, without the caption read. */
+  .next-frame.peeking::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 2px dashed #a5adbf;
+    pointer-events: none;
+  }
+  /* The scene previewed is named as its row is, at the rows' size, the title in ink: read from a
+     lectern. */
+  .peek-cap {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    color: var(--ink-2);
+    font-size: var(--text-ui);
+  }
+  .peek-title {
+    color: var(--ink);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A space from the title, as its own dot has, not the caption's gap. */
+  .peek-step {
+    flex: none;
+    margin-left: calc(var(--s1) - var(--s2));
+    white-space: nowrap;
+  }
+  .peek-cap .tag {
+    flex: none;
   }
   /* The end of the deck: an empty frame where the next slide would be. */
   .box.next.end {
@@ -1322,10 +1572,12 @@
   }
   .gutter:hover::after,
   .dragging-left .gutter.along::after,
-  .dragging-slide .gutter.across::after,
+  .dragging-slide .gutter.for-slide::after,
+  .dragging-next .gutter.for-next::after,
   .gutter:hover::before,
   .dragging-left .gutter.along::before,
-  .dragging-slide .gutter.across::before {
+  .dragging-slide .gutter.for-slide::before,
+  .dragging-next .gutter.for-next::before {
     background: var(--ink);
   }
 
@@ -1335,11 +1587,6 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
-  }
-  /* The Now caption stays level with Next's: the switch (36px) at its right makes the row taller
-     below it, as Back to makes Next's. */
-  .now-label {
-    align-items: flex-start;
   }
   .more-cue {
     margin-right: var(--s3);
@@ -1381,15 +1628,25 @@
   }
 
   /* Time: one row in the header's middle column, as tall as its buttons. */
+  /* The two readings on one baseline, the buttons and the hairline centred between them. */
   .time {
     display: flex;
-    align-items: center;
-    gap: var(--s3);
+    align-items: baseline;
+    gap: var(--s2);
   }
   .ctls {
     display: flex;
     flex: none;
-    gap: var(--s2);
+    align-self: center;
+  }
+  /* Midway between the reset's glyph and the clock: the button's own padding is on its left. */
+  .time-sep {
+    flex: none;
+    align-self: center;
+    width: 1px;
+    height: var(--s4);
+    margin: 0 var(--s2) 0 0;
+    background: var(--line);
   }
   /* The digits in the sans, each the same width, so the number doesn't shift as it counts; room
      for 1:00:00 kept from the start, as a lecture runs past the hour, the digits against the
@@ -1397,23 +1654,21 @@
   .elapsed {
     min-width: 7ch;
     text-align: right;
-    font: 400 var(--text-headline) / var(--control) var(--sans);
+    font: 500 var(--text-title) / var(--control) var(--sans);
     font-variant-numeric: tabular-nums;
-    letter-spacing: var(--track-title);
   }
-  /* Paused: the digits dim and hold still. */
+  /* Paused: the digits go to ink-3, below the clock's ink-2, and hold still: stopped, at a glance. */
   .time.paused .elapsed {
-    opacity: 0.6;
+    color: var(--ink-3);
   }
   .clock-cell {
-    margin-left: var(--s3);
     align-items: center;
   }
+  /* A step under the elapsed time, which is the reading that counts while presenting. */
   .clock {
     color: var(--ink-2);
-    font: 400 var(--text-title) / 1 var(--sans);
+    font: 400 var(--text-read) / 1 var(--sans);
     font-variant-numeric: tabular-nums;
-    letter-spacing: var(--track-title);
     white-space: nowrap;
   }
   .clock-cell .flag {
@@ -1425,7 +1680,7 @@
      and its slide starts level with Now's. */
   .next-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--s3);
     min-width: 0;
     min-height: var(--control);
@@ -1437,7 +1692,6 @@
     position: relative;
     flex: 1;
     min-height: 150px;
-    margin-top: var(--s4);
     overflow: auto;
   }
   nav.more {
@@ -1564,14 +1818,62 @@
   li:not(.current, .peeked, :focus-within) .beats {
     visibility: hidden;
   }
-  footer span {
-    white-space: nowrap;
-  }
-  footer {
-    color: var(--ink-3);
-    font: 400 var(--text-small) / 1.4 var(--sans);
-  }
-  footer .lit {
+  /* The keys: a menu's popover turned over for the dark ground, its edge a hairline, as the dark
+     swallows its shadow; under its button, placed by placeKeys. Its rows as a menu's: the words,
+     then the keys at the right. */
+  .keys {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    box-sizing: border-box;
+    width: min(288px, calc(100vw - 24px));
+    padding: var(--s3) var(--s4) var(--s4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--ground);
+    box-shadow: var(--shadow-float);
     color: var(--ink);
+    font: 400 var(--text-ui) / 1.4 var(--sans);
+  }
+  .keys-head,
+  .keys-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+  }
+  .keys-head {
+    margin: 0;
+    padding-bottom: var(--s3);
+    border-bottom: 1px solid var(--line);
+    font: 500 var(--text-label) / 1.3 var(--sans);
+  }
+  .keys-group {
+    margin: var(--s3) 0 var(--s1);
+    color: var(--ink-3);
+    font: 500 var(--text-small) / 1.3 var(--sans);
+  }
+  .keys-row {
+    min-height: 28px;
+  }
+  .keys-of {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--s1);
+  }
+  .keys-join {
+    color: var(--ink-3);
+    font-size: var(--text-small);
+  }
+  .keys .kbd {
+    border-color: var(--edge);
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .keys-note {
+    margin: var(--s3) 0 0;
+    color: var(--ink-2);
+    font-size: var(--text-small);
   }
 </style>

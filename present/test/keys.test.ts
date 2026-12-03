@@ -144,9 +144,9 @@ describe('the one key map', () => {
 });
 
 describe("the presenter's view's own keys", () => {
-  it("pauses the timer, sizes and scrolls the notes, goes back after a jump, and turns the audience's animations", () => {
+  it("pauses the timer, sizes and scrolls the notes, goes back after a jump, turns the audience's animations, and shows the keys", () => {
     expect(
-      ['p', 'P', '+', '=', '-', 'Backspace', 'a', 'A'].map((k) => presenterKey(press(k))),
+      ['p', 'P', '+', '=', '-', 'Backspace', 'a', 'A', '?'].map((k) => presenterKey(press(k))),
     ).toEqual([
       'pause',
       'pause',
@@ -156,6 +156,7 @@ describe("the presenter's view's own keys", () => {
       'back',
       'animations',
       'animations',
+      'keys',
     ]);
     expect([
       presenterKey(press('ArrowDown', { shiftKey: true })),

@@ -14,7 +14,8 @@
  * row of icons is read by sliding along it. It opens as a menu does (grow.ts), from the edge that
  * meets its trigger, from 97%, in --t-state on --ease, and closes by fading in half that; under
  * reduced motion only the fades. Under its trigger, 8px off, above where there's no room, 12px
- * inside the window; on a dark ground (.on-ink) it turns over.
+ * inside the window; or beside it, left or right (placement), as a menu's row says more; on a dark
+ * ground (.on-ink) it turns over.
  *
  * It goes when the pointer leaves the trigger and the tooltip both (it may be moved onto: WCAG
  * 1.4.13), on a press, a scroll round the trigger, or Escape. A name or an explanation shows at
@@ -41,8 +42,19 @@ export interface TooltipOptions {
   heading?: string;
   /** The heading's icon, as SVG markup (TOOLTIP_ICONS). */
   icon?: string;
-  /** Above or under the trigger, where there is room: under unless asked. */
-  placement?: 'bottom' | 'top';
+  /**
+   * Above or under the trigger, where there is room: under unless asked. Or beside it, left or
+   * right, level with its middle, as a menu's row says more beside the menu and not over the rows
+   * under it; on the other side where there's no room.
+   */
+  placement?: 'bottom' | 'top' | 'left' | 'right';
+  /**
+   * Beside: an element round the trigger whose edge it sits beyond rather than the trigger's, as
+   * a menu's, for a row inside its padding. A selector, matched by closest(). While the pointer
+   * is anywhere in it (a heading between rows, the gap under one), the tooltip stays, until
+   * another row's takes over: one tooltip that follows the pointer down the list.
+   */
+  outside?: string;
   /** Centred on the trigger, or starting where it starts (a tab, so it stays in its column). */
   align?: 'center' | 'start';
 }
@@ -87,8 +99,15 @@ function motion(): { ms: number; ease: string } {
   };
 }
 
-/** The one tooltip open now, and when and of what kind the last one closed. */
-let current: { hide: () => void; kind: TooltipKind } | null = null;
+/**
+ * The one tooltip open now (`hide(true)` takes it away at once, unfaded; `box` is where it is), and
+ * when and of what kind the last one closed.
+ */
+let current: {
+  hide: (atOnce?: boolean) => void;
+  kind: TooltipKind;
+  box: () => DOMRect | undefined;
+} | null = null;
 let closed = { at: -Infinity, kind: 'explain' as TooltipKind };
 let ids = 0;
 
@@ -149,8 +168,6 @@ export function tooltip(options: TooltipOptions) {
       const el = document.createElement('div');
       el.className = `tooltip tooltip-${kind}`;
       if (options.heading) el.classList.add('tooltip-rich');
-      // In a deck's viewer the system's rules hold only inside its chrome (chrome-style.ts).
-      if (trigger.closest('.tobos-chrome')) el.classList.add('tobos-chrome');
       if (trigger.closest('.on-ink')) el.classList.add('on-ink');
       el.setAttribute('aria-hidden', 'true');
       if (options.heading) {
@@ -176,8 +193,27 @@ export function tooltip(options: TooltipOptions) {
       return el;
     };
 
+    /**
+     * Into the page. In a deck's viewer the system's rules hold only below an element marked as
+     * chrome, never on it (chrome-style.ts's @scope): there the tooltip goes inside a host of its
+     * own that carries the marks, and takes up no room.
+     */
+    const host = (el: HTMLElement) =>
+      el.parentElement?.dataset.tooltipHost === undefined ? el : el.parentElement!;
+    const mount = (el: HTMLElement) => {
+      if (!trigger.closest('.tobos-chrome')) return document.body.append(el);
+      const box = document.createElement('div');
+      box.className = 'tobos-chrome';
+      if (trigger.closest('.on-ink')) box.classList.add('on-ink');
+      box.dataset.tooltipHost = '';
+      box.style.display = 'contents';
+      box.append(el);
+      document.body.append(box);
+    };
+    const unmount = (el: HTMLElement) => host(el).remove();
+
     /** Under or over the trigger; a whole title over its cut one, in its type. */
-    const place = (el: HTMLElement): 'top' | 'bottom' | 'over' => {
+    const place = (el: HTMLElement): 'top' | 'bottom' | 'left' | 'right' | 'over' => {
       const t = trigger.getBoundingClientRect();
       if (kind === 'reveal') {
         const title = titleIn(trigger);
@@ -199,6 +235,21 @@ export function tooltip(options: TooltipOptions) {
       }
       const w = el.offsetWidth;
       const h = el.offsetHeight;
+      if (options.placement === 'left' || options.placement === 'right') {
+        const o =
+          (options.outside && trigger.closest(options.outside)?.getBoundingClientRect()) || t;
+        const beside = {
+          left: o.left - OFFSET - EDGE,
+          right: innerWidth - EDGE - (o.right + OFFSET),
+        };
+        const want = options.placement;
+        const other = want === 'left' ? 'right' : 'left';
+        const side = beside[want] >= w || beside[want] >= beside[other] ? want : other;
+        const top = t.top + t.height / 2 - h / 2;
+        el.style.left = `${Math.round(side === 'left' ? o.left - OFFSET - w : o.right + OFFSET)}px`;
+        el.style.top = `${Math.round(Math.min(Math.max(EDGE, top), innerHeight - EDGE - h))}px`;
+        return side;
+      }
       const room = { bottom: innerHeight - EDGE - (t.bottom + OFFSET), top: t.top - OFFSET - EDGE };
       const want = options.placement ?? 'bottom';
       const other = want === 'bottom' ? 'top' : 'bottom';
@@ -215,11 +266,16 @@ export function tooltip(options: TooltipOptions) {
       waiting = 0;
       if (tip || dismissed || !trigger.isConnected) return;
       if (kind === 'reveal' && !cut(titleIn(trigger))) return;
-      current?.hide();
+      // Beside a menu, taking over from one still open as the pointer goes down its rows: that
+      // one goes at once, and this one comes from where it was, so the two read as one tooltip
+      // moving with the pointer, not one fading as the other appears.
+      const beside = options.placement === 'left' || options.placement === 'right';
+      const from = beside && current?.kind === kind ? current.box() : undefined;
+      current?.hide(Boolean(from));
       tip = build();
-      fading?.remove();
+      if (fading) unmount(fading);
       fading = null;
-      document.body.append(tip);
+      mount(tip);
       // In the top layer, over a modal dialog too (the answers' cut options), as a popover.
       if ('showPopover' in tip) {
         tip.popover = 'manual';
@@ -228,10 +284,26 @@ export function tooltip(options: TooltipOptions) {
       const side = place(tip);
       moving?.cancel();
       moving = null;
-      if (!atOnce) {
+      if (from && !still()) {
+        const to = tip.getBoundingClientRect();
+        const { ms, ease } = motion();
+        moving = tip.animate(
+          [
+            { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` },
+            { transform: 'none' },
+          ],
+          { duration: ms, easing: ease },
+        );
+      } else if (!atOnce) {
         const { ms, ease } = motion();
         const grows = !still() && side !== 'over';
-        tip.style.transformOrigin = `${options.align === 'start' ? '0' : '50%'} ${side === 'bottom' ? '0' : '100%'}`;
+        // From the edge that meets the trigger.
+        tip.style.transformOrigin =
+          side === 'left'
+            ? '100% 50%'
+            : side === 'right'
+              ? '0 50%'
+              : `${options.align === 'start' ? '0' : '50%'} ${side === 'bottom' ? '0' : '100%'}`;
         moving = tip.animate(
           [
             { opacity: 0, transform: grows ? `scale(${FROM})` : 'none' },
@@ -240,14 +312,14 @@ export function tooltip(options: TooltipOptions) {
           { duration: ms, easing: ease },
         );
       }
-      current = { hide, kind };
+      current = { hide, kind, box: () => tip?.getBoundingClientRect() };
       addEventListener('scroll', scrolled, { capture: true, passive: true });
       addEventListener('pointermove', roams, { passive: true });
       addEventListener('pointerdown', hide, { capture: true });
       addEventListener('keydown', escaped, { capture: true });
     };
 
-    function hide() {
+    function hide(atOnce?: unknown) {
       clearTimeout(waiting);
       waiting = 0;
       const el = tip;
@@ -260,6 +332,12 @@ export function tooltip(options: TooltipOptions) {
       removeEventListener('pointerdown', hide, { capture: true });
       removeEventListener('keydown', escaped, { capture: true });
       moving?.cancel();
+      // Handed over (show's): gone now, the next one moving from where it was.
+      if (atOnce === true) {
+        moving = null;
+        unmount(el);
+        return;
+      }
       const { ms, ease } = motion();
       moving = el.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: ms / 2,
@@ -269,7 +347,7 @@ export function tooltip(options: TooltipOptions) {
       fading = el;
       // Finished, or cancelled by another shown meanwhile, it goes.
       moving.onfinish = moving.oncancel = () => {
-        el.remove();
+        unmount(el);
         if (fading === el) fading = null;
       };
     }
@@ -281,6 +359,14 @@ export function tooltip(options: TooltipOptions) {
       if (!tip || event.pointerType === 'touch') return;
       const a = trigger.getBoundingClientRect();
       const b = tip.getBoundingClientRect();
+      // Anywhere in the menu round its row, it stays, till another row's takes over.
+      const menu = options.outside && trigger.closest(options.outside)?.getBoundingClientRect();
+      const within = (r: DOMRect) =>
+        event.clientX >= r.left &&
+        event.clientX <= r.right &&
+        event.clientY >= r.top &&
+        event.clientY <= r.bottom;
+      if (menu && within(menu)) return;
       const inside =
         event.clientX >= Math.min(a.left, b.left) &&
         event.clientX <= Math.max(a.right, b.right) &&
@@ -302,9 +388,12 @@ export function tooltip(options: TooltipOptions) {
     const escaped = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !tip) return;
       // Its own Escape: what else listens for one (a menu, a dialog) doesn't close as well; a
-      // <dialog> closes by the key's default, not by a listener, so that is prevented too.
-      event.stopPropagation();
-      event.preventDefault();
+      // <dialog> closes by the key's default, not by a listener, so that is prevented too. Beside
+      // a menu's row it is the menu's: the key closes both.
+      if (!options.outside) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
       dismissed = true;
       hide();
     };
@@ -342,7 +431,7 @@ export function tooltip(options: TooltipOptions) {
     trigger.addEventListener('blur', hide);
     return () => {
       hide();
-      fading?.remove();
+      if (fading) unmount(fading);
       said?.remove();
       trigger.removeEventListener('pointerenter', entered);
       trigger.removeEventListener('pointermove', moved);

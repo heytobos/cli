@@ -3,6 +3,7 @@ import {
   arrange,
   DEFAULT_LAYOUT,
   dragLeft,
+  dragNext,
   dragSlide,
   LIST_LEAST,
   loadAnimate,
@@ -82,16 +83,39 @@ describe("the presenter's view's layout", () => {
     expect(shorter.left).toBeCloseTo(0.45 * 1400 - 9);
   });
 
-  it("grows the slide into the notes' room for a column dragged wider, so no ground opens beside it", () => {
+  it("grows the slide into the notes' room for a column dragged wider", () => {
     const fitted = arrange(DEFAULT_LAYOUT, screen);
     const wider = arrange({ ...DEFAULT_LAYOUT, left: 0.6 }, screen);
     expect(wider.left).toBeGreaterThan(fitted.left);
     expect(wider.pane).toBeCloseTo(wider.fullSlide);
-    // As far as a dragged slide goes, the notes keeping a fifth; the column stops with it.
+    // The column goes where it was dragged; the slide as far as a dragged slide goes, the notes
+    // keeping a fifth.
     const widest = arrange({ ...DEFAULT_LAYOUT, left: 0.8 }, screen);
+    expect(widest.left).toBeCloseTo(0.8 * 1400 - 9);
     expect(widest.pane).toBeCloseTo(0.8 * 800 - 9);
-    expect(widest.left).toBeCloseTo(((0.8 * 800 - 9 - 30) * 16) / 9);
-    expect(widest.fullSlide).toBeCloseTo(widest.pane);
+  });
+
+  it('keeps the column where it was dragged when the slide is dragged shorter, the notes as wide', () => {
+    const both = arrange({ ...DEFAULT_LAYOUT, left: 0.7, slide: 0.4 }, screen);
+    expect(both.left).toBeCloseTo(0.7 * 1400 - 9);
+    expect(both.pane).toBeCloseTo(0.4 * 800 - 9);
+    // Dragged taller than the column's width allows, the slide stops at that width.
+    const tall = arrange({ ...DEFAULT_LAYOUT, left: 0.45, slide: 0.8 }, screen);
+    expect(tall.pane).toBeCloseTo(tall.fullSlide);
+  });
+
+  it("sets Next's height by its divider, as far as its column's width lets it, the scenes taking the rest", () => {
+    const fitted = arrange(DEFAULT_LAYOUT, { ...screen, nextLabel: 44 });
+    // Dragged up: Next shorter, and narrower with it.
+    const up = arrange({ ...DEFAULT_LAYOUT, next: 0.4 }, { ...screen, nextLabel: 44 });
+    expect((up.next * 9) / 16).toBeCloseTo(0.4 * 800 - 9 - 44);
+    expect(up.next).toBeLessThan(fitted.next);
+    // Dragged down in a wide column: Next grows past Now's width, the scenes keeping their least.
+    const wide = arrange(
+      { ...DEFAULT_LAYOUT, left: 0.2, next: 0.95 },
+      { ...screen, nextLabel: 44 },
+    );
+    expect((wide.next * 9) / 16).toBeCloseTo(800 - LIST_LEAST - 44);
   });
 
   it('keeps a divider within its range', () => {
@@ -99,6 +123,12 @@ describe("the presenter's view's layout", () => {
     expect(dragSlide(300, 800)).toBe(0.375);
     expect(dragSlide(10, 800)).toBe(0.3);
     expect(dragLeft(2000, 1400)).toBe(0.8);
+    // As far toward Now as toward Next: a fifth of the width from either side.
+    expect(dragLeft(420, 1400)).toBe(0.3);
+    expect(dragLeft(100, 1400)).toBeCloseTo(0.2);
+    expect(1 - dragLeft(100, 1400)).toBeCloseTo(dragLeft(2000, 1400));
+    expect(dragNext(50, 800)).toBe(0.2);
+    expect(dragNext(800, 800)).toBe(0.95);
   });
 
   it('sizes the notes in steps, within their range', () => {
@@ -109,11 +139,14 @@ describe("the presenter's view's layout", () => {
 
   it('reads a saved layout, and the default for anything else', () => {
     const stored = (value: string | null) => ({ getItem: () => value });
-    expect(loadLayout(stored('{"left":0.6,"slide":0.5,"notes":32}'))).toEqual({
+    expect(loadLayout(stored('{"left":0.6,"slide":0.5,"notes":32,"next":0.4}'))).toEqual({
       left: 0.6,
       slide: 0.5,
       notes: 32,
+      next: 0.4,
     });
+    // Saved before Next had a divider: Next fits its column.
+    expect(loadLayout(stored('{"left":0.6,"slide":0.5,"notes":32}')).next).toBe(1);
     expect(loadLayout(stored('{"left":7,"notes":23}'))).toEqual(DEFAULT_LAYOUT);
     expect(loadLayout(stored('not json'))).toEqual(DEFAULT_LAYOUT);
     expect(loadLayout(undefined)).toEqual(DEFAULT_LAYOUT);

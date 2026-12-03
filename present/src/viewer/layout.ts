@@ -1,6 +1,6 @@
 /**
  * How the presenter's view divides its screen: Now and the notes on the left, the time, Next and
- * the scenes on the right. Two dividers move by dragging, the notes' size by steps, and the choice
+ * the scenes on the right. Three dividers move by dragging, the notes' size by steps, and the choice
  * stays, in this browser, for every deck. Left as it comes, the view fits itself to the screen.
  */
 export interface Layout {
@@ -10,9 +10,11 @@ export interface Layout {
   slide: number;
   /** The notes' size, in pixels: one of NOTE_SIZES. */
   notes: number;
+  /** Next's share of the right column's height, its caption with it; 1 fits it to the column. */
+  next: number;
 }
 
-export const DEFAULT_LAYOUT: Layout = { left: 0, slide: 1, notes: 24 };
+export const DEFAULT_LAYOUT: Layout = { left: 0, slide: 1, notes: 24, next: 1 };
 export const NOTE_SIZES = [16, 18, 20, 24, 28, 32, 40];
 /** A divider's width: it is dragged from anywhere across it. */
 export const GUTTER = 18;
@@ -29,10 +31,15 @@ const KEY = 'tobos:presenter-layout';
  */
 const LEFT_LEAST = 0.45;
 const LEFT_FITTED_MOST = 0.62;
+/** The column divider, dragged, goes as far toward either side: a fifth of the width from it. */
 const LEFT_MOST = 0.8;
+const LEFT_DRAGGED_LEAST = 1 - LEFT_MOST;
 /** The slide's share of its column, dragged or followed: between these, so notes keep a fifth. */
 const SLIDE_LEAST = 0.3;
 const SLIDE_MOST = 0.8;
+/** Next's share of its column, dragged: no less than this; the scenes keep LIST_LEAST below. */
+const NEXT_LEAST = 0.2;
+const NEXT_MOST = 0.95;
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
 
@@ -45,6 +52,7 @@ export function loadLayout(storage: Pick<Storage, 'getItem'> | undefined): Layou
       left: number(saved.left, 0, LEFT_MOST) ?? DEFAULT_LAYOUT.left,
       slide: number(saved.slide, SLIDE_LEAST, 1) ?? DEFAULT_LAYOUT.slide,
       notes: NOTE_SIZES.includes(saved.notes as number) ? saved.notes! : DEFAULT_LAYOUT.notes,
+      next: number(saved.next, NEXT_LEAST, 1) ?? DEFAULT_LAYOUT.next,
     };
   } catch {
     return { ...DEFAULT_LAYOUT };
@@ -101,15 +109,15 @@ export interface Arranged {
   next: number;
 }
 
-/** The scenes' least height under Next: three rows and their gap. */
-export const LIST_LEAST = 150 + 16;
+/** The scenes' least height under Next: three rows, and the divider between them. */
+export const LIST_LEAST = 150 + GUTTER;
 
 /**
  * Sizes for a main area `width` by `height`, Now's label `label` high and Next's `nextLabel` (each
  * with its gap), and notes or none. The slide gets the height the notes leave, or the height its
  * divider was dragged to, and the left column is as wide as that slide, so no empty ground opens
- * beside it; the right column takes the rest, and Next fills it. A column dragged wider has the
- * slide fill it.
+ * beside it; the right column takes the rest, and Next fills it. The column divider, dragged, is
+ * where it was put, either way as far: each slide fills its column as far as its height lets it.
  */
 export function arrange(
   layout: Layout,
@@ -129,15 +137,9 @@ export function arrange(
     LEFT_LEAST,
     dragged === undefined ? LEFT_FITTED_MOST : LEFT_MOST,
   );
-  // A column dragged wider has the slide grow into the notes' room, as far as one dragged would,
-  // and goes no wider than that slide, so no ground opens beside it.
+  // A column dragged wider has the slide grow into the notes' room, as far as one dragged would.
   const most = !notes ? height : layout.left ? SLIDE_MOST * height - GUTTER / 2 : height - room;
-  const left = Math.max(
-    0,
-    layout.left
-      ? Math.min(layout.left * width - GUTTER / 2, ((most - label) * 16) / 9)
-      : fitted * width - GUTTER / 2,
-  );
+  const left = Math.max(0, (layout.left || fitted) * width - GUTTER / 2);
   const fullSlide = label + (left * 9) / 16;
   const pane = !notes
     ? height
@@ -146,13 +148,21 @@ export function arrange(
       : Math.min(dragged, fullSlide);
   const now = Math.min(left, ((pane - label) * 16) / 9);
   // Laid out as it comes, Next goes no wider than Now; a divider dragged, it takes what it was given.
-  const given = layout.left || (notes && layout.slide < 1) ? Infinity : now;
-  const next = Math.min(given, width - left - GUTTER, ((height - nextLabel - LIST_LEAST) * 16) / 9);
+  const given = layout.left || layout.next < 1 || (notes && layout.slide < 1) ? Infinity : now;
+  // As tall as its divider was dragged, or as the scenes leave it.
+  const tallest =
+    Math.min(layout.next < 1 ? layout.next * height - GUTTER / 2 : height, height - LIST_LEAST) -
+    nextLabel;
+  const next = Math.min(given, width - left - GUTTER, (tallest * 16) / 9);
   return { left, pane: Math.max(0, pane), fullSlide, next: Math.max(0, next) };
 }
 
 /** The left column's share for a divider dragged to `x` of a main area `width` wide. */
-export const dragLeft = (x: number, width: number) => clamp(x / width, LEFT_LEAST, LEFT_MOST);
+export const dragLeft = (x: number, width: number) =>
+  clamp(x / width, LEFT_DRAGGED_LEAST, LEFT_MOST);
+
+/** Next's share for its divider dragged to `y` of the right column, `height` high. */
+export const dragNext = (y: number, height: number) => clamp(y / height, NEXT_LEAST, NEXT_MOST);
 
 /** The slide's share for a divider dragged to `y` of a column `height` high. */
 export const dragSlide = (y: number, height: number) => clamp(y / height, SLIDE_LEAST, SLIDE_MOST);

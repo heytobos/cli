@@ -142,11 +142,11 @@ export function action(event: KeyboardEvent, arranging = false): Action | null {
 /**
  * The presenter's view's own keys, beside the stage's: P pauses the timer, + and − size the notes,
  * ⇧↓ and ⇧↑ scroll them by a paragraph without moving the stage, ⌫ goes back after a jump, A turns
- * the audience's animations on or off. The view takes the notes' keys only when it has notes, and ⌫
- * only after a jump; otherwise they are the stage's, as before.
+ * the audience's animations on or off, ? shows the keys. The view takes the notes' keys only when it
+ * has notes, and ⌫ only after a jump; otherwise they are the stage's, as before.
  */
 export type PresenterKey =
-  'pause' | 'larger' | 'smaller' | 'notes-down' | 'notes-up' | 'back' | 'animations';
+  'pause' | 'larger' | 'smaller' | 'notes-down' | 'notes-up' | 'back' | 'animations' | 'keys';
 
 export function presenterKey(event: KeyboardEvent): PresenterKey | null {
   const target = event.target as Element | null;
@@ -168,6 +168,8 @@ export function presenterKey(event: KeyboardEvent): PresenterKey | null {
     case 'a':
     case 'A':
       return 'animations';
+    case '?':
+      return 'keys';
     default:
       return null;
   }

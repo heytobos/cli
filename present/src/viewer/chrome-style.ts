@@ -8,7 +8,8 @@
  * element marked as chrome, and never in a slide. The tokens are set on those elements, and none
  * of them holds a slide, so a scene inherits none of them either: a deck's look is the deck's. A
  * selector in @scope reaches only below its root, so `.on-ink`, which marks the root itself,
- * becomes `:where(:scope).on-ink`, as specific as it is in the app. The rules weigh as they read,
+ * becomes `:where(:scope).on-ink`, as specific as it is in the app; and a tooltip, which would be
+ * a root of its own, goes inside a host that is one (tooltip.ts). The rules weigh as they read,
  * by specificity, as in the app: a chrome's own rule (Presenter.svelte's, scoped by Svelte, or
  * viewer.css's, later) wins over them, and a master's rule for every `button` doesn't. Not a
  * layer, which any rule outside one would win over. Keyframes go outside the scope, as @scope
@@ -17,7 +18,9 @@
 export function chromeStylesheet(bundled: string): string {
   let css = uncommented(bundled)
     .replace(/:root\b/g, ':scope')
-    .replace(/\.on-ink(?![\w-])/g, ':where(:scope).on-ink');
+    // Starting a compound: the chrome element itself. After another class (.tooltip.on-ink), an
+    // element below it, as a tooltip is in its host (tooltip.ts).
+    .replace(/(?<![\w\])-])\.on-ink(?![\w-])/g, ':where(:scope).on-ink');
   // A keyframes' name is the page's, a deck's too: the chrome's are named apart.
   for (const [, name] of css.matchAll(/@keyframes\s+([\w-]+)/g))
     css = css.replace(new RegExp(`(?<![\\w-])${name}(?![\\w-])`, 'g'), `tobos-chrome-${name}`);
