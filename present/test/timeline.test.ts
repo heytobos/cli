@@ -137,6 +137,51 @@ describe("a beat's loop", () => {
     tl.kill();
   });
 
+  it('runs on, not from its start, where a later beat in its range repeats it', () => {
+    // Each beat names the same loop, as a deck that means "it keeps going here too" writes it.
+    const loop: Beat['loop'] = (tl, q) => tl.to(q('.c'), { x: 100, duration: 4, ease: 'none' });
+    const tl = new SceneTimeline(root, [
+      { id: 'a' },
+      { id: 'spin', loop, until: 'c' },
+      { id: 'c', loop, until: 'd' },
+      { id: 'd' },
+    ]);
+    tl.loops(true);
+    tl.show(1, true);
+    elapse(1);
+    expect(x()).toBeCloseTo(25);
+    tl.show(2, true);
+    elapse(1);
+    expect(x()).toBeCloseTo(50);
+    // Back within the range it ran through, without starting again.
+    tl.show(1, true);
+    elapse(1);
+    expect(x()).toBeCloseTo(75);
+    // The later beat's `until` is where it stops.
+    tl.show(3, true);
+    expect(x()).toBe(0);
+    // Arriving at the later beat starts it, as an arrival anywhere in the range does.
+    tl.show(2, false);
+    elapse(1);
+    expect(x()).toBeCloseTo(25);
+    tl.kill();
+  });
+
+  it('runs on through every beat that names it', () => {
+    const loop: Beat['loop'] = (tl, q) => tl.to(q('.c'), { x: 100, duration: 4, ease: 'none' });
+    const tl = new SceneTimeline(
+      root,
+      ['a', 'b', 'c', 'd'].map((id) => ({ id, loop })),
+    );
+    tl.loops(true);
+    for (const beat of [0, 1, 2, 3]) {
+      tl.show(beat, true);
+      elapse(0.5);
+    }
+    expect(x()).toBeCloseTo(50);
+    tl.kill();
+  });
+
   it("repeats to the scene's end by default, and stops when the scene leaves or waits", () => {
     const tl = new SceneTimeline(root, spin());
     tl.loops(true);

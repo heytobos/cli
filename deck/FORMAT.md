@@ -107,6 +107,7 @@ export const beats: Beat[] = [
 ```
 
 - **It repeats through a range of beats**: from its own beat on, through the beats after it, to the scene's end, or up to, not including, the beat `until` names. Clicking on or back among those beats doesn't start it again. `until` is a string literal naming a later beat of the same scene; the check warns of any other, and of an `until` without a `loop`, and the engine runs no loop with an `until` it can't place.
+- **It belongs on the beat it starts at, once.** A later beat that names the same `loop` where it runs, or at the beat it stops at, doesn't start it again: the one loop runs on, through that beat's range too.
 - **Each arrival in the range starts it from its start**, whatever the move: a step, a jump, going back, a reload. It starts with the beat's `enter`, not after it. Leaving the range, or the scene, puts it back at its start.
 - **The presenter's view, a render, the PDF and a deck with its animations turned off show its start.** So does a share link for a visitor whose system asks for less motion, until they turn animations on.
 - **End a round as it starts**, so the next follows without a jump: `rotation: 360`, or `yoyo: true, repeat: 1` for something that goes and comes back.

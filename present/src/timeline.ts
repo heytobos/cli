@@ -67,6 +67,8 @@ export class SceneTimeline {
   private ranges: Range[] = [];
   /** The ranges that are loops, which `loops` starts or stops. */
   private loopRanges: Range[] = [];
+  /** Each loop's range, by the beat's `loop` that added it. */
+  private loopsBy = new Map<NonNullable<Beat['loop']>, Range>();
   /** The beat shown, -1 before the first or off the stage. */
   private at = -1;
   /**
@@ -126,6 +128,14 @@ export class SceneTimeline {
       );
       return;
     }
+    // A later beat that repeats a loop running up to it or through it ("it keeps going here too")
+    // would start a second one from its start, pulling at what the first animates: it runs that
+    // one on.
+    const running = this.loopsBy.get(beat.loop);
+    if (running && index <= running.until) {
+      running.until = Math.max(running.until, until);
+      return;
+    }
     const loop = gsap.timeline({ paused: true, repeat: -1 });
     beat.loop(loop, q);
     // A round that takes no time would repeat for ever within one frame.
@@ -146,6 +156,7 @@ export class SceneTimeline {
     };
     this.ranges.push(range);
     this.loopRanges.push(range);
+    this.loopsBy.set(beat.loop, range);
   }
 
   /** Play the loops, or keep each at its start: a still view, a render. Sound plays on as it was. */
