@@ -289,7 +289,7 @@ select.input {
 /* ---- copy field: words to take elsewhere (a prompt, an address) in a read-only box on the
    canvas, which one click or Enter copies; Copy at its end turns to Copied. A button, so the
    keyboard reaches it and the ring is everyone's; its words wrap, whole, where it is narrow.
-   `.copy-mono` for an address or a code. CopyField.svelte in the app, CopyPrompt on the site. */
+   `.copy-mono` for an address or a code. CopyField.svelte, in the app and on the site. */
 .copy {
   display: inline-flex;
   align-items: flex-start;
