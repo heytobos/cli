@@ -988,12 +988,7 @@
           onclick={(event) => {
             resetting.press(() => (timer = reset(timer, (now = Date.now()))));
             blurred(event);
-          }}
-          ><!-- At 2, as heavy to the eye as the filled bars of pause beside it. --><RotateCcw
-            size={16}
-            strokeWidth={2}
-            aria-hidden="true"
-          /></button
+          }}><RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" /></button
         >
       </span>
       <span class="time-sep" aria-hidden="true"></span>

@@ -69,7 +69,7 @@ const total = (m: SharedManifest) => m.chapters.reduce((n, c) => n + c.scenes.le
 export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void): Contents {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'btn btn-quiet tobos-contents-button';
+  button.className = 'btn tobos-contents-button';
   setTooltip(button, { kind: 'name', text: 'Contents' });
   button.setAttribute('aria-expanded', 'false');
 

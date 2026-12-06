@@ -32,7 +32,7 @@ const SIZE_KEY = 'tobos:captions-size';
 /** The share of spare height above slide and caption: a little above the middle, as a picture hangs. */
 const HEADROOM = 0.4;
 /** The control's time, as the tokens have it (--t-ui), in ms. */
-const T_UI = 300;
+const T_UI = 200;
 
 /** The slide's share of its full size as its divider was last dragged; undefined fits it. */
 function loadShare(): number | undefined {
@@ -499,7 +499,6 @@ function fill(el: HTMLElement, at: number, total: number, text: string | undefin
   const head = document.createElement('div');
   head.className = 'tc-head';
   const num = document.createElement('span');
-  num.className = 'tc-num';
   num.textContent = String(at + 1);
   const of = document.createElement('span');
   of.textContent = `/ ${total}`;
@@ -539,7 +538,7 @@ const CAPTIONS_OFF = `${CAPTIONS}<path d="m2 2 20 20"/>`;
 function captionsButton(onClick: () => void): HTMLButtonElement {
   const element = document.createElement('button');
   element.type = 'button';
-  element.className = 'btn btn-quiet tc-button';
+  element.className = 'btn tc-button';
   element.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${CAPTIONS}</svg><span>Captions</span>`;
   element.addEventListener('click', (event) => {
     // Clicked, the arrows and space step the deck again, rather than press this; pressed from
@@ -572,8 +571,8 @@ function style(): HTMLStyleElement {
 
 /* Turning captions on or off, or a reset: the slide's box moves in the UI's time; letterbox()
    refits it. The caption moves with it; the divider waits until it has. */
-html.tc-moving #tobos { transition: left var(--t-ui, .3s) var(--ease, ease), top var(--t-ui, .3s) var(--ease, ease),
-  width var(--t-ui, .3s) var(--ease, ease), height var(--t-ui, .3s) var(--ease, ease); }
+html.tc-moving #tobos { transition: left var(--t-ui, .2s) var(--ease, ease), top var(--t-ui, .2s) var(--ease, ease),
+  width var(--t-ui, .2s) var(--ease, ease), height var(--t-ui, .2s) var(--ease, ease); }
 html.tc-moving .tc-divider { opacity: 0; transition: none; }
 .tc-divider { transition: opacity .15s var(--ease, ease); }
 
@@ -597,7 +596,6 @@ html.tc-appearing .tc-label.on-ink.tc-shown { transition: opacity .15s var(--eas
 .tc-label .tc-head { display: flex; gap: .4em; align-items: baseline; margin-bottom: .5em;
   font: 400 var(--text-small)/1.4 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .tc-label .tc-head:last-child { margin-bottom: 0; }
-.tc-label .tc-num { color: var(--pop); }
 .tc-label.tc-fresh > * { animation: tc-fresh var(--t-ui) var(--ease); }
 @keyframes tc-fresh { from { opacity: 0; } }
 

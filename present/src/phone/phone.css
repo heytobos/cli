@@ -230,15 +230,7 @@ textarea.input {
 .send {
   height: var(--s12);
 }
-/* Sending: system.css's spinner beside the words, in the button's white, the button held until the
-   server answers. It stops under reduced motion, as every spinner does. */
-.send.sending:disabled {
-  opacity: 0.8;
-}
-.send .spinner {
-  color: inherit;
-  font: inherit;
-}
+/* Sending: a button that waits (system.css), held until the server answers. */
 /* .alert at the page's reading size, its words where an option's start. The line keeps its place
    while empty, unseen, so Send doesn't move when one comes or goes. */
 .error {
