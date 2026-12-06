@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tooltip } from '@tobos/site/tooltip';
+  import { divider } from '@tobos/site/divider';
   import AArrowDown from '@lucide/svelte/icons/a-arrow-down';
   import AArrowUp from '@lucide/svelte/icons/a-arrow-up';
   import EyeOff from '@lucide/svelte/icons/eye-off';
@@ -208,7 +209,6 @@
   let mainWidth = $state(0);
   let mainHeight = $state(0);
   let nowLabel = $state(0);
-  let dragging = $state<'left' | 'slide' | 'next' | null>(null);
   let mainEl: HTMLElement;
   /** Whether the slides play their animations, in the room and on Now alike. */
   let animate = $state(loadAnimate(storage()));
@@ -255,68 +255,42 @@
   const fitAgain = () =>
     relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide, next: DEFAULT_LAYOUT.next });
 
-  /** A divider follows the pointer once a frame, as each move lays both slides out again. */
-  function drag(which: 'left' | 'slide' | 'next', event: PointerEvent) {
-    const gutter = event.currentTarget as HTMLElement;
-    const across = which === 'left';
-    const area = (across ? mainEl : gutter.parentElement!).getBoundingClientRect();
-    const own = gutter.getBoundingClientRect();
-    // Where on the divider it was taken hold of, so it doesn't jump to put its middle there.
-    const held = across
-      ? event.clientX - own.left - own.width / 2
-      : event.clientY - own.top - own.height / 2;
-    gutter.setPointerCapture(event.pointerId);
-    dragging = which;
-    let frame = 0;
-    let latest = event;
-    const place = (e: PointerEvent) => {
-      const change = across
-        ? dividerAt.left(e.clientX - held - area.left, area.width)
-        : dividerAt[which](e.clientY - held - area.top, area.height);
-      layout = { ...layout, ...holdNext(which), ...change };
-    };
-    const onMove = (e: PointerEvent) => {
-      latest = e;
-      frame ||= requestAnimationFrame(() => {
-        frame = 0;
-        place(latest);
-      });
-    };
-    const onUp = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      // Where it was let go, the frame not yet drawn; a click without a move changes nothing.
-      if (latest !== event) place(latest);
-      dragging = null;
-      // A click on a divider focuses it; the arrows go back to the stage once it is let go.
-      gutter.blur();
-      saveLayout(storage(), layout);
-      gutter.removeEventListener('pointermove', onMove);
-      gutter.removeEventListener('lostpointercapture', onUp);
-    };
-    gutter.addEventListener('pointermove', onMove);
-    gutter.addEventListener('lostpointercapture', onUp);
-  }
-
-  function nudge(which: 'left' | 'slide' | 'next', event: KeyboardEvent) {
-    const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-    if (by === undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const held = holdNext(which);
-    if (which === 'left')
-      relayout({
-        ...held,
-        ...dividerAt.left(sized.left + GUTTER / 2 + by * 0.02 * mainWidth, mainWidth),
-      });
-    else if (which === 'next')
-      relayout(dividerAt.next(nextAt + by * 0.02 * mainHeight, mainHeight));
-    else
-      relayout({
-        ...held,
-        ...dividerAt.slide(sized.pane + GUTTER / 2 + by * 0.02 * mainHeight, mainHeight),
-      });
-  }
+  /**
+   * A divider (divider.ts) between two parts of the layout: dragged or moved by its arrows it lays
+   * both slides out again, and this browser keeps where it was let go; a double click, or Enter,
+   * on any of them fits them all again.
+   */
+  const splits = (which: 'left' | 'slide' | 'next') =>
+    divider({
+      orientation: which === 'left' ? 'vertical' : 'horizontal',
+      move: (at, gutter) => {
+        const area = (which === 'left' ? mainEl : gutter.parentElement!).getBoundingClientRect();
+        layout = {
+          ...layout,
+          ...holdNext(which),
+          ...(which === 'left'
+            ? dividerAt.left(at - area.left, area.width)
+            : dividerAt[which](at - area.top, area.height)),
+        };
+      },
+      end: () => saveLayout(storage(), layout),
+      nudge: (by) => {
+        const held = holdNext(which);
+        if (which === 'left')
+          relayout({
+            ...held,
+            ...dividerAt.left(sized.left + GUTTER / 2 + by * 0.02 * mainWidth, mainWidth),
+          });
+        else if (which === 'next')
+          relayout(dividerAt.next(nextAt + by * 0.02 * mainHeight, mainHeight));
+        else
+          relayout({
+            ...held,
+            ...dividerAt.slide(sized.pane + GUTTER / 2 + by * 0.02 * mainHeight, mainHeight),
+          });
+      },
+      reset: fitAgain,
+    });
 
   let notesEl = $state<HTMLElement>();
   let notesBelow = $state(0);
@@ -924,12 +898,7 @@
 </script>
 
 <!-- Each part is marked .tobos-chrome on-ink; none holds a slide, so a scene inherits none of it. -->
-<div
-  class="presenter"
-  class:dragging-left={dragging === 'left'}
-  class:dragging-slide={dragging === 'slide'}
-  class:dragging-next={dragging === 'next'}
->
+<div class="presenter">
   <!-- The sides share what is left equally, so the time stays put whatever either side holds. -->
   <header class="tobos-chrome on-ink">
     <div class="where">
@@ -1104,16 +1073,14 @@
       {#if hasNotes}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
-          class="tobos-chrome on-ink gutter across for-slide"
+          class="tobos-chrome on-ink divider divider-rule"
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Slide and notes: drag, or ↑ ↓, to resize; double-click to reset"
-          aria-valuenow={Math.round((sized.pane / mainHeight) * 100) || 0}
           tabindex="0"
-          {@attach tooltip({ text: 'Drag to resize, double-click to reset' })}
-          onpointerdown={(event) => drag('slide', event)}
-          ondblclick={fitAgain}
-          onkeydown={(event) => nudge('slide', event)}
+          aria-label="Slide and notes: drag, or ↑ ↓, to resize; double-click or Enter to reset"
+          aria-valuenow={Math.round((sized.pane / mainHeight) * 100) || 0}
+          {@attach tooltip({ text: 'Drag to resize, double-click or Enter to reset' })}
+          {@attach splits('slide')}
         ></div>
         <div class="tobos-chrome on-ink notes-col">
           <div class="notes-head">
@@ -1163,16 +1130,14 @@
     </section>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
-      class="tobos-chrome on-ink gutter along"
+      class="tobos-chrome on-ink divider divider-rule"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Columns: drag, or ← →, to resize; double-click to reset"
-      aria-valuenow={Math.round(((sized.left + GUTTER / 2) / mainWidth) * 100) || 0}
       tabindex="0"
-      {@attach tooltip({ text: 'Drag to resize, double-click to reset' })}
-      onpointerdown={(event) => drag('left', event)}
-      ondblclick={fitAgain}
-      onkeydown={(event) => nudge('left', event)}
+      aria-label="Columns: drag, or ← →, to resize; double-click or Enter to reset"
+      aria-valuenow={Math.round(((sized.left + GUTTER / 2) / mainWidth) * 100) || 0}
+      {@attach tooltip({ text: 'Drag to resize, double-click or Enter to reset' })}
+      {@attach splits('left')}
     ></div>
     <aside>
       <div class="tobos-chrome on-ink next-head" bind:offsetHeight={nextHead}>
@@ -1205,16 +1170,14 @@
       </div>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
-        class="tobos-chrome on-ink gutter across for-next"
+        class="tobos-chrome on-ink divider divider-rule"
         role="separator"
         aria-orientation="horizontal"
-        aria-label="Next and scenes: drag, or ↑ ↓, to resize; double-click to reset"
-        aria-valuenow={Math.round((nextAt / mainHeight) * 100) || 0}
         tabindex="0"
-        {@attach tooltip({ text: 'Drag to resize, double-click to reset' })}
-        onpointerdown={(event) => drag('next', event)}
-        ondblclick={fitAgain}
-        onkeydown={(event) => nudge('next', event)}
+        aria-label="Next and scenes: drag, or ↑ ↓, to resize; double-click or Enter to reset"
+        aria-valuenow={Math.round((nextAt / mainHeight) * 100) || 0}
+        {@attach tooltip({ text: 'Drag to resize, double-click or Enter to reset' })}
+        {@attach splits('next')}
       ></div>
       <nav
         class="tobos-chrome on-ink"
@@ -1321,18 +1284,6 @@
       system-ui,
       sans-serif;
     -webkit-font-smoothing: antialiased;
-  }
-  .dragging-left,
-  .dragging-left :global(*) {
-    cursor: col-resize !important;
-    user-select: none;
-  }
-  .dragging-slide,
-  .dragging-slide :global(*),
-  .dragging-next,
-  .dragging-next :global(*) {
-    cursor: row-resize !important;
-    user-select: none;
   }
   header {
     display: grid;
@@ -1503,75 +1454,6 @@
   }
   .box.next.end :global(.tobos-stage) {
     visibility: hidden;
-  }
-
-  /* Dividers */
-  .gutter {
-    flex: none;
-    position: relative;
-    z-index: 2;
-    /* Clear, so it never covers the focus ring of a control beside it. */
-    background: none;
-  }
-  .gutter:focus-visible {
-    outline: var(--focus);
-    outline-offset: var(--focus-offset);
-  }
-  .gutter.along {
-    width: 18px;
-    cursor: col-resize;
-  }
-  .gutter.across {
-    height: 18px;
-    cursor: row-resize;
-  }
-  .gutter::after,
-  .gutter::before {
-    content: '';
-    position: absolute;
-    transition: background-color var(--t-state) var(--ease);
-  }
-  .gutter::after {
-    background: var(--line);
-  }
-  .gutter.along::after {
-    left: 8px;
-    width: 2px;
-    top: 0;
-    bottom: 0;
-  }
-  .gutter.across::after {
-    top: 8px;
-    height: 2px;
-    left: 0;
-    right: 0;
-  }
-  .gutter::before {
-    border-radius: var(--radius-pill);
-    --corner: round;
-    background: var(--ink-3);
-  }
-  .gutter.along::before {
-    left: 6px;
-    width: 6px;
-    height: 28px;
-    top: calc(50% - 14px);
-  }
-  .gutter.across::before {
-    top: 6px;
-    height: 6px;
-    width: 28px;
-    left: calc(50% - 14px);
-  }
-  .gutter:hover::after,
-  .dragging-left .gutter.along::after,
-  .dragging-slide .gutter.for-slide::after,
-  .dragging-next .gutter.for-next::after,
-  .gutter:hover::before,
-  .dragging-left .gutter.along::before,
-  .dragging-slide .gutter.for-slide::before,
-  .dragging-next .gutter.for-next::before {
-    background: var(--ink);
   }
 
   /* Notes */

@@ -17,6 +17,7 @@
  * - Motion: turning captions off fades them before the slide grows over their place; turning them
  *   on shows them once it has made room. None with less motion asked for.
  */
+import { divider as splits } from '@tobos/site/divider';
 import { hasTooltip, setTooltip } from '@tobos/site/tooltip';
 import { onSwipe, onTap } from './taps.ts';
 
@@ -262,7 +263,7 @@ export function captions(
 
   // The divider between the slide and its label, as the presenter's view has them.
   const divider = document.createElement('div');
-  divider.className = 'tc-divider tobos-chrome on-ink';
+  divider.className = 'tc-divider divider divider-rule tobos-chrome on-ink';
   divider.setAttribute('role', 'separator');
   divider.setAttribute('aria-orientation', 'horizontal');
   divider.setAttribute(
@@ -381,57 +382,24 @@ export function captions(
     layout(true);
   };
 
-  divider.addEventListener('pointerdown', (event) => {
-    if (!last) return;
-    event.preventDefault();
-    const own = divider.getBoundingClientRect();
-    // Where on the divider it was taken hold of, so it doesn't jump to put its middle there.
-    const held = event.clientY - own.top - own.height / 2;
-    divider.setPointerCapture(event.pointerId);
-    html.classList.add('tc-dragging');
-    let frame = 0;
-    let latest = event;
-    const put = (e: PointerEvent) => {
-      share = shareAt(e.clientY - held);
+  // Dragged, or in focus moved by ↑ ↓, not the deck; a double click, or Enter, fits the slide to
+  // the captions again (divider.ts).
+  splits({
+    orientation: 'horizontal',
+    move: (at) => {
+      if (!last) return;
+      share = shareAt(at);
       layout(false);
-    };
-    const onMove = (e: PointerEvent) => {
-      latest = e;
-      frame ||= requestAnimationFrame(() => {
-        frame = 0;
-        put(latest);
-      });
-    };
-    const onUp = () => {
-      cancelAnimationFrame(frame);
-      if (latest !== event) put(latest);
-      html.classList.remove('tc-dragging');
-      divider.blur();
+    },
+    end: keep,
+    nudge: (by) => {
+      if (!last) return;
+      share = last.slide.w / last.full + by * 0.03;
+      layout(false);
       keep();
-      divider.removeEventListener('pointermove', onMove);
-      divider.removeEventListener('lostpointercapture', onUp);
-    };
-    divider.addEventListener('pointermove', onMove);
-    divider.addEventListener('lostpointercapture', onUp);
-  });
-  // A double click, or Enter, fits the slide to the captions again.
-  divider.addEventListener('dblclick', reset);
-  // In focus, ↑ ↓ move the divider, not the deck.
-  divider.addEventListener('keydown', (event) => {
-    if (!last) return;
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.stopPropagation();
-      return reset();
-    }
-    const by = ({ ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[event.key];
-    if (by === undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-    share = last.slide.w / last.full + by * 0.03;
-    layout(false);
-    keep();
-  });
+    },
+    reset,
+  })(divider);
 
   // The grip shows while the pointer moves or a finger touches, as the bar does, and on hover or
   // focus. The bar wakes for the ground and the caption as for the slide.
@@ -599,20 +567,15 @@ html.tc-appearing .tc-label.on-ink.tc-shown { transition: opacity .15s var(--eas
 .tc-label.tc-fresh > * { animation: tc-fresh var(--t-ui) var(--ease); }
 @keyframes tc-fresh { from { opacity: 0; } }
 
-/* The divider: the presenter's look, a grip on a hairline, shown while the pointer moves. */
-.tc-divider.on-ink { position: fixed; z-index: 3; background: none; touch-action: none; cursor: row-resize; }
+/* The divider: the look's (.divider), shown only while the pointer moves, it has the focus or it is
+   dragged. */
+.tc-divider.on-ink { position: fixed; z-index: 3; }
 .tc-divider[hidden] { display: none; }
-.tc-divider:focus-visible { outline: var(--focus); outline-offset: var(--focus-offset); }
-.tc-divider::before, .tc-divider::after { content: ''; position: absolute; opacity: 0;
+.tc-divider.divider::before, .tc-divider.divider::after { opacity: 0;
   transition: opacity var(--t-ui) var(--ease), background-color var(--t-ui) var(--ease); }
-.tc-divider::after { background: var(--line); top: calc(50% - 1px); height: 2px; left: 0; right: 0; }
-.tc-divider::before { background: var(--ink-3); top: calc(50% - 3px); height: 6px; width: 28px; left: calc(50% - 14px); }
 html.tc-awake .tc-divider::before, html.tc-awake .tc-divider::after,
-.tc-divider:hover::before, .tc-divider:hover::after, .tc-divider:focus-visible::before, .tc-divider:focus-visible::after,
-html.tc-dragging .tc-divider::before, html.tc-dragging .tc-divider::after { opacity: 1; }
-.tc-divider:hover::before, .tc-divider:hover::after, .tc-divider:focus-visible::before, .tc-divider:focus-visible::after,
-html.tc-dragging .tc-divider::before, html.tc-dragging .tc-divider::after { background: #fff; }
-html.tc-dragging, html.tc-dragging * { cursor: row-resize; user-select: none; }
+.tc-divider:is(:hover, :focus-visible, [data-dragging])::before,
+.tc-divider:is(:hover, :focus-visible, [data-dragging])::after { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .tc-label.on-ink, .tc-label.on-ink.tc-shown, .tc-divider, .tc-divider::before, .tc-divider::after { transition: none !important; }

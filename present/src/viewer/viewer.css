@@ -1,5 +1,18 @@
 /* The viewer page around the stage. The stage's look is the deck's master's. */
 
+/* While a divider is dragged (@tobos/site's divider.ts), in the presenter's view or under a share
+   link's slide, the whole window has its cursor and selects nothing. The chrome's stylesheet says
+   it too, but from inside its scope, which the page's root is outside of. */
+html:is(.dividing-across, .dividing-along),
+html:is(.dividing-across, .dividing-along) * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+html.dividing-along,
+html.dividing-along * {
+  cursor: col-resize !important;
+}
+
 /* The presenter's faces, tobos.ai's own, under names no deck's master uses. A browser fetches a
    face only when text uses it, so the audience's page never loads them. */
 @font-face {

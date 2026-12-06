@@ -430,23 +430,87 @@ select.input {
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
-/* Quiet tabs: a panel's own, under the page's tabs (a scene's Notes and Caption): an icon and a
-   word in sentence case, the current one marked in ink, not red, so two rows of tabs don't
-   compete. The row they sit on draws the line under them. */
-.tabs-quiet {
-  gap: var(--s5);
-  border-bottom: 0;
+
+/* ---- divider (divider.ts): the line between two areas that sets how large each is. A grip in
+   its middle says it moves, quiet as a control's edge until the pointer comes to it, it has the
+   focus or it is dragged, then ink; with .divider-rule a hairline runs its length too, where nothing else draws the edge.
+   It lies across unless its aria-orientation says vertical. While one is dragged the whole page
+   has its cursor and selects nothing. */
+.divider {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  height: 18px;
+  /* Clear, so it never covers the focus ring of a control beside it. */
+  background: none;
+  cursor: row-resize;
+  touch-action: none;
 }
-.tabs-quiet > :is(button, a) {
-  gap: var(--s2);
-  height: 44px;
-  color: var(--ink-3);
-  font: 300 var(--text-ui) / 1 var(--sans);
-  letter-spacing: 0;
-  text-transform: none;
+/* The look's ring, said here too: in the presenter's chrome each divider is a part of its own,
+   which the rule for every control doesn't reach (chrome-style.ts). */
+.divider:focus-visible {
+  outline: var(--focus);
+  outline-offset: var(--focus-offset);
 }
-.tabs-quiet > :is([aria-selected='true'], [aria-current]:not([aria-current='false'])) {
-  border-bottom-color: var(--ink);
+.divider[aria-orientation='vertical'] {
+  width: 18px;
+  height: auto;
+  cursor: col-resize;
+}
+.divider::before,
+.divider-rule::after {
+  content: '';
+  position: absolute;
+  transition: background-color var(--t-state) var(--ease);
+}
+.divider::before {
+  top: calc(50% - 3px);
+  left: calc(50% - 14px);
+  width: 28px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  --corner: round;
+  background: var(--edge);
+}
+.divider[aria-orientation='vertical']::before {
+  top: calc(50% - 14px);
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 28px;
+}
+.divider-rule::after {
+  top: calc(50% - 1px);
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--line);
+}
+.divider-rule[aria-orientation='vertical']::after {
+  top: 0;
+  right: auto;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: auto;
+}
+.divider:is(:focus-visible, [data-dragging])::before,
+.divider-rule:is(:focus-visible, [data-dragging])::after {
+  background: var(--ink);
+}
+@media (hover: hover) {
+  .divider:hover::before,
+  .divider-rule:hover::after {
+    background: var(--ink);
+  }
+}
+html:is(.dividing-across, .dividing-along),
+html:is(.dividing-across, .dividing-along) * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+html.dividing-along,
+html.dividing-along * {
+  cursor: col-resize !important;
 }
 
 /* ---- tooltip (tooltip.ts): a few words about what the pointer rests on, on the menu's surface (its
@@ -1273,6 +1337,18 @@ select.input {
   background: var(--ink);
   box-shadow: none;
   color: #fff;
+}
+/* A company's workspace: a square, white on the soft edge. */
+.monogram-square {
+  border-radius: var(--radius-control);
+  --corner: squircle;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+/* In a menu's row or beside a label. */
+.monogram-small {
+  width: 20px;
+  height: 20px;
 }
 .monogram-invited {
   border: 1px dashed var(--ink-3);

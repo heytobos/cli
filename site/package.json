@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "tobos.ai's tokens, classes and typefaces, which the engine and Tobos standard use, and the motion, tooltips and step dots a share link's player shares with the app (grow.ts, tooltip.ts, BeatStrip.svelte). The site itself is not in this repository.",
+  "description": "tobos.ai's tokens, classes and typefaces, which the engine and Tobos standard use, and the motion, tooltips, dividers and step dots a share link's player shares with the app (grow.ts, tooltip.ts, divider.ts, BeatStrip.svelte). The site itself is not in this repository.",
   "exports": {
     "./tokens.css": "./src/lib/tokens.css",
     "./system.css": "./src/lib/system.css",
     "./fonts.css": "./src/lib/fonts/fonts.css",
     "./grow": "./src/lib/grow.ts",
     "./tooltip": "./src/lib/tooltip.ts",
+    "./divider": "./src/lib/divider.ts",
     "./BeatStrip.svelte": "./src/lib/BeatStrip.svelte"
   },
   "devDependencies": {
