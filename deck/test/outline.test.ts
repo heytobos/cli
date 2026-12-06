@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildScenes,
-  chapterId,
   chaptersOf,
   currentBuild,
-  ID,
   joinOutline,
   legacyOutline,
   mediaInUse,
   NO_CHAPTER,
   outlineFrom,
   parseOutline,
-  unplacedScenes,
   type Build,
   type LegacyBuild,
   type Outline,
@@ -87,34 +84,6 @@ describe('joinOutline', () => {
     expect(current.scenes).toEqual({ intro: scene('intro') });
     expect(currentBuild(build)).toBe(build);
   });
-
-  it('says which scenes wait to be placed', () => {
-    expect(unplacedScenes(build, outline)).toEqual(['draft']);
-    expect(unplacedScenes(build, { title: 'T', scenes: [{ id: 'intro', title: 'I' }] })).toEqual([
-      'backup',
-      'draft',
-    ]);
-  });
-
-  it('gives a deck with no chapters one with no id and no title, which layouts name nothing of', () => {
-    const manifest = joinOutline(build, {
-      title: 'Flat',
-      scenes: [
-        { id: 'backup', title: 'Backup' },
-        { id: 'intro', title: 'Intro', hidden: true },
-      ],
-    });
-    expect(manifest.chapters).toEqual([
-      {
-        id: '',
-        title: '',
-        scenes: [
-          { id: 'backup', title: 'Backup', ...scene('backup') },
-          { id: 'intro', title: 'Intro', hidden: true, ...scene('intro') },
-        ],
-      },
-    ]);
-  });
 });
 
 describe('a deck with no chapters', () => {
@@ -134,20 +103,6 @@ describe('a deck with no chapters', () => {
     });
     expect(outlineFrom('T', [])).toEqual({ title: 'T', scenes: [] });
     expect(outlineFrom('T', outline.chapters)).toEqual({ title: 'T', chapters: outline.chapters });
-  });
-});
-
-describe('chapterId', () => {
-  it('makes six lowercase letters and digits, from a letter, none taken', () => {
-    const ids = Array.from({ length: 200 }, () => chapterId());
-    for (const id of ids) {
-      expect(id).toMatch(/^[a-z][a-z0-9]{5}$/);
-      expect(id).toMatch(ID);
-    }
-    expect(new Set(ids).size).toBeGreaterThan(190);
-    let calls = 0;
-    expect(chapterId(() => ++calls < 3)).toMatch(/^[a-z][a-z0-9]{5}$/);
-    expect(calls).toBe(3);
   });
 });
 

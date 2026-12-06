@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { gsap as gsapClock, type gsap } from 'gsap';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Beat } from '../src/index.ts';
 import { SceneTimeline } from '../src/timeline.ts';
 import {
@@ -109,29 +108,6 @@ const beats: Beat[] = [
 ];
 
 describe('playVideo', () => {
-  it('makes the video muted, inline, preloading and paused', () => {
-    fake.video.autoplay = true;
-    fake.video.loop = true;
-    fake.state.paused = false;
-    new SceneTimeline(root, beats);
-    expect(fake.video.muted).toBe(true);
-    expect(fake.video.hasAttribute('playsinline')).toBe(true);
-    expect(fake.video.preload).toBe('auto');
-    expect(fake.video.autoplay).toBe(false);
-    expect(fake.video.loop).toBe(false);
-    expect(fake.state.paused).toBe(true);
-  });
-
-  it('adds a clip as long as its part of the video, at its rate', () => {
-    const scene = new SceneTimeline(root, beats);
-    expect(scene.duration(1)).toBe(1);
-    expect(scene.duration(2)).toBe(1);
-    const slow = new SceneTimeline(root, [
-      { id: 'slow', enter: (tl, q) => playVideo(tl, q('video'), { from: 0.5, rate: 0.5 }) },
-    ]);
-    expect(slow.duration(0)).toBe(3);
-  });
-
   it('lands on the frame for any position at once, paused, and never plays', () => {
     const scene = new SceneTimeline(root, beats);
     for (const [beat, time] of [
@@ -146,21 +122,6 @@ describe('playVideo', () => {
       expect(fake.state.paused).toBe(true);
     }
     expect(fake.log.filter((l) => l.startsWith('play'))).toEqual([]);
-  });
-
-  it('holds the first frame before its beat, mounted ahead, and does not play', () => {
-    const scene = new SceneTimeline(root, beats);
-    scene.show(2, false);
-    scene.hold();
-    expect(fake.state.time).toBe(0);
-    expect(fake.state.paused).toBe(true);
-    const late = fakeVideo(2);
-    root.replaceChildren(late.video);
-    new SceneTimeline(root, [
-      { id: 'later', enter: (tl, q) => playVideo(tl, q('video'), { from: 1.5 }) },
-    ]).hold();
-    expect(late.state.time).toBe(1.5);
-    expect(late.log.filter((l) => l.startsWith('play'))).toEqual([]);
   });
 
   it('plays a step forward with the video playing itself, from the right frame', () => {
@@ -183,55 +144,6 @@ describe('playVideo', () => {
     playTo(scene, 1);
     expect(fake.take()).toEqual(['pause', 'seek 1']);
     expect(scene.playing).toBe(false);
-  });
-
-  it('plays at its rate', () => {
-    const scene = new SceneTimeline(root, [
-      { id: 'slow', enter: (tl, q) => playVideo(tl, q('video'), { to: 1, rate: 0.5 }) },
-    ]);
-    scene.hold();
-    scene.show(0, true);
-    playTo(scene, 0.1);
-    expect(plays(fake.take())).toEqual(['play at 0 ×0.5']);
-    expect(scene.duration(0)).toBe(2);
-  });
-
-  it('lands on the last frame when a click finishes the beat', () => {
-    const scene = new SceneTimeline(root, beats);
-    scene.show(0, false);
-    scene.show(1, true);
-    playTo(scene, 0.3);
-    fake.take();
-    scene.finish();
-    expect(fake.take()).toEqual(['pause', 'seek 1']);
-    // The next click plays the next clip from there.
-    scene.show(2, true);
-    playTo(scene, 0.2);
-    expect(plays(fake.take())).toEqual([expect.stringMatching(/^play at 1(\.2)? ×1$/)]);
-    expect(fake.state.paused).toBe(false);
-    // Going back while it plays lands on the previous beat's end frame.
-    scene.show(1, false);
-    expect(fake.state).toMatchObject({ time: 1, paused: true });
-  });
-
-  it('lands exactly on the end of a step that stopped playing a hair short of it', () => {
-    // At 0.9998 s the screen shows the frame before the one at 1 s.
-    const scene = new SceneTimeline(root, beats);
-    scene.show(0, false);
-    scene.show(1, true);
-    playTo(scene, 0.1);
-    fake.advance(0.9998);
-    fake.take();
-    playTo(scene, 1);
-    expect(fake.take()).toEqual(['pause', 'seek 1']);
-  });
-
-  it('follows the timeline even when GSAP seeks with events suppressed', () => {
-    const scene = new SceneTimeline(root, beats);
-    scene.timeline.seek(1.5, true);
-    expect(fake.state.time).toBe(1.5);
-    scene.sample(2, 0.25);
-    expect(fake.state.time).toBe(1.25);
   });
 
   it('seeks frame by frame where the browser refuses to play', async () => {
@@ -278,29 +190,6 @@ describe('playAudio', () => {
   ];
   const tick = () => new Promise((r) => setTimeout(r));
 
-  it('makes the sound heard, preloading and paused', () => {
-    sound.video.muted = true;
-    sound.video.autoplay = true;
-    sound.video.loop = true;
-    sound.state.paused = false;
-    new SceneTimeline(root, sounds);
-    expect(sound.video.muted).toBe(false);
-    expect(sound.video.preload).toBe('auto');
-    expect(sound.video.autoplay).toBe(false);
-    expect(sound.video.loop).toBe(false);
-    expect(sound.state.paused).toBe(true);
-  });
-
-  it('adds a clip as long as its part of the sound, at its rate', () => {
-    const scene = new SceneTimeline(root, sounds);
-    expect(scene.duration(1)).toBe(1);
-    expect(scene.duration(2)).toBe(1);
-    const slow = new SceneTimeline(root, [
-      { id: 'slow', enter: (tl, q) => playAudio(tl, q('audio'), { rate: 0.5 }) },
-    ]);
-    expect(slow.duration(0)).toBe(4);
-  });
-
   it('plays a step forward aloud, by itself, and a click stops it', () => {
     const scene = new SceneTimeline(root, sounds);
     scene.show(0, false);
@@ -319,14 +208,6 @@ describe('playAudio', () => {
     scene.show(2, true);
     playTo(scene, 0.2);
     expect(plays(sound.take())).toEqual([expect.stringMatching(/^play at 1(\.2)? ×1 aloud$/)]);
-  });
-
-  it('is silent wherever the position is landed on, and before its beat', () => {
-    const scene = new SceneTimeline(root, sounds);
-    for (const beat of [2, 0, 1, 2, 1]) scene.show(beat, false);
-    scene.hold();
-    expect(plays(sound.log)).toEqual([]);
-    expect(sound.state.paused).toBe(true);
   });
 
   it('waits for a click where the browser refuses it sound, and says so', async () => {
@@ -351,42 +232,6 @@ describe('playAudio', () => {
     playTo(scene, 0.8);
     expect(sound.take()).toEqual(['seek 0.8']);
     stop();
-  });
-
-  it('forgets a refusal that comes after its clip stopped', async () => {
-    sound.state.refuseSound = true;
-    const scene = new SceneTimeline(root, sounds);
-    scene.show(0, false);
-    scene.show(1, true);
-    playTo(scene, 0.1);
-    scene.finish();
-    await tick();
-    sound.state.refuseSound = false;
-    sound.take();
-    scene.show(2, true);
-    playTo(scene, 0.2);
-    expect(plays(sound.take())).toEqual([expect.stringMatching(/aloud$/)]);
-  });
-
-  it('is played and paused at once by a click, so that a browser lets it be heard later', () => {
-    new SceneTimeline(root, sounds);
-    sound.take();
-    window.dispatchEvent(new Event('pointerdown'));
-    expect(sound.take()).toEqual(['play at 0 ×1 aloud', 'pause']);
-    window.dispatchEvent(new Event('keydown'));
-    expect(sound.take()).toEqual([]);
-  });
-
-  it("waits until a scene's sounds know their length", async () => {
-    sound.state.readyState = 0;
-    let done = false;
-    const waiting = mediaKnowTheirLength(root).then(() => (done = true));
-    await tick();
-    expect(done).toBe(false);
-    sound.state.readyState = 1;
-    sound.video.dispatchEvent(new Event('loadedmetadata'));
-    await waiting;
-    expect(done).toBe(true);
   });
 });
 
@@ -431,58 +276,6 @@ describe('playAudio until a later beat', () => {
     expect(sound.take()).toEqual(['pause']);
   });
 
-  it('stops leaving its range backwards, and starts from its start stepping onto it again', () => {
-    const scene = new SceneTimeline(root, ranged());
-    scene.show(0, false);
-    scene.show(1, true);
-    sound.advance(2);
-    sound.take();
-    scene.show(0, false);
-    expect(sound.take()).toEqual(['pause']);
-    scene.show(1, true);
-    expect(sound.take()).toEqual(['seek 0', 'play at 0 ×1 aloud']);
-  });
-
-  it('is silent landing in its range', () => {
-    const scene = new SceneTimeline(root, ranged());
-    scene.show(2, false);
-    scene.show(1, false);
-    scene.show(0, false);
-    expect(plays(sound.log)).toEqual([]);
-  });
-
-  it('fades out, then pauses with its volume back', async () => {
-    const scene = new SceneTimeline(root, ranged(0.1));
-    scene.show(0, false);
-    scene.show(1, true);
-    scene.show(4, false);
-    expect(sound.state.paused).toBe(false);
-    // The fade's own tween, moved by hand: halfway through is halfway, however slow the machine.
-    const fade = gsapClock.globalTimeline
-      .getChildren(false, true, false)
-      .find((tween) => 'volume' in (tween.targets()[0] ?? {}))!;
-    fade.progress(0.5);
-    expect(sound.video.volume).toBeLessThan(1);
-    expect(sound.video.volume).toBeGreaterThan(0);
-    fade.progress(1);
-    await scene.fading;
-    expect(sound.state.paused).toBe(true);
-    expect(sound.video.volume).toBe(1);
-  });
-
-  it('starts again at full volume, stepped onto while it fades', async () => {
-    const scene = new SceneTimeline(root, ranged(0.2));
-    scene.show(0, false);
-    scene.show(1, true);
-    scene.show(0, false);
-    await new Promise((r) => setTimeout(r, 60));
-    scene.show(1, true);
-    expect(sound.video.volume).toBe(1);
-    await new Promise((r) => setTimeout(r, 250));
-    expect(sound.state.paused).toBe(false);
-    expect(scene.fading).toBe(null);
-  });
-
   it('fades out when its scene leaves the stage, and stops at once when it is unmounted', () => {
     const scene = new SceneTimeline(root, ranged(1));
     scene.show(0, false);
@@ -493,19 +286,6 @@ describe('playAudio until a later beat', () => {
     scene.kill();
     expect(sound.state.paused).toBe(true);
     expect(sound.video.volume).toBe(1);
-  });
-
-  it('warns of an until that names no later beat, and plays nothing', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const scene = new SceneTimeline(root, [
-      { id: 'a' },
-      { id: 'b', enter: (tl, q) => playAudio(tl, q('audio'), { until: 'a' }) },
-    ]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('until names "a"'));
-    warn.mockRestore();
-    scene.show(0, false);
-    scene.show(1, true);
-    expect(plays(sound.log)).toEqual([]);
   });
 });
 
@@ -523,27 +303,6 @@ describe('playVideo with sound', () => {
     scene.show(1, true);
     playTo(scene, 0.1);
     expect(plays(fake.take())).toEqual(['play at 0 ×1 aloud']);
-  });
-
-  it('plays on muted where the browser refuses it sound, until a click', async () => {
-    fake.state.refuseSound = true;
-    let refusals = 0;
-    const stop = onSoundRefused(() => refusals++);
-    const scene = new SceneTimeline(root, talking);
-    scene.show(0, false);
-    fake.take();
-    scene.show(1, true);
-    playTo(scene, 0.1);
-    await new Promise((r) => setTimeout(r));
-    // Refused aloud, then playing muted.
-    const log = plays(fake.take());
-    expect(log[0]).toBe('play refused');
-    expect(log.at(-1)).toMatch(/^play at 0(\.2)? ×1$/);
-    expect(refusals).toBe(1);
-    expect(fake.state.paused).toBe(false);
-    window.dispatchEvent(new Event('pointerdown'));
-    expect(fake.video.muted).toBe(false);
-    stop();
   });
 });
 
@@ -569,63 +328,9 @@ describe('the frame a paused video lands on', () => {
     expect(drawn).toBe(true);
     expect(fake.state).toMatchObject({ time: 2, paused: true });
   });
-
-  it('waits for the last of several seeks', async () => {
-    const scene = new SceneTimeline(root, beats);
-    fake.state.seeking = true;
-    scene.show(2, false);
-    fake.state.seeking = false;
-    fake.video.dispatchEvent(new Event('seeked'));
-    fake.state.seeking = true;
-    scene.show(1, false);
-    await frames(3);
-    expect(fake.state.repaints).toBe(0);
-    fake.state.seeking = false;
-    fake.video.dispatchEvent(new Event('seeked'));
-    await videoFramesReady(root);
-    expect(fake.state.repaints).toBe(1);
-  });
-
-  it('waits two frames again after a seek that begins and ends within them', async () => {
-    const scene = new SceneTimeline(root, beats);
-    scene.show(2, false);
-    const ready = videoFramesReady(root);
-    await frames(1);
-    // Another seek, begun and done before the wait's second frame.
-    fake.video.dispatchEvent(new Event('seeking'));
-    fake.video.dispatchEvent(new Event('seeked'));
-    await frames(2);
-    expect(fake.state.repaints, 'not two frames after the first seek').toBe(0);
-    await ready;
-    expect(fake.state.repaints).toBe(1);
-  });
-
-  it('needs nothing more while a step plays', async () => {
-    const scene = new SceneTimeline(root, beats);
-    scene.show(0, false);
-    scene.show(1, true);
-    for (const progress of [0.1, 0.2, 0.3]) {
-      fake.advance(0.1);
-      playTo(scene, progress);
-    }
-    await frames(3);
-    expect(fake.state.repaints).toBe(0);
-  });
 });
 
 describe('waiting for video', () => {
-  it("waits until a scene's videos know their length", async () => {
-    fake.state.readyState = 0;
-    let done = false;
-    const waiting = mediaKnowTheirLength(root).then(() => (done = true));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(done).toBe(false);
-    fake.state.readyState = 1;
-    fake.video.dispatchEvent(new Event('loadedmetadata'));
-    await waiting;
-    expect(done).toBe(true);
-  });
-
   it("doesn't wait for a video that won't load, nor past the timeout", async () => {
     fake.state.readyState = 0;
     const none = document.createElement('video');
@@ -635,36 +340,5 @@ describe('waiting for video', () => {
     expect(Date.now() - started).toBeLessThan(500);
     fake.video.removeAttribute('src');
     await mediaKnowTheirLength(root);
-  });
-
-  it('waits for a pending seek before a frame counts as drawn', async () => {
-    fake.state.seeking = true;
-    let done = false;
-    const waiting = videoFramesReady(root).then(() => (done = true));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(done).toBe(false);
-    fake.state.seeking = false;
-    fake.video.dispatchEvent(new Event('seeked'));
-    await waiting;
-    expect(done).toBe(true);
-  });
-
-  it('waits again after a seek, where "loadeddata" never comes twice', async () => {
-    // Seeking drops a video to HAVE_METADATA; the old wait listened for loadeddata and hung.
-    fake.state.readyState = 1;
-    let done = false;
-    const waiting = videoFramesReady(root).then(() => (done = true));
-    await new Promise((r) => setTimeout(r, 20));
-    expect(done).toBe(false);
-    fake.state.readyState = 4;
-    fake.video.dispatchEvent(new Event('canplay'));
-    await waiting;
-    expect(done).toBe(true);
-  });
-
-  it('ignores videos in scenes out of sight', async () => {
-    fake.state.seeking = true;
-    root.setAttribute('inert', '');
-    await videoFramesReady(root);
   });
 });

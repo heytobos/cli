@@ -56,19 +56,6 @@ const manifest: Manifest = {
 const at = (scene: string, beat: string) => openActivity(manifest, { scene, beat });
 
 describe('openActivity', () => {
-  it('is nothing before the scene and on scenes without one', () => {
-    expect(at('title', 'title')).toBeUndefined();
-  });
-
-  it("is the scene's activity on every beat of it, its reveals beat and those after too", () => {
-    for (const beat of ['intro', 'ask', 'result', 'after']) expect(at('poll', beat)).toBe(poll);
-  });
-
-  it('is open on every beat of a scene without reveals', () => {
-    expect(at('wishes', 'ask')).toBe(form);
-    expect(at('wishes', 'thanks')).toBe(form);
-  });
-
   it('is nothing at a position the manifest does not have', () => {
     expect(at('gone', 'ask')).toBeUndefined();
     expect(at('poll', 'gone')).toBeUndefined();

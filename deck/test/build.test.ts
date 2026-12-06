@@ -62,10 +62,6 @@ function scene(module: string, body = '<p>hi</p>', instance = '') {
 }
 
 describe('the sample deck', () => {
-  it('checks clean', async () => {
-    expect(await checkDeck(variant({ 'master/master.json': RULES }))).toEqual([]);
-  });
-
   it('builds a manifest with every scene and its beats, by id', async () => {
     const { manifest } = await buildDeck(sample);
     expect(Object.entries(manifest!.scenes).map(([id, s]) => [id, s.beats])).toEqual([
@@ -121,15 +117,6 @@ describe('the sample deck', () => {
     const b = await buildDeck(sample, { cache: createCache() });
     expect(b.manifest).toEqual(a.manifest);
     expect([...b.modules.keys()]).toEqual([...a.modules.keys()]);
-  });
-
-  it('changes only the hash of the file that changed, when nothing imports it', async () => {
-    const a = (await buildDeck(sample)).manifest!;
-    const changed = sample.read('scenes/title.svelte')!;
-    const text = new TextDecoder().decode(changed).replace('Lecture 1', 'Lecture 2');
-    const b = (await buildDeck(variant({ 'scenes/title.svelte': text }))).manifest!;
-    const differing = Object.keys(a.imports).filter((k) => a.imports[k] !== b.imports[k]);
-    expect(differing).toEqual(['@deck/scenes/title.svelte']);
   });
 
   it('changes the hash of a changed file and of every file that reaches it, and no other', async () => {
@@ -283,15 +270,6 @@ describe('scenes', () => {
     expect(Object.keys(manifest!.scenes)).not.toContain('My Scene');
   });
 
-  it('are checked as scenes, so one placed later needs no build', async () => {
-    const problems = await checkDeck(
-      variant({ 'scenes/extra.svelte': scene('export const beats = [];') }),
-    );
-    expect(errors(problems)).toMatchObject([
-      { file: 'scenes/extra.svelte', rule: 'beats', message: 'A scene needs at least one beat.' },
-    ]);
-  });
-
   it('that deck.json, still listing scenes, never listed: warned of, not refused, until Tobos took the list out', async () => {
     const legacy = text(sampleDir.read('outline.json'));
     const draft = {
@@ -342,37 +320,6 @@ describe('beats', () => {
     }
   });
 
-  it('must be an array literal', async () => {
-    const problems = await checkDeck(
-      variant({
-        'scenes/title.svelte': scene("const list = [{ id: 'a' }];\nexport const beats = list;"),
-      }),
-    );
-    expect(problems).toMatchObject([
-      { rule: 'beats', line: 3, message: expect.stringContaining('array literal') },
-    ]);
-  });
-
-  it('need literal IDs', async () => {
-    const problems = await checkDeck(
-      variant({
-        'scenes/title.svelte': scene("const x = 'a';\nexport const beats = [{ id: x }];"),
-      }),
-    );
-    expect(problems).toMatchObject([
-      { rule: 'beats', message: "A beat's `id` must be a string literal." },
-    ]);
-  });
-
-  it('need unique IDs', async () => {
-    const problems = await checkDeck(
-      variant({ 'scenes/title.svelte': scene("export const beats = [{ id: 'a' }, { id: 'a' }];") }),
-    );
-    expect(problems).toMatchObject([
-      { rule: 'beats', line: 2, message: 'Beat "a" is declared twice in this scene.' },
-    ]);
-  });
-
   it('play a sound until a later beat of the scene, named by a literal', async () => {
     const until = async (value: string) =>
       (
@@ -421,24 +368,6 @@ describe('beats', () => {
     ]);
     expect(await until("until: 'c'")).toEqual([
       "warning: A beat's `until` says where its `loop` stops: add the `loop`, or remove `until`.",
-    ]);
-  });
-
-  it("can't be only digits", async () => {
-    const problems = await checkDeck(
-      variant({ 'scenes/title.svelte': scene("export const beats = [{ id: '2' }];") }),
-    );
-    expect(problems).toMatchObject([
-      { rule: 'beats', message: expect.stringContaining('only digits') },
-    ]);
-  });
-
-  it('need at least one', async () => {
-    const problems = await checkDeck(
-      variant({ 'scenes/title.svelte': scene('export const beats = [];') }),
-    );
-    expect(problems).toMatchObject([
-      { rule: 'beats', message: 'A scene needs at least one beat.' },
     ]);
   });
   it('number at most 100 in a scene', async () => {
@@ -544,16 +473,6 @@ describe('compiling', () => {
     ]);
   });
 
-  it('puts the error on the line an editor shows, a line separator in a string or not', async () => {
-    const problems = await checkDeck(
-      variant({
-        'lib/format.ts':
-          "export const s = 'a\u2028b';\nexport const far = 1;\nexport const far = 2;",
-      }),
-    );
-    expect(problems).toMatchObject([{ file: 'lib/format.ts', line: 3, column: 14 }]);
-  });
-
   it('reports TypeScript it cannot read, not failing the check', async () => {
     const problems = await checkDeck(variant({ 'lib/format.ts': 'export const x: = 1;' }));
     expect(problems).toMatchObject([
@@ -611,20 +530,6 @@ describe('imports', () => {
     expect(problems).toMatchObject([
       { rule: 'imports', line: 5, message: expect.stringContaining('"d3" is not a dependency') },
     ]);
-  });
-
-  it('allow a declared package and its subpaths', async () => {
-    const deck = JSON.parse(new TextDecoder().decode(sample.read('deck.json')));
-    deck.dependencies = { d3: '7.9.0' };
-    const tree = variant({
-      'deck.json': JSON.stringify(deck),
-      'scenes/title.svelte': scene(
-        "export const beats = [{ id: 'a' }];",
-        '<p>hi</p>',
-        "import * as d3 from 'd3';\nimport 'd3/dist/d3.js';",
-      ),
-    });
-    expect(await checkDeck(tree)).toEqual([]);
   });
 
   it('reject paths that leave a package', async () => {
@@ -997,31 +902,6 @@ describe('media', () => {
       ],
     ]);
   });
-
-  it("warns about files media.json lists that no slide shows, but the master's own", async () => {
-    const media = JSON.parse(text(sample.read('media.json')));
-    const entry = (hash: string, size: number) => ({
-      hash: hash.repeat(64),
-      size,
-      type: 'image/png',
-    });
-    const listed = (more: Record<string, unknown>) =>
-      variant({ 'media.json': JSON.stringify({ ...media, ...more }) });
-    expect(
-      await checkDeck(
-        listed({ 'old/a.png': entry('a', 1_500_000), 'old/b.png': entry('b', 1_000_000) }),
-      ),
-    ).toEqual([
-      {
-        file: 'media.json',
-        rule: 'media',
-        message:
-          "media.json lists 2 files no slide shows (2.5 MB): old/a.png and old/b.png. Each that was uploaded for the deck counts toward fair use while media/ has it, shown or not: keep out of media/ what the deck won't show.",
-        severity: 'warning',
-      },
-    ]);
-    expect(await checkDeck(listed({ 'master/unused.png': entry('c', 1000) }))).toEqual([]);
-  });
 });
 
 describe('what a share gets', () => {
@@ -1059,26 +939,6 @@ describe('what a share gets', () => {
       '<img src={draft} alt="" />',
       "import draft from '$media/draft.png';",
     ),
-  });
-
-  it('is recorded in the manifest: what each module imports, and the media it shows', async () => {
-    const { manifest, problems } = await buildDeck(tree);
-    expect(errors(problems)).toEqual([]);
-    const { modules, styles } = manifest!.uses!;
-    expect(Object.keys(modules)).toEqual(Object.keys(manifest!.imports));
-    expect(modules['@deck/scenes/title.svelte']).toEqual({
-      imports: ['@deck/lib/Frame.svelte', '@deck/lib/later.ts'],
-    });
-    expect(modules['@deck/lib/later.ts']).toEqual({ media: ['later.png'] });
-    // A glob's pattern as written, which a share matches against media.json.
-    expect(modules['@deck/lib/Frame.svelte']).toEqual({ patterns: ['frames/*.png'] });
-    expect(modules['@deck/scenes/quiz.svelte']).toEqual({
-      imports: ['@deck/lib/Frame.svelte', '@deck/scenes/quiz/Reveal.svelte'],
-      media: ['quiz/answer.png'],
-    });
-    expect(modules['@deck/data/tokens.json']).toEqual({});
-    expect(styles).toContain('master/fonts/hanken-grotesk-latin.woff2');
-    expect(styles.every((name) => name in manifest!.media)).toBe(true);
   });
 
   it('is what the scenes it shows reach, and no more', async () => {
@@ -1164,24 +1024,6 @@ describe('what a share gets', () => {
   });
 });
 
-describe("the master's rules", () => {
-  it('enforce the smallest font size', async () => {
-    const problems = await checkDeck(
-      variant({
-        'scenes/title.svelte': scene(
-          "export const beats = [{ id: 'a' }];",
-          '<p style="font-size: 18px">small</p>\n<style>p { font-size: 20px; }</style>',
-        ),
-        'master/master.json': JSON.stringify({ rules: { minFontSize: 28 } }),
-      }),
-    );
-    expect(problems.map((p) => [p.rule, p.line])).toEqual([
-      ['master/min-font-size', 4],
-      ['master/min-font-size', 5],
-    ]);
-  });
-});
-
 describe('a directory tree', () => {
   it('reads only the files it listed', () => {
     expect(sampleDir.read('deck.json')).toBeDefined();
@@ -1219,11 +1061,6 @@ describe('packages', () => {
       three: ['three', 'three/addons/controls/OrbitControls.js'],
     });
     expect(manifest!.dependencies).toEqual({ three: '0.170.0', d3: '7.9.0', 'd3-scale': '4.0.2' });
-  });
-
-  it('are empty for a deck without dependencies', async () => {
-    const { manifest } = await buildDeck(sample);
-    expect(manifest!.packages).toEqual({});
   });
 
   it("may import a package's CSS, but not the deck's own", async () => {

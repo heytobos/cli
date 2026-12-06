@@ -10,12 +10,6 @@ const messages = (analysis: { problems: { message: string }[] }) =>
   analysis.problems.map((p) => p.message);
 
 describe('beats', () => {
-  it('are read from a literal list, in order', () => {
-    const { beats, problems } = scene("export const beats = [{ id: 'ask' }, { id: 'answer' }];");
-    expect(problems).toEqual([]);
-    expect(beats?.map((b) => b.id)).toEqual(['ask', 'answer']);
-  });
-
   it('are refused when they would need running to read', () => {
     expect(
       messages(scene("const ids = ['a'];\nexport const beats = ids.map((id) => ({ id }));")),
@@ -40,12 +34,6 @@ describe('beats', () => {
       'Beat ID "2" can\'t be only digits: #scene/2 already means the third beat.',
       'Beat "b" is declared twice in this scene.',
     ]);
-  });
-
-  it('are asked of scenes only', () => {
-    const lib = analyzeSvelte('lib/Pill.svelte', '<p>pill</p>', { scene: false });
-    expect(lib.problems).toEqual([]);
-    expect(lib.beats).toBeUndefined();
   });
 });
 

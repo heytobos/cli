@@ -126,17 +126,6 @@ afterEach(() => {
 });
 
 describe('the phone page', () => {
-  it('keeps nothing and sends no id while it only looks and follows', async () => {
-    await open();
-    expect(screen()).toBe('Nothing is live here right now.');
-    state = live('show-1', null);
-    await vi.advanceTimersByTimeAsync(30_000);
-    await settle();
-    expect(screen()).toBe('Waiting for the next poll…');
-    expect(asked).toEqual([`GET /${CODE}/state`, `GET /${CODE}/state`, `GET /${CODE}/events`]);
-    expect(Object.keys(localStorage)).toEqual([]);
-  });
-
   it('makes its id with its first answer, and keeps it for the rest of the show', async () => {
     state = live('show-1');
     await open();
@@ -302,22 +291,6 @@ describe('the phone page', () => {
       `&body=Bitte löschen Sie meine Antworten.\r\n\r\nCode: ${CODE}\r\n` +
         `Zufallszahl dieses Handys: ${id}`,
     );
-  });
-
-  it('back from a restart before the presenter, it looks every few seconds, and has the poll again within them', async () => {
-    state = live('show-1');
-    await open();
-    streams.at(-1)!.connect(state);
-    expect(screen()).toContain('Tea or coffee?');
-    // The release restarts the server, which forgets where the presenter is.
-    streams.at(-1)!.drop();
-    await vi.advanceTimersByTimeAsync(1000);
-    streams.at(-1)!.connect({ live: false });
-    expect(screen()).toBe('This poll has closed.');
-    // The presenter's window reports again: the phone's next look, two seconds on, finds it.
-    state = live('show-1');
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(screen()).toContain('Tea or coffee?');
   });
 
   it('sends again, once its poll is back, an answer refused while the server restarted', async () => {

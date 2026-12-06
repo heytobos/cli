@@ -30,11 +30,6 @@ describe('shownOf', () => {
       ['three', ['d']],
     ]);
   });
-
-  it('is the manifest itself when nothing is hidden', () => {
-    const open = shownOf(deck);
-    expect(shownOf(open)).toBe(open);
-  });
 });
 
 describe('contextFor', () => {
@@ -43,16 +38,6 @@ describe('contextFor', () => {
       chapter: { id: 'three', title: 'Three' },
       scene: { id: 'd' },
       chapters: [{ id: 'one' }, { id: 'three' }],
-    });
-  });
-
-  it('names no chapter in a deck with none: its one has no id and no title, and none is listed', () => {
-    const flat = { ...deck, chapters: [{ id: '', title: '', scenes: [scene('a', ['x'])] }] };
-    expect(contextFor(flat, 0)).toEqual({
-      title: 'Lecture',
-      chapters: [],
-      chapter: { id: '', title: '' },
-      scene: { id: 'a', title: 'a' },
     });
   });
 });

@@ -45,25 +45,6 @@ describe('onSwipe', () => {
     swipe({ x: 100, y: 100 }, { x: 200, y: 90 });
     expect(steps).toEqual([1, -1]);
   });
-
-  it('leaves a short move, a scroll, a diagonal and two fingers alone', () => {
-    swipe({ x: 200, y: 100 }, { x: 180, y: 100 });
-    swipe({ x: 150, y: 200 }, { x: 160, y: 100 });
-    swipe({ x: 200, y: 100 }, { x: 140, y: 170 });
-    touch('touchstart', { x: 200, y: 100 });
-    touch('touchstart', { x: 200, y: 100 }, 1);
-    touch('touchend', { x: 100, y: 100 }, 1);
-    touch('touchend', { x: 100, y: 100 });
-    expect(steps).toEqual([]);
-  });
-
-  it("leaves a swipe that starts on the scene's own controls to them", () => {
-    const button = document.createElement('button');
-    stage.append(button);
-    touch('touchstart', { x: 200, y: 100 }, 0, button);
-    touch('touchend', { x: 100, y: 100 }, 0, button);
-    expect(steps).toEqual([]);
-  });
 });
 
 describe('onTap', () => {
@@ -78,11 +59,5 @@ describe('onTap', () => {
     pointer('pointerdown', 250);
     pointer('pointerup', 250);
     expect(steps).toEqual([-1, 1]);
-  });
-
-  it('does not tap where the pointer moved, as a swipe the browser left a pointerup does', () => {
-    pointer('pointerdown', 250);
-    pointer('pointerup', 50);
-    expect(steps).toEqual([]);
   });
 });

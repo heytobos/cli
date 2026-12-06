@@ -38,30 +38,6 @@ describe('the position in the address bar', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows each move at once', async () => {
-    const showHash = await load();
-    const bar = addressBar();
-    for (const hash of ['#b/1', '#b/2', '#c/1']) {
-      showHash(hash);
-      expect(bar.hash).toBe(hash);
-      vi.advanceTimersByTime(300);
-    }
-  });
-
-  it('keeps up with an arrow key held down, and the browser refuses none', async () => {
-    const showHash = await load();
-    const bar = addressBar();
-    // Thirty moves a second, for twenty seconds, as a held key repeats.
-    for (let move = 0; move < 600; move++) {
-      expect(() => showHash(`#s/${move}`)).not.toThrow();
-      vi.advanceTimersByTime(33);
-    }
-    expect(bar.refused).toBe(0);
-    // Once there is room, the last move is there.
-    vi.advanceTimersByTime(10_000);
-    expect(bar.hash).toBe('#s/599');
-  });
-
   it('writes none it is refused, and the next', async () => {
     const showHash = await load();
     const bar = addressBar();

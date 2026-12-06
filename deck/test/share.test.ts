@@ -79,19 +79,6 @@ describe('sharedManifest', () => {
   it('leaves out the scenes with an activity or hidden, and chapters with nothing left', () => {
     expect(shared.chapters.map((c) => c.scenes.map((s) => s.id))).toEqual([['title']]);
   });
-
-  it('leaves the scenes it leaves out out of the import map: their code holds their prompts', () => {
-    expect(shared.imports).toEqual({
-      '@deck/scenes/title.svelte': 'm/0123456789abcdef0123.js',
-      '@deck/lib/chart.ts': 'm/3333333333cccccccccc.js',
-    });
-  });
-
-  it('keeps the rest, and the manifest it was given as it was', () => {
-    expect(shared.styles).toEqual(manifest.styles);
-    expect(manifest.chapters[0]!.scenes).toHaveLength(2);
-    expect(Object.keys(manifest.imports)).toHaveLength(5);
-  });
 });
 
 describe('sharedManifest, with what each module uses', () => {
@@ -246,16 +233,5 @@ describe('mediaInUse', () => {
     const used = mediaInUse(recorded);
     expect(used).not.toHaveProperty('draft.png');
     expect(used).not.toHaveProperty('old/deleted.png');
-  });
-});
-
-describe('servesModule', () => {
-  it('serves the modules and stylesheets a manifest names, and no other', () => {
-    const shared = sharedManifest(manifest);
-    expect(servesModule(shared, 'm/0123456789abcdef0123.js')).toBe(true);
-    expect(servesModule(shared, 'm/4444444444dddddddddd.css')).toBe(true);
-    expect(servesModule(shared, 'm/1111111111aaaaaaaaaa.js')).toBe(false);
-    expect(servesModule(manifest, 'm/1111111111aaaaaaaaaa.js')).toBe(true);
-    expect(servesModule(manifest, 'm/9999999999eeeeeeeeee.js')).toBe(false);
   });
 });

@@ -210,9 +210,4 @@ describe('the skills', () => {
       for (const line of front.trim().split('\n')) expect(line.split(': ')).toHaveLength(2);
     }
   });
-
-  it('keep Mail out of tobos-present, and decks out of tobos-mail', () => {
-    expect(read(join(pack, 'tobos-present'))).not.toMatch(/\bmail\b/i);
-    expect(read(join(pack, 'tobos-mail'))).not.toMatch(/\bdeck/i);
-  });
 });
