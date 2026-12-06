@@ -1,7 +1,8 @@
+import { gsap } from 'gsap';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { DECK_CONTEXT, type Beat, type DeckContext, type SceneProps } from './index.ts';
 import type { Cue } from './position.ts';
-import { SceneTimeline } from './timeline.ts';
+import { SceneTimeline, type Running } from './timeline.ts';
 import { mediaKnowTheirLength } from './playback.ts';
 
 /** A compiled scene file. */
@@ -28,8 +29,8 @@ export interface StageOptions {
   /** Mount the next scene ahead, out of sight. Off for render and the presenter's current view. */
   mountAhead?: boolean;
   /**
-   * Never play animations: every cue lands on its end state, and loops stay at their start (the
-   * presenter's own view, a render).
+   * Never play animations: every cue lands on its end state, and loops stay at their start (a
+   * render, the presenter's preview of what comes next, a deck with its animations turned off).
    */
   still?: boolean;
 }
@@ -44,6 +45,28 @@ interface Layer {
 }
 
 // Safari has no requestIdleCallback.
+/** Whether GSAP's clock follows real time in this window (followRealTime). */
+let realTime = false;
+
+/**
+ * GSAP's clock follows real time in this window from now on: a window the browser stopped drawing
+ * (hidden, covered, another tab in front) catches up when it draws again, rather than playing on
+ * from where it stopped. Presenting, so the audience's window and the presenter's stay side by side.
+ */
+export function followRealTime() {
+  realTime = true;
+  gsap.ticker.lagSmoothing(0);
+}
+
+/**
+ * Bring GSAP's clock to now, where it follows real time. A window the browser stopped drawing has
+ * no frames, so the clock stands at the last one: an animation started or read then would count
+ * from it, and jump on by all that time at the next frame. Elsewhere lag smoothing absorbs the gap.
+ */
+const catchUp = () => {
+  if (realTime) gsap.ticker.tick();
+};
+
 const idle = (fn: () => void) =>
   typeof window.requestIdleCallback === 'function'
     ? window.requestIdleCallback(fn, { timeout: 2000 })
@@ -66,6 +89,8 @@ export class Stage {
   private done = 0;
   private aheadTimer = 0;
   private destroyed = false;
+  /** The last cue's show, which resolves once it is on screen or overtaken. */
+  private lastShow: Promise<void> = Promise.resolve();
 
   readonly host: HTMLElement;
   private options: StageOptions;
@@ -80,7 +105,13 @@ export class Stage {
     return this.current && { ...this.current, index: this.at };
   }
 
-  async show(cue: Cue): Promise<void> {
+  show(cue: Cue): Promise<void> {
+    const shown = this.place(cue);
+    this.lastShow = shown;
+    return shown;
+  }
+
+  private async place(cue: Cue): Promise<void> {
     const seq = ++this.seq;
     window.clearTimeout(this.aheadTimer);
     const layer = await this.layer(cue.scene);
@@ -102,6 +133,7 @@ export class Stage {
     flushSync();
 
     const animate = cue.animate && !this.options.still;
+    catchUp();
     if (animate && entering && cue.beat === 0) layer.timeline.hold();
     layer.timeline.show(cue.beat, animate);
 
@@ -141,6 +173,7 @@ export class Stage {
    * at once.
    */
   animate(on: boolean) {
+    catchUp();
     this.options.still = !on;
     if (!on) this.finish();
     for (const layer of this.layers.values()) layer.timeline.loops(on);
@@ -149,6 +182,26 @@ export class Stage {
   /** Finish whatever is playing, at once. */
   finish() {
     this.current?.timeline.finish();
+  }
+
+  /** What the scene on screen has running (SceneTimeline.running): null while a cue loads. */
+  running(): Running | null {
+    if (!this.current || this.busy) return null;
+    catchUp();
+    return this.current.timeline.running();
+  }
+
+  /**
+   * Pick up what another window showing the same beat has running, as it said at `since`
+   * (performance.now()): once the last cue is on screen, its loading counted, unless another cue
+   * came meanwhile. Not with the animations off.
+   */
+  async resume(running: Running, since: number) {
+    const seq = this.seq;
+    await this.lastShow;
+    if (seq !== this.seq || this.destroyed || !this.current || this.options.still) return;
+    catchUp();
+    this.current.timeline.resume(running, (performance.now() - since) / 1000);
   }
 
   destroy() {

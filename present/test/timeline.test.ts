@@ -232,6 +232,76 @@ describe("a beat's loop", () => {
     tl.kill();
   });
 
+  describe('picked up in another window', () => {
+    let other: HTMLElement;
+    beforeEach(() => {
+      other = document.createElement('div');
+      other.innerHTML = markup;
+      document.body.append(other);
+    });
+    afterEach(() => other.remove());
+    const xIn = (within: HTMLElement) => Number(gsap.getProperty(within.querySelector('.c')!, 'x'));
+
+    it('runs on from as far in as the other has it, a reload not starting it over', () => {
+      const room = new SceneTimeline(root, spin());
+      room.loops(true);
+      room.show(1, true);
+      elapse(1.5);
+      // Reloaded: on the beat, its loop from its start, until it hears what the other has running.
+      const reloaded = new SceneTimeline(other, spin());
+      reloaded.loops(true);
+      reloaded.show(1, false);
+      expect(xIn(other)).toBe(0);
+      reloaded.resume(room.running());
+      expect(xIn(other)).toBeCloseTo(xIn(root));
+      elapse(1);
+      expect(xIn(other)).toBeCloseTo(xIn(root));
+      // Said a moment ago: that much further on.
+      reloaded.resume(room.running(), 0.5);
+      expect(xIn(other)).toBeCloseTo(xIn(root) + 12.5);
+      room.kill();
+      reloaded.kill();
+    });
+
+    it('plays on a step forward still playing there, and lands where it has finished', () => {
+      const room = new SceneTimeline(root, spin());
+      room.show(1, true);
+      elapse(0.2);
+      expect(room.running().step).toBeCloseTo(0.2);
+      const reloaded = new SceneTimeline(other, spin());
+      reloaded.show(1, false);
+      expect(opacity('.b', other)).toBe(1);
+      reloaded.resume(room.running());
+      expect(reloaded.playing).toBe(true);
+      expect(opacity('.b', other)).toBeCloseTo(opacity('.b'));
+      elapse(0.4);
+      expect(reloaded.playing).toBe(false);
+      expect(opacity('.b', other)).toBe(1);
+      // Asked to pick up from past the step's end, or from no step playing, it lands.
+      reloaded.show(1, true);
+      reloaded.resume({ step: 0.6, loops: [] });
+      expect(reloaded.playing).toBe(false);
+      reloaded.show(1, true);
+      reloaded.resume({ step: null, loops: [] });
+      expect(reloaded.playing).toBe(false);
+      expect(opacity('.b', other)).toBe(1);
+      room.kill();
+      reloaded.kill();
+    });
+
+    it('keeps a loop at its start where loops wait here, and says none runs where they wait there', () => {
+      const room = new SceneTimeline(root, spin());
+      room.show(1, false);
+      expect(room.running().loops).toEqual([null]);
+      const reloaded = new SceneTimeline(other, spin());
+      reloaded.show(1, false);
+      reloaded.resume({ step: null, loops: [2] });
+      expect(xIn(other)).toBe(0);
+      room.kill();
+      reloaded.kill();
+    });
+  });
+
   it("leaves the beats' timing as it was", () => {
     const tl = new SceneTimeline(root, spin());
     expect(tl.duration(1)).toBe(0.5);

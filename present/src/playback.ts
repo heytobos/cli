@@ -58,6 +58,16 @@ const refused = new WeakSet<HTMLMediaElement>();
 const unlocked = new WeakSet<HTMLMediaElement>();
 /** Each start or stop of an element's clip, counted: a refusal that comes after a stop is stale. */
 const turns = new WeakMap<HTMLMediaElement, number>();
+/**
+ * Whether this window makes no sound at all, its videos playing muted: the presenter's view, whose
+ * Now plays what the room plays while the room's window alone is heard.
+ */
+let silent = false;
+
+/** This window makes no sound from now on: every clip plays muted, and a sound never starts. */
+export function silenceWindow() {
+  silent = true;
+}
 /** Who hears that this window was refused sound (`onSoundRefused`). */
 const refusals = new Set<() => void>();
 /** Sounds fading out, with the volume each had before. */
@@ -115,6 +125,7 @@ export function playAudio(
     prepare(audio, true);
     const span = {
       start() {
+        if (silent) return;
         unfade(audio);
         // Seeking to the start of a sound that played to its end makes it playable again.
         if (audio.ended || Math.abs(audio.currentTime - from) > 0.0005) audio.currentTime = from;
@@ -172,7 +183,7 @@ function addClips(
         if (!Number.isFinite(end)) return progress;
         const time = from + (end - from) * value;
         const playing = value < 1 && end > from && playingForward(tween);
-        const heard = sound && playing;
+        const heard = sound && playing && !silent;
         if (isVideo(element)) follow(element, time, playing, heard, rate);
         else followSound(element, time, heard, rate);
         return progress;
@@ -202,6 +213,8 @@ const isVideo = (element: HTMLMediaElement): element is HTMLVideoElement =>
 
 /** Inline, preloading and paused, muted unless it makes sound: the timeline starts and stops it. */
 function prepare(element: HTMLMediaElement, sound: boolean) {
+  // Silent, nothing makes sound: no click here unlocks an element into it.
+  sound &&= !silent;
   element.muted = !sound;
   element.defaultMuted = !sound;
   if (isVideo(element)) element.setAttribute('playsinline', '');

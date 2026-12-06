@@ -16,7 +16,7 @@ import {
   type Position,
 } from '../position.ts';
 import { skeleton, unveil } from '../skeleton.ts';
-import { Stage, type SceneModule } from '../stage.svelte.ts';
+import { followRealTime, Stage, type SceneModule } from '../stage.svelte.ts';
 import { settled } from './ready.ts';
 import { contextFor } from './shown.ts';
 
@@ -67,6 +67,8 @@ export class Player {
   constructor(host: HTMLElement, manifest: SharedManifest, options: PlayerOptions = {}) {
     this.options = options;
     this.host = host;
+    // Presenting, the audience's window and the presenter's play the same animations side by side.
+    if (options.presenting) followRealTime();
     if (options.skeleton) this.ghost = skeleton(host);
     this.manifest = manifest;
     this.outline = outlineOf(manifest, options.presenting);

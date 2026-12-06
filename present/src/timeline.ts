@@ -51,6 +51,22 @@ interface Range {
   kill(): void;
 }
 
+/** A loop's range, with the loop. */
+interface LoopRange extends Range {
+  loop: gsap.core.Timeline;
+}
+
+/**
+ * What a scene has running, and how far in: what another window showing the same beat picks up
+ * from (SceneTimeline.resume).
+ */
+export interface Running {
+  /** Seconds into the animation into the beat shown, while a step forward still plays it. */
+  step: number | null;
+  /** Each loop's time in seconds, in the order the scene's beats declare them: null where it waits. */
+  loops: (number | null)[];
+}
+
 /**
  * One scene's beats as one paused GSAP timeline, with a label after each beat's animation.
  * Stepping forward tweens the playhead to the next label; everything else seeks. A beat's loop
@@ -66,9 +82,9 @@ export class SceneTimeline {
   private building = -1;
   private ranges: Range[] = [];
   /** The ranges that are loops, which `loops` starts or stops. */
-  private loopRanges: Range[] = [];
+  private loopRanges: LoopRange[] = [];
   /** Each loop's range, by the beat's `loop` that added it. */
-  private loopsBy = new Map<NonNullable<Beat['loop']>, Range>();
+  private loopsBy = new Map<NonNullable<Beat['loop']>, LoopRange>();
   /** The beat shown, -1 before the first or off the stage. */
   private at = -1;
   /**
@@ -144,7 +160,8 @@ export class SceneTimeline {
       loop.kill();
       return;
     }
-    const range: Range = {
+    const range: LoopRange = {
+      loop,
       first: index,
       until,
       inside: () => {
@@ -220,6 +237,11 @@ export class SceneTimeline {
       this.timeline.seek(label, false);
       return;
     }
+    this.play(beat, label);
+  }
+
+  /** Play the animation into a beat, `from` seconds in. */
+  private play(beat: number, label: string, from = 0) {
     // Start from the end of the previous beat, so a skipped-over state never shows.
     this.timeline.seek(beat > 0 ? this.labels[beat - 1]! : 0, false);
     const tween = this.timeline.tweenTo(label);
@@ -227,6 +249,32 @@ export class SceneTimeline {
       if (this.tween === tween) this.tween = null;
     });
     this.tween = tween;
+    if (from > 0) tween.time(from, false);
+  }
+
+  /** What is running, and how far in: the step forward still playing, and each loop. */
+  running(): Running {
+    return {
+      step: this.playing ? this.tween!.time() : null,
+      loops: this.loopRanges.map(({ loop }) => (loop.paused() ? null : loop.totalTime())),
+    };
+  }
+
+  /**
+   * Pick up what another window showing this beat has running, `later` seconds after it said so:
+   * the step forward it still plays, from as far in, and each loop running here too, at its time.
+   * A sound playing on doesn't start: only a step forward onto its beat starts one.
+   */
+  resume(running: Running, later = 0) {
+    const beat = this.at;
+    if (beat < 0 || beat >= this.labels.length) return;
+    this.finish();
+    const step = running.step === null ? null : running.step + later;
+    if (step !== null && step < this.duration(beat)) this.play(beat, this.labels[beat]!, step);
+    running.loops.forEach((time, i) => {
+      const loop = this.loopRanges[i]?.loop;
+      if (time !== null && loop && !loop.paused()) loop.totalTime(time + later, false);
+    });
   }
 
   /** Put the playhead part-way through the animation into a beat (0..1), for filmstrips. */

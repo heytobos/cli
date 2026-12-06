@@ -82,7 +82,7 @@ A presentation is a sequence of **beats**. One click advances one beat. A scene 
 
 ### What the engine guarantees
 
-- **What is on screen depends only on the position**, and a loop's round on how long ago the presenter arrived in its range. Stepping forward plays the beat's animation. Going back, jumping, or reloading lands on the beat's end state instantly. A click while a beat is still playing finishes it at once and starts the next.
+- **What is on screen depends only on the position**, and a loop's round on how long ago the presenter arrived in its range. Stepping forward plays the beat's animation. Going back, jumping, or reloading lands on the beat's end state instantly; while presenting, a window that reloads picks up what the other window still plays. A click while a beat is still playing finishes it at once and starts the next.
 - **Scenes are mounted ahead**, out of sight, and their media preloads, so stepping into a scene never blinks.
 - **The stage is 1920×1080**, scaled to the screen. Write all sizes in stage pixels.
 
@@ -108,8 +108,8 @@ export const beats: Beat[] = [
 
 - **It repeats through a range of beats**: from its own beat on, through the beats after it, to the scene's end, or up to, not including, the beat `until` names. Clicking on or back among those beats doesn't start it again. `until` is a string literal naming a later beat of the same scene; the check warns of any other, and of an `until` without a `loop`, and the engine runs no loop with an `until` it can't place.
 - **It belongs on the beat it starts at, once.** A later beat that names the same `loop` where it runs, or at the beat it stops at, doesn't start it again: the one loop runs on, through that beat's range too.
-- **Each arrival in the range starts it from its start**, whatever the move: a step, a jump, going back, a reload. It starts with the beat's `enter`, not after it. Leaving the range, or the scene, puts it back at its start.
-- **The presenter's view, a render, the PDF and a deck with its animations turned off show its start.** So does a share link for a visitor whose system asks for less motion, until they turn animations on.
+- **Each arrival in the range starts it from its start**, whatever the move: a step, a jump, going back, a reload. It starts with the beat's `enter`, not after it. Leaving the range, or the scene, puts it back at its start. While presenting, a window that reloads picks up the loop where the other window has it, so the room doesn't see it start over.
+- **The presenter's view plays it as the room does.** A render, the PDF and a deck with its animations turned off show its start. So does a share link for a visitor whose system asks for less motion, until they turn animations on.
 - **End a round as it starts**, so the next follows without a jump: `rotation: 360`, or `yoyo: true, repeat: 1` for something that goes and comes back.
 - **A loop animates what no beat's `enter` does**: the same property of the same element would have two animations pulling at it. To loop something a beat moves in, loop an element inside it.
 - Inside `loop`, `repeat: -1` and `playVideo` or `playAudio` don't belong: the round is what repeats, and video and sound play in beats.

@@ -55,6 +55,7 @@
     type Layout,
   } from './layout.ts';
   import { follow } from './live.ts';
+  import { silenceWindow } from '../playback.ts';
   import { listen } from './events.ts';
   import { Player } from './player.svelte.ts';
   import { audienceIn, openAudience } from './screens.ts';
@@ -146,13 +147,14 @@
   let dragging = $state<'left' | 'slide' | 'next' | null>(null);
   let mainEl: HTMLElement;
   /**
-   * Whether the audience plays the animations, or lands each step on its end state; this browser
-   * remembers it, as it does the layout. This view's own slides never animate either way.
+   * Whether the slides play their animations, or land each step on its end state: in the room and
+   * on Now alike, which shows what the room does. This browser remembers it, as it does the layout.
    */
   let animate = $state(loadAnimate(storage()));
   function toggleAnimate() {
     animate = !animate;
     sync.animate(animate);
+    current.stage.animate(animate);
     saveAnimate(storage(), animate);
   }
 
@@ -417,6 +419,30 @@
     peek = to;
     next?.go(to ?? step(current.outline, position, 1), false);
   }
+  /**
+   * Where the pointer was at the last move, until it moves from there: no preview meanwhile. The
+   * browser says the pointer is over something new when only what is under it changed (a step
+   * takes a row's dots away, Now plays on), and a preview would come back over Next unasked. Each
+   * pointer event over the list says where it is, `pointerover` before `pointermove`.
+   */
+  let restingAt: { x: number; y: number } | null = null;
+  let pointerAt = { x: -1, y: -1 };
+  /**
+   * What the pointer is over in the list, a scene or a step's dot, as the list's own pointer events
+   * say: no move writes it, however many come while the pointer rests. Moved, it is previewed.
+   */
+  let hovered: Position | null = null;
+  const pointerMoved = (event: PointerEvent) => {
+    pointerAt = { x: event.clientX, y: event.clientY };
+    if (!restingAt || (restingAt.x === pointerAt.x && restingAt.y === pointerAt.y)) return;
+    restingAt = null;
+    peekSoon(hovered);
+  };
+  /** The pointer is over `to` (null: over no scene): previewed once it rests, unless after a move. */
+  function hover(to: Position | null, rest = PEEK_REST) {
+    hovered = to;
+    if (!restingAt) peekSoon(to, rest);
+  }
   /** The frame to show `to`, once the pointer has rested there. */
   function peekSoon(to: Position | null, rest = PEEK_REST) {
     window.clearTimeout(peekTimer);
@@ -442,8 +468,9 @@
     // doesn't come after it: it comes back once the pointer moves. Drawn once, below.
     window.clearTimeout(peekTimer);
     peek = null;
+    restingAt = { ...pointerAt };
     position = to;
-    current.go(to, false);
+    current.go(to);
     const after = step(current.outline, to, 1);
     atEnd = same(after, to);
     next.go(after, false);
@@ -581,12 +608,14 @@
       const dot = (target: EventTarget | null) =>
         target instanceof Element ? target.closest<HTMLElement>('[data-beat]') : null;
       const over = (event: PointerEvent) => {
+        pointerMoved(event);
         const at = dot(event.target);
-        if (event.pointerType === 'mouse' && at) peekSoon({ scene, beat: Number(at.dataset.beat) });
+        if (event.pointerType === 'mouse' && at) hover({ scene, beat: Number(at.dataset.beat) });
       };
       const out = (event: PointerEvent) => {
+        pointerMoved(event);
         if (event.pointerType === 'mouse' && dot(event.target) && !dot(event.relatedTarget))
-          peekSoon(whole(scene));
+          hover(whole(scene));
       };
       const click = (event: MouseEvent) => {
         if (event.detail > 0) dot(event.target)?.blur();
@@ -653,9 +682,11 @@
   onMount(() => {
     const a = letterbox(currentBox, 'start');
     const b = letterbox(nextBox, 'start');
+    // Now plays what the room plays, silent: the room's window alone is heard.
+    silenceWindow();
     current = new Player(a.stage, config.manifest, {
       presenting: true,
-      still: true,
+      still: !animate,
       mountAhead: false,
       skeleton: true,
     });
@@ -683,10 +714,14 @@
       },
       onRefused: () => (fullscreenRefused = true),
       animating: () => animate,
-      onState: (ref) => {
+      running: () => current.stage.running(),
+      onState: (ref, pickUp) => {
         // A hidden scene too: the audience went to it.
         const to = parseHash(current.outline, `#${ref.scene}/${ref.beat}`);
-        if (to) show(to, false);
+        if (!to) return;
+        show(to, false);
+        // Reloaded mid-talk: what the room has running goes on here from as far in.
+        if (pickUp) void current.stage.resume(pickUp.running, pickUp.since);
       },
     });
     // An audience already open, reloaded with this view, plays the animations as this one says.
@@ -826,7 +861,7 @@
         [
           'Animations on or off',
           [['A']],
-          "Whether the audience sees the slides' animations played, or each step at once.",
+          "Whether the slides' animations play, in the room and on Now, or each step shows at once.",
         ],
         ...(audience && !fullscreenRefused
           ? ([
@@ -1049,12 +1084,11 @@
           <span class="cap"
             >Now{#if hiddenHere}<span class="tag"
                 ><EyeOff size={12} strokeWidth={1.5} aria-hidden="true" />Hidden</span
-              >{/if}{#if !animate}<span class="tag"
-                ><SparklesOff size={12} strokeWidth={1.5} aria-hidden="true" />No animations</span
               >{/if}</span
           >
-          <!-- The audience's animations: at the right of the caption over what the audience sees,
-               as the notes' sizes are over the notes. Off, the caption says so. -->
+          <!-- The animations, the room's and Now's: at the right of the caption over what the room
+               sees, as the notes' sizes are over the notes. Off, Now itself shows it, and the
+               button's mark is crossed out. -->
           <span class="spacer"></span>
           <button
             class="btn btn-ghost btn-icon"
@@ -1062,7 +1096,7 @@
             aria-label="Animations"
             {@attach tooltip({
               kind: 'name',
-              text: `Turn the audience's animations ${animate ? 'off' : 'on'}`,
+              text: `Turn the animations ${animate ? 'off' : 'on'}, in the room and here`,
               shortcut: 'A',
             })}
             onclick={(event) => {
@@ -1208,12 +1242,17 @@
         bind:this={nav}
         onscroll={measureList}
         onwheel={() => (heldUntil = Date.now() + 4000)}
-        onpointerleave={() => peekAt(null)}
+        onpointerleave={() => {
+          hovered = null;
+          peekAt(null);
+        }}
+        onpointermove={pointerMoved}
         onpointerover={(event) => {
           // Over no scene: Next again, after a moment, so crossing a heading from one scene to
           // another doesn't flash it.
+          pointerMoved(event);
           if (event.pointerType !== 'mouse' || (event.target as Element).closest('li')) return;
-          peekSoon(null, 150);
+          hover(null, 150);
         }}
       >
         {#each chapters as chapter, c (chapter.id)}
@@ -1233,13 +1272,14 @@
                   class:peeked={peek?.scene === index}
                   aria-current={index === position.scene ? 'step' : undefined}
                   onpointerover={(event) => {
+                    pointerMoved(event);
                     // The row, but not a step's dot on it, which previews its own step (peeking):
                     // entering straight onto a dot, the row's turn would come after the dot's.
                     if (
                       event.pointerType === 'mouse' &&
                       !(event.target as Element).closest('[data-beat]')
                     )
-                      peekSoon(whole(index));
+                      hover(whole(index));
                   }}
                 >
                   <!-- The row is the button, its ::after the whole row: the pointer rests on it, and
@@ -1248,6 +1288,8 @@
                     class="scene"
                     onclick={(event) => {
                       jump(index, 0);
+                      // Clicked, the row is seen: moved within it, the pointer previews nothing.
+                      if (event.detail > 0) hovered = null;
                       blurred(event);
                     }}
                     {@attach tooltip({ kind: 'reveal', text: scene.title })}

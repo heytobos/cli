@@ -119,7 +119,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   if (view === 'audience') {
     sync = joinWindows(config.deck, view, {
       current: () => (player.position ? refOf() : null),
-      onState: (at) => {
+      running: () => player.stage.running(),
+      onState: (at, pickUp) => {
         // go() reports the move synchronously, before the scene has loaded. Only that report is
         // the other window's: a click here while the scene still loads is this window's own.
         applyingRemote = true;
@@ -128,6 +129,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
         } finally {
           applyingRemote = false;
         }
+        // Reloaded mid-talk: what the presenter's view has running goes on here from as far in.
+        if (pickUp) void player.stage.resume(pickUp.running, pickUp.since);
       },
       onEnd: () => window.close(),
       onPresenter: introduceAudience,
