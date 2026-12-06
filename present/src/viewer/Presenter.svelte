@@ -28,6 +28,8 @@
     type Position,
   } from '../position.ts';
   import { liveResults } from '../responses.svelte.ts';
+  import type { PresenterSession } from '../activities.ts';
+  import SessionChip from './SessionChip.svelte';
   import { projectorUrl, showHash, type ViewerConfig } from './config.ts';
   import { Confirm } from './confirm.svelte.ts';
   import { duration, NEW_TIMER, reset, seconds, started, toggled } from './timer.ts';
@@ -112,9 +114,82 @@
         ? `${results.joined} joined · ${results.activities[activityHere.id]?.answered ?? 0} answered`
         : `${results.joined} joined`,
   );
-  /** New session is offered once there are answers. Not who joined: phones still following are in the next session too. */
+  /** Answers the room has given in this session, or the last one: the room's count shows them. */
   const answered = $derived(Object.keys(results.activities).length > 0);
 
+  /**
+   * The session the room's answers go into, as the server names it (activities.ts, sessionOf), and
+   * how far the server's clock is ahead of this window's.
+   */
+  let session = $state<PresenterSession | null>(null);
+  let skew = $state(0);
+  /**
+   * What this tab keeps of its presenting (sessionStorage), so a reload, or a release restarting the
+   * server, changes nothing: the sessions it began, by Present or a new session, which the server
+   * names in its answer to the report (`Tobos-Began`), and the answers each session had when it
+   * first showed here. Any other session was carried on from before. Kept from the first report's
+   * answer: until then the chip waits, rather than call a session it is beginning carried on.
+   */
+  interface Kept {
+    began: string[];
+    base: Record<string, number>;
+  }
+  const KEPT = `tobos:presenting:${typeof location === 'undefined' ? '' : location.pathname}`;
+  let kept = $state<Kept | null>(
+    (() => {
+      try {
+        const text = sessionStorage.getItem(KEPT);
+        return text ? (JSON.parse(text) as Kept) : null;
+      } catch {
+        return null;
+      }
+    })(),
+  );
+  function keep(next: Kept) {
+    kept = next;
+    try {
+      sessionStorage.setItem(KEPT, JSON.stringify(next));
+    } catch {
+      // Refused: the tab keeps it until the page goes.
+    }
+  }
+  /** Stopped: a report still on its way doesn't keep again what the stop let go of. */
+  let letGo = false;
+  /** A report answered: the session it began, if it began one. */
+  function heard(response: Response | undefined) {
+    if (!response?.ok || letGo) return;
+    const began = response.headers.get('tobos-began');
+    const continued = response.headers.get('tobos-continued');
+    const was = kept ?? { began: [], base: {} };
+    // Continued, as the presenter asked: carried on, though this tab began it.
+    if (continued) return keep({ ...was, began: was.began.filter((id) => id !== continued) });
+    if (!kept || (began && !was.began.includes(began)))
+      keep({ ...was, began: began ? [...was.began, began] : was.began });
+  }
+  /** The session as the chip says it, once the window has reported and heard which it is. */
+  const sessionHere = $derived.by(() => {
+    if (!session?.show || session.started === null || !kept || results.show !== session.show)
+      return null;
+    const clock = (ms: number) => new Date(ms - skew).toLocaleTimeString([], wallFormat);
+    return {
+      started: clock(session.started),
+      // A new session asked for and not answered yet is this tab's too.
+      carried: !kept.began.includes(session.show) && !(restarting && session.show !== asked),
+      settled: answeredAll > (kept.base[session.show] ?? answeredAll),
+      answers: answeredAll,
+      previous: session.previous
+        ? { started: clock(session.previous.started), answers: session.previous.answers }
+        : null,
+    };
+  });
+  // Each session's answers when it first shows here: the chip quietens at the next.
+  $effect(() => {
+    if (!showing || !session?.show || results.show !== session.show || !kept) return;
+    if (!Object.hasOwn(kept.base, session.show))
+      keep({ ...kept, base: { ...kept.base, [session.show]: answeredAll } });
+  });
+
+  /** The timer, from the first Present; the clock beside it is the time of day. */
   let timer = $state.raw(NEW_TIMER);
   const elapsed = $derived(seconds(timer, now));
   const pauseTimer = () => (timer = toggled(timer, (now = Date.now())));
@@ -445,7 +520,7 @@
   function report(at: BeatRef) {
     if (ending || !config.live) return;
     reported = true;
-    lastReport = post(config.live, at);
+    lastReport = post(config.live, at).then(heard);
   }
 
   /**
@@ -458,6 +533,15 @@
     const live = config.live;
     if (ending || !live || !reported) return ending ?? Promise.resolve();
     reported = false;
+    // The talk is over: Present again, in this tab as from the deck's page, carries the session on
+    // from before rather than begin it, and says so.
+    letGo = true;
+    kept = null;
+    try {
+      sessionStorage.removeItem(KEPT);
+    } catch {
+      // Refused: nothing was kept.
+    }
     ending = Promise.race([lastReport, new Promise((resolve) => setTimeout(resolve, 500))])
       .then(() => void post(live, { end: true }))
       .finally(() => (ending = undefined));
@@ -465,7 +549,7 @@
   }
 
   /** A report, as JSON; one that fails is ignored. It outlasts the page, which may be leaving. */
-  function post(url: string, body: unknown): Promise<unknown> {
+  function post(url: string, body: unknown): Promise<Response | undefined> {
     return fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -481,27 +565,24 @@
     return () => window.clearInterval(heartbeat);
   });
 
-  /** A new session, so a rehearsal's answers don't show. The downloads keep every answer all the same. */
-  let confirming = $state(false);
-  let startingSession = $state(false);
-  let confirmTimer = 0;
-  function newSession() {
-    if (!config.live || startingSession) return;
-    window.clearTimeout(confirmTimer);
-    if (!confirming) {
-      confirming = true;
-      confirmTimer = window.setTimeout(() => (confirming = false), 4000);
-      return;
-    }
-    confirming = false;
-    startingSession = true;
-    fetch(config.live, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ restart: true }),
-    })
-      .catch(() => undefined)
-      .finally(() => (startingSession = false));
+  /**
+   * Start a new session, so a rehearsal's or the last class's answers don't show: its counts from
+   * zero, and the phones asked to join it. Or continue the session before instead of the new one
+   * Present began, as after a break. Both from the session's chip, which asks before a new one;
+   * the downloads keep every answer all the same.
+   */
+  let changingSession = $state(false);
+  /** A new session asked for, and the session that was the room's then. */
+  let restarting = $state(false);
+  let asked: string | null = null;
+  function changeSession(body: { restart: true } | { continue: true }) {
+    if (!config.live || changingSession) return;
+    changingSession = true;
+    restarting = 'restart' in body;
+    asked = session?.show ?? null;
+    post(config.live, body)
+      .then(heard)
+      .finally(() => (changingSession = restarting = false));
   }
 
   function move({ by, delta }: Move) {
@@ -706,6 +787,15 @@
             },
           )
         : undefined;
+    // The session the room's answers go into, for the chip, from the same stream.
+    const unlistenSession =
+      config.live && config.events
+        ? listen(config.events, 'session', (data) => {
+            const next = JSON.parse(data) as PresenterSession;
+            skew = next.now - Date.now();
+            session = next;
+          })
+        : undefined;
     const stop = follow(
       config,
       () => [current, next],
@@ -721,12 +811,12 @@
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('message', onMessage);
       window.clearInterval(closed);
-      window.clearTimeout(confirmTimer);
       window.clearTimeout(peekTimer);
       stopping.cancel();
       resetting.cancel();
       stop();
       unlisten?.();
+      unlistenSession?.();
       sync.close();
       current.destroy();
       next.destroy();
@@ -847,6 +937,14 @@
       <span class="meta at" {@attach tooltip({ text: `Scene ${at} of ${total}` })}
         >{at} / {total}</span
       >
+      {#if showing && config.live && hasActivities && sessionHere}
+        <SessionChip
+          {...sessionHere}
+          busy={changingSession}
+          onnew={() => changeSession({ restart: true })}
+          oncontinue={() => changeSession({ continue: true })}
+        />
+      {/if}
       {#if (showing || answered) && config.live && hasActivities}
         <span class="meta">{room}</span>
       {/if}
@@ -946,14 +1044,6 @@
           <p class="keys-note">For fullscreen, click the audience's window.</p>
         {/if}
       </div>
-      {#if answered && config.live && hasActivities}
-        <button
-          class="btn"
-          class:btn-primary={confirming}
-          disabled={startingSession}
-          onclick={newSession}>{confirming ? 'Click again to start it' : 'New session'}</button
-        >
-      {/if}
       {#if showing || stopped}
         <button
           class="btn stop"

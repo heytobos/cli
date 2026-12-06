@@ -19,3 +19,15 @@ export interface Results {
   joined: number;
   activities: Record<string, { answered: number; counts?: number[] }>;
 }
+
+/**
+ * What the presenter's view hears of the session itself (the event `session`): which it is and
+ * when it started, and the session before it while this one may continue that instead. Times are
+ * the server's, in ms, with its clock as it sent them (`now`), to set against the window's own.
+ */
+export interface PresenterSession {
+  show: string | null;
+  started: number | null;
+  previous: { started: number; answers: number } | null;
+  now: number;
+}

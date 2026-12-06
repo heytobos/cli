@@ -242,3 +242,26 @@ textarea.input {
 .error:empty {
   visibility: hidden;
 }
+
+/* The session ended, or another to join: a heading, a line, the button a finger's height under
+   them, centred as a message is. */
+.rejoin {
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  text-align: center;
+}
+.rejoin-head {
+  margin: 0;
+  font: 600 var(--text-heading) / 1.35 var(--sans);
+  letter-spacing: var(--track-title);
+}
+.rejoin-text {
+  margin: 0 0 var(--s2);
+  color: var(--ink-2);
+}
+.rejoin-btn {
+  height: var(--s12);
+  font-size: var(--text-read);
+}

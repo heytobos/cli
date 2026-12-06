@@ -99,6 +99,15 @@ async function answer(option: string) {
   await settle();
 }
 
+/** Join the session live now, from the screen a phone from an earlier one is shown. */
+async function join() {
+  expect(screen()).toContain('A new session started.');
+  [...document.querySelectorAll<HTMLButtonElement>('button')]
+    .find((b) => b.textContent === 'Join this session')!
+    .click();
+  await settle();
+}
+
 beforeEach(() => {
   vi.useFakeTimers({
     now: new Date('2026-10-20T09:00:00Z'),
@@ -106,6 +115,7 @@ beforeEach(() => {
   });
   history.replaceState(null, '', `/${CODE}`);
   localStorage.clear();
+  sessionStorage.clear();
   [asked, answers, streams, state, down] = [[], [], [], { live: false }, false];
   vi.stubGlobal('EventSource', FakeEventSource);
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -126,6 +136,54 @@ afterEach(() => {
 });
 
 describe('the phone page', () => {
+  it('asks a phone from an earlier session to join the next, and follows it once it does', async () => {
+    state = live('show-1', null);
+    await open();
+    expect(screen()).toBe('Waiting for the next poll…');
+    // The session ends: the tab says so, rather than nothing is live.
+    streams.at(-1)!.tell({ live: false });
+    expect(screen()).toBe('This session has ended.Thanks for taking part.');
+    // The next room's session, with a poll open: the phone asks before it takes part.
+    state = live('show-2');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await settle();
+    expect(screen()).toBe(
+      'A new session started.A poll is open. Join to answer it.Join this session',
+    );
+    expect(asked.filter((a) => a.includes('/events'))).toEqual([`GET /${CODE}/events?was=show-1`]);
+    // Reloaded, the tab still knows where it came from.
+    await open();
+    expect(screen()).toContain('A new session started.');
+    await join();
+    expect(screen()).toBe('Tea or coffee?TeaCoffeeSend');
+    expect(asked.at(-1)).toBe(`GET /${CODE}/events?was=show-2`);
+    // A phone new to the deck takes part at once.
+    sessionStorage.clear();
+    await open();
+    expect(screen()).toBe('Tea or coffee?TeaCoffeeSend');
+  });
+
+  it('keeps what it sent while a later session it hasn’t joined is live, for the presenter may continue its own', async () => {
+    state = live('show-1');
+    await open();
+    await answer('Tea');
+    const participant = answers[0]!.participant;
+    // A new session, which the phone hasn't joined: what it sent in its own stays.
+    streams.at(-1)!.tell(live('show-2'));
+    expect(screen()).toContain('A new session started.');
+    expect(kept()).toMatchObject({ show: 'show-1', participant, sent: ['drink'] });
+    // The presenter continues the phone's session instead: sent, as it was, under the same id.
+    state = live('show-1');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await settle();
+    expect(screen()).toBe('Sent');
+    expect(kept()).toMatchObject({ show: 'show-1', participant });
+    // Joined, a later session starts it afresh.
+    streams.at(-1)!.tell(live('show-3'));
+    await join();
+    expect(kept()).toBeNull();
+  });
+
   it('makes its id with its first answer, and keeps it for the rest of the show', async () => {
     state = live('show-1');
     await open();
@@ -168,6 +226,8 @@ describe('the phone page', () => {
 
     streams.at(-1)!.tell(live('show-2'));
     expect(screen()).not.toContain('Sent');
+    // Joined, what it kept for the last session goes.
+    await join();
     expect(kept()).toBeNull();
     await answer('Coffee');
     expect(answers[1]!.participant).toMatch(UUID);
@@ -175,7 +235,7 @@ describe('the phone page', () => {
     expect(kept()).toMatchObject({ show: 'show-2', sent: ['drink'], drafts: {} });
   });
 
-  it('sends the session with each answer; refused in a session that is over, it goes again in the next', async () => {
+  it('sends the session with each answer; refused in a session that is over, it joins the next and answers there afresh', async () => {
     state = live('show-1');
     await open();
     await answer('Tea');
@@ -189,11 +249,11 @@ describe('the phone page', () => {
     await settle();
     // Refused in the show that is over: the phone asks what is open, and forgets that show.
     expect(answers[1]).toMatchObject({ show: 'show-1', participant: first, activity: 'food' });
+    // A new session is joined first, then answered afresh: in the next show, with an id of its own.
+    await join();
     expect(kept()).toBeNull();
-    expect(screen()).toBe('Tea or coffee?TeaCoffeeSendA new session started. Send again.');
-    // Sent again, picked as it was: in the next show, with an id of that show's.
-    document.querySelector<HTMLButtonElement>('button.send')!.click();
-    await settle();
+    expect(screen()).toBe('Tea or coffee?TeaCoffeeSend');
+    await answer('Coffee');
     expect(answers[2]).toMatchObject({ show: 'show-2', activity: 'food' });
     expect(answers[2]!.participant).toMatch(UUID);
     expect(answers[2]!.participant).not.toBe(first);
@@ -215,8 +275,9 @@ describe('the phone page', () => {
     expect(answered()).toBe(false);
     await answer('Tea');
     expect(answered()).toBe(true);
-    // A new session: nothing sent in it yet.
+    // A new session, joined: nothing sent in it yet.
     streams.at(-1)!.tell(live('show-2'));
+    await join();
     expect(answered()).toBe(false);
     await answer('Coffee');
     expect(answered()).toBe(true);
@@ -226,6 +287,7 @@ describe('the phone page', () => {
     // Opened again with what it kept of a show that is over, sent there: not answered here.
     state = live('show-3');
     await open();
+    await join();
     expect(answered()).toBe(false);
     // A form: typing keeps a draft, which isn't an answer.
     streams
@@ -293,6 +355,69 @@ describe('the phone page', () => {
     );
   });
 
+  it('has what it sent in a session back when the presenter continues it after the phone joined the next', async () => {
+    state = live('show-1');
+    await open();
+    await answer('Tea');
+    const participant = answers[0]!.participant;
+    // The next session, joined, with nothing sent in it yet.
+    streams.at(-1)!.tell(live('show-2'));
+    await join();
+    expect(screen()).toBe('Tea or coffee?TeaCoffeeSend');
+    // The presenter continues the first instead: the phone joins it again, and has sent there.
+    streams.at(-1)!.tell(live('show-1'));
+    await join();
+    expect(screen()).toBe('Sent');
+    expect(kept()).toMatchObject({ show: 'show-1', participant, sent: ['drink'] });
+  });
+
+  it('says the session ended when presenting stops with a poll open, not that the poll closed', async () => {
+    state = live('show-1');
+    await open();
+    expect(screen()).toContain('Tea or coffee?');
+    streams.at(-1)!.tell({ live: false });
+    expect(screen()).toBe('This session has ended.Thanks for taking part.');
+    // A poll that closed before the stop: the session's end says so all the same.
+    state = live('show-1');
+    await vi.advanceTimersByTimeAsync(2000);
+    streams.at(-1)!.tell(live('show-1', null));
+    expect(screen()).toBe('This poll has closed.');
+    streams.at(-1)!.tell({ live: false });
+    expect(screen()).toBe('This session has ended.Thanks for taking part.');
+  });
+
+  it('says the session ended when one it never joined stops, not that its poll closed', async () => {
+    state = live('show-1', null);
+    await open();
+    streams.at(-1)!.tell(live('show-2'));
+    expect(screen()).toContain('A new session started.');
+    // Not joined, the phone looks rather than follows: the next look finds the session over.
+    state = { live: false };
+    await vi.advanceTimersByTimeAsync(30_000);
+    await settle();
+    expect(screen()).toBe('This session has ended.Thanks for taking part.');
+  });
+
+  it('waits for the next poll in a session it joins, not that the last one closed', async () => {
+    state = live('show-1');
+    await open();
+    streams.at(-1)!.tell(live('show-1', null));
+    expect(screen()).toBe('This poll has closed.');
+    streams.at(-1)!.tell(live('show-2', null));
+    await join();
+    expect(screen()).toBe('Waiting for the next poll…');
+  });
+
+  it('has the session back within seconds when Present goes on in it soon after a stop', async () => {
+    state = live('show-1', null);
+    await open();
+    streams.at(-1)!.tell({ live: false });
+    expect(screen()).toBe('This session has ended.Thanks for taking part.');
+    state = live('show-1');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(screen()).toContain('Tea or coffee?');
+  });
+
   it('sends again, once its poll is back, an answer refused while the server restarted', async () => {
     state = live('show-1');
     await open();
@@ -342,7 +467,8 @@ describe('the phone page', () => {
     streams.at(-1)!.connect(live('show-2'));
     await settle();
     expect(answers).toEqual([]);
-    expect(screen()).toContain('Tea or coffee?');
+    await join();
+    expect(screen()).toBe('Tea or coffee?TeaCoffeeSend');
   });
 
   it('woken while live, it follows afresh: asleep, its stream heard nothing', async () => {

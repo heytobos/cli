@@ -52,9 +52,10 @@ function uuid(): string {
 
 /**
  * What the phone keeps for the deck, under `tobos:phone:<code>`, for one session: its id, made
- * with its first answer, what it has answered, and what it has typed but not sent. All of it goes
- * when the phone sees another session live, or 3 hours after the page was last open. The next
- * session, or another deck, gets another id, so one phone's answers can't be lined up across them.
+ * with its first answer, what it has answered, and what it has typed but not sent. It goes aside
+ * when the phone joins another session, and all of it 3 hours after the page was last open. The
+ * next session, or another deck, gets another id, so one phone's answers can't be lined up across
+ * them.
  */
 interface Kept {
   show: string;
@@ -65,6 +66,11 @@ interface Kept {
 }
 const KEPT = 'tobos:phone:';
 const keptKey = `${KEPT}${code}`;
+/**
+ * What it kept for the session before, set aside when it joined another: the presenter may
+ * continue that one, where the phone's id and what it sent still count.
+ */
+const asideKey = `${keptKey}:aside`;
 
 function parse(text: string | null): Kept | null {
   try {
@@ -110,6 +116,43 @@ let unsent: Unsent | null = null;
 let soonUntil = 0;
 const lookSoon = () => (soonUntil = Date.now() + SOON_FOR_MS);
 
+/**
+ * A phone left open from an earlier session is asked to join the next one before it follows or
+ * counts in it: someone who left the room counts in no later one. So the tab keeps the session it
+ * last followed, for itself alone (sessionStorage): the whole room's session id, which identifies
+ * no one. A tab that slept through the session's end, or that the browser reloaded, still knows it
+ * came from an earlier session when it wakes into a later one.
+ */
+const SEEN = `tobos:seen:${code}`;
+let seen: string | null = (() => {
+  try {
+    return sessionStorage.getItem(SEEN);
+  } catch {
+    return null;
+  }
+})();
+function see(show: string) {
+  seen = show;
+  try {
+    sessionStorage.setItem(SEEN, show);
+  } catch {
+    // Refused: the tab just forgets.
+  }
+}
+/** Another session is live than the one this tab followed: its person hasn't joined it yet. */
+const stale = () => !!state?.live && seen !== null && state.show !== seen;
+
+/** Join: the tab follows the live session, and counts in it, from a clean screen. */
+function joinSession() {
+  if (!state?.live) return;
+  see(state.show);
+  error = '';
+  shown = '';
+  closed = false;
+  follow();
+  render();
+}
+
 /** The objection's mail carries the join code and the phone's id, so that its answers can be found. */
 const objection = document.querySelector<HTMLAnchorElement>('a[data-object]');
 const mailto = objection?.getAttribute('href') ?? '';
@@ -150,9 +193,23 @@ function forget() {
   changed();
 }
 
-/** What the phone keeps, forgotten once its time is up or another session is live. */
+/**
+ * What the phone keeps, for the session that is live, while its time isn't up. Kept for another,
+ * it waits while the phone hasn't joined the live one, and goes aside once it has: the presenter
+ * may yet continue that session, which has what the phone kept for it back.
+ */
 function mine(): Kept | null {
-  if (kept && (kept.until <= Date.now() || (state?.live && kept.show !== state.show))) forget();
+  if (kept && kept.until <= Date.now()) forget();
+  if (!state?.live || stale() || kept?.show === state.show) return kept;
+  const aside = parse(store.get(asideKey));
+  const back = aside?.show === state.show && aside.until > Date.now() ? aside : null;
+  if (!kept && !back) return null;
+  if (kept) store.set(asideKey, JSON.stringify(kept));
+  kept = back;
+  if (back) store.set(keptKey, JSON.stringify(back));
+  else store.remove(keptKey);
+  pending.clear();
+  changed();
   return kept;
 }
 
@@ -177,20 +234,28 @@ const open = (): PhoneActivity | null => (state?.live ? state.activity : null);
 const sent = (activity: PhoneActivity) =>
   state?.live === true && mine()?.sent.includes(activity.id) === true;
 
-function apply(next: PhoneState) {
+/** `ended`: presenting stopped, rather than the server restarting: the session's end says so. */
+function apply(next: PhoneState, ended = false) {
+  // Presenting stopped: Present again soon after goes on in the same session (activities.ts,
+  // RESUME_MS), which the phone has back within seconds rather than at its next look.
+  if (state?.live && !next.live) lookSoon();
   const before = open();
   const after = next.live ? next.activity : null;
+  // A poll on a session the phone hasn't joined was never its own to close.
+  const joined = !stale();
   if (before && before.id !== after?.id) {
-    if (!sent(before) && !after) closed = true;
+    if (!sent(before) && !after && !ended && joined) closed = true;
     picked = null;
     error = '';
   }
-  if (after) closed = false;
+  if (after || ended) closed = false;
   state = next;
   mine();
   changed();
-  if (next.live) follow();
-  else stopFollowing();
+  if (next.live && !stale()) {
+    see(next.show);
+    follow();
+  } else stopFollowing();
   render();
   if (!unsent || !next.live || sending) return;
   const held = unsent;
@@ -224,7 +289,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   renew();
   render();
-  if (!events) return void poll();
+  if (!events || stale()) return void poll();
   events();
   events = null;
   follow();
@@ -238,13 +303,14 @@ function follow() {
   window.clearTimeout(timer);
   let reopened = false;
   events = stream(
-    `/${code}/events`,
+    `/${code}/events${seen ? `?was=${encodeURIComponent(seen)}` : ''}`,
     {
       state: (data) => {
         const next = JSON.parse(data) as PhoneState;
         if (reopened && !next.live) lookSoon();
+        const ended = !reopened && !next.live;
         reopened = false;
-        apply(next);
+        apply(next, ended);
       },
     },
     (again) => (reopened = again),
@@ -295,7 +361,7 @@ async function send(activity: PhoneActivity, value: unknown) {
       if (!asked) {
         closed = true;
         if (state?.live) state = { ...state, activity: null };
-      } else if (open()?.id === activity.id)
+      } else if (open()?.id === activity.id && !stale())
         error =
           state?.live && state.show !== show
             ? 'A new session started. Send again.'
@@ -374,18 +440,25 @@ function render() {
   const activity = open();
   const screen = !state
     ? 'loading'
-    : activity
-      ? sent(activity)
-        ? `sent:${activity.id}`
-        : `open:${activity.id}`
-      : closed
-        ? 'closed'
-        : state.live
-          ? 'waiting'
-          : 'idle';
+    : stale()
+      ? `join:${activity ? 'poll' : 'none'}`
+      : activity
+        ? sent(activity)
+          ? `sent:${activity.id}`
+          : `open:${activity.id}`
+        : closed
+          ? 'closed'
+          : state.live
+            ? 'waiting'
+            : // Nothing live, on a tab that followed a session: it has ended, as far as it knows.
+              seen
+              ? 'ended'
+              : 'idle';
   if (screen !== shown) {
     shown = screen;
     if (screen === 'loading') message('Loading…');
+    else if (screen === 'ended') screenOf('This session has ended.', 'Thanks for taking part.');
+    else if (screen.startsWith('join:')) showJoin(!!activity);
     else if (screen === 'idle') message('Nothing is live here right now.');
     else if (screen === 'waiting') message('Waiting for the next poll…');
     else if (screen === 'closed') message('This poll has closed.');
@@ -394,6 +467,31 @@ function render() {
     else if (activity?.kind === 'text') showText(activity);
   }
   update();
+}
+
+/** A screen of a heading, a line and its buttons: the session ended, or another to join. */
+function screenOf(head: string, line: string, ...buttons: HTMLElement[]) {
+  root.replaceChildren(
+    el(
+      'div',
+      { className: 'rejoin' },
+      el('h1', { className: 'rejoin-head' }, head),
+      el('p', { className: 'rejoin-text', role: 'status' }, line),
+      ...buttons,
+    ),
+  );
+  sendButton = errorLine = null;
+}
+
+const button = (label: string, onclick: () => void) =>
+  el('button', { type: 'button', className: 'btn btn-primary rejoin-btn', onclick }, label);
+
+function showJoin(pollOpen: boolean) {
+  screenOf(
+    'A new session started.',
+    pollOpen ? 'A poll is open. Join to answer it.' : 'Join to take part in this one.',
+    button('Join this session', joinSession),
+  );
 }
 
 function update() {
