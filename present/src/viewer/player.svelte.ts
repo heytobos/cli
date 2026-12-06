@@ -44,6 +44,8 @@ export interface PlayerOptions {
   /** A slide's ghost on the stage until its first scene is drawn, for a page someone watches. */
   skeleton?: boolean;
   onMove?: (position: Position, cue: Cue) => void;
+  /** A step forward on the last beat, which has nowhere to go: it finished what played there. */
+  onLast?: () => void;
 }
 
 /** The deck's scenes, in order. */
@@ -183,7 +185,9 @@ export class Player {
       // A click during a beat finishes it at once and starts the next.
       this.stage.finish();
     }
-    return this.go(step(this.outline, this.position ?? firstShown(this.outline), delta));
+    const to = step(this.outline, this.position ?? firstShown(this.outline), delta);
+    if (delta === 1 && same(this.position, to)) this.options.onLast?.();
+    return this.go(to);
   }
 
   /** To the start of the next scene or the previous one (sceneStep). */

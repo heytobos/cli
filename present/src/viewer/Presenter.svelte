@@ -559,7 +559,14 @@
   }
 
   function move({ by, delta }: Move) {
-    show((by === 'beat' ? step : sceneStep)(current.outline, position, delta), true);
+    const to = (by === 'beat' ? step : sceneStep)(current.outline, position, delta);
+    // A step forward finishes what plays, as in the room's window (Player.step). On the last beat,
+    // which has no move to carry it there, the room hears it by itself.
+    if (by === 'beat' && delta === 1 && same(to, position)) {
+      current.stage.finish();
+      sync.finish();
+    }
+    show(to, true);
   }
 
   /** A click in the list: from another scene, Back then returns to where the presenter was. */
@@ -713,6 +720,8 @@
         if (open) timer = started(timer, (now = Date.now()));
       },
       onRefused: () => (fullscreenRefused = true),
+      // A step forward on the last beat in the room's window: Now finishes what plays there too.
+      onFinish: () => current.stage.finish(),
       animating: () => animate,
       running: () => current.stage.running(),
       onState: (ref, pickUp) => {

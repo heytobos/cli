@@ -9,7 +9,8 @@ import type { View } from './config.ts';
  * that answer says what runs: the two start each animation together on their own.
  * Every message names its window's view, so a presenter opened after the audience knows the deck
  * is being presented. The audience plays the animations as the presenter's view says, which a
- * window that opens hears with the beat.
+ * window that opens hears with the beat. A step forward finishes what plays in both: with the move,
+ * or on the last beat, which has none, by a message of its own.
  */
 export interface BeatRef {
   scene: string;
@@ -23,6 +24,8 @@ type Message = { from: string; view: View } & (
   /** The beat; answering a hello, with what runs there (Stage.running), taken at `sent`. */
   | { kind: 'state'; at: BeatRef; time: number; running?: Running; sent?: number }
   | { kind: 'end' }
+  /** A step forward on the last beat, which has nowhere to go: what plays there finishes. */
+  | { kind: 'finish' }
   /** The audience refused fullscreen to a key press elsewhere: it needs a click of its own. */
   | { kind: 'refused' }
   /** The presenter's switch: whether the audience plays the animations. */
@@ -33,6 +36,8 @@ type Message = { from: string; view: View } & (
 export interface WindowSync {
   publish(at: BeatRef): void;
   end(): void;
+  /** A step forward found nowhere to go: the other window finishes what plays too. */
+  finish(): void;
   /** Fullscreen, asked for from another window, was refused here. */
   refused(): void;
   /** The presenter's view: whether the audience plays the animations. */
@@ -50,6 +55,8 @@ export function joinWindows(
      */
     onState: (at: BeatRef, pickUp?: { running: Running; since: number }) => void;
     onEnd?: () => void;
+    /** The other window stepped forward on the last beat: finish what plays. */
+    onFinish?: () => void;
     /** Whether an audience window is open, as it changes. */
     onAudience?: (open: boolean) => void;
     /** The audience refused fullscreen to a key press in this window. */
@@ -66,7 +73,7 @@ export function joinWindows(
   },
 ): WindowSync {
   if (!('BroadcastChannel' in window))
-    return { publish() {}, end() {}, refused() {}, animate() {}, close() {} };
+    return { publish() {}, end() {}, finish() {}, refused() {}, animate() {}, close() {} };
   const me = Math.random().toString(36).slice(2);
   const channel = new BroadcastChannel(`tobos:${deck}`);
   let lastTime = 0;
@@ -103,6 +110,7 @@ export function joinWindows(
       };
       handlers.onState(message.at, pickUp);
     } else if (message.kind === 'end') handlers.onEnd?.();
+    else if (message.kind === 'finish') handlers.onFinish?.();
     else if (message.kind === 'refused' && message.view === 'audience') handlers.onRefused?.();
     else if (message.kind === 'animate' && message.view === 'presenter')
       handlers.onAnimate?.(message.on);
@@ -119,6 +127,9 @@ export function joinWindows(
     },
     end() {
       send({ kind: 'end', from: me, view });
+    },
+    finish() {
+      send({ kind: 'finish', from: me, view });
     },
     refused() {
       send({ kind: 'refused', from: me, view });

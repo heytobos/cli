@@ -77,6 +77,9 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       if (embedded)
         window.parent.postMessage({ type: 'tobos:position', hash, rev: currentRev }, '*');
     },
+    // A step on the last beat moves nothing, so publishes nothing: the presenter's Now finishes
+    // what plays as the room does.
+    onLast: () => sync?.finish(),
   });
 
   let applyingRemote = false;
@@ -133,6 +136,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
         if (pickUp) void player.stage.resume(pickUp.running, pickUp.since);
       },
       onEnd: () => window.close(),
+      onFinish: () => player.stage.finish(),
       onPresenter: introduceAudience,
       onAnimate: (on) => player.stage.animate(on),
     });
