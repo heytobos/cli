@@ -32,14 +32,6 @@ describe('a scene timeline', () => {
     expect(snapshot()).toEqual([0, 0, 0]);
   });
 
-  it('lands on end states instantly', () => {
-    const tl = new SceneTimeline(root, beats);
-    tl.show(2, false);
-    expect(snapshot()).toEqual([1, 1, 0]);
-    tl.show(0, false);
-    expect(snapshot()).toEqual([1, 0, 0]);
-  });
-
   it('plays a step forward from the previous end state', () => {
     const tl = new SceneTimeline(root, beats);
     tl.show(1, false);

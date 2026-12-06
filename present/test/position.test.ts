@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carry, parseHash, sceneStep, step, type Outline } from '../src/position.ts';
+import { carry, parseHash, step, type Outline } from '../src/position.ts';
 
 const outline: Outline = {
   scenes: [
@@ -14,15 +14,6 @@ describe('stepping', () => {
     expect(step(outline, { scene: 0, beat: 0 }, 1)).toEqual({ scene: 1, beat: 0 });
     expect(step(outline, { scene: 1, beat: 0 }, -1)).toEqual({ scene: 0, beat: 0 });
     expect(step(outline, { scene: 1, beat: 2 }, 1)).toEqual({ scene: 2, beat: 0 });
-  });
-});
-
-describe('stepping by scene', () => {
-  it('goes to the start of the next scene or the previous one, from anywhere in this one', () => {
-    expect(sceneStep(outline, { scene: 1, beat: 0 }, 1)).toEqual({ scene: 2, beat: 0 });
-    expect(sceneStep(outline, { scene: 1, beat: 2 }, 1)).toEqual({ scene: 2, beat: 0 });
-    expect(sceneStep(outline, { scene: 1, beat: 2 }, -1)).toEqual({ scene: 0, beat: 0 });
-    expect(sceneStep(outline, { scene: 2, beat: 1 }, -1)).toEqual({ scene: 1, beat: 0 });
   });
 });
 

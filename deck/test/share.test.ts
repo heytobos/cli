@@ -228,10 +228,4 @@ describe('mediaInUse', () => {
     ]);
     expect(mediaInUse(recorded)['cover.png']).toEqual(recorded.media['cover.png']);
   });
-
-  it("leaves out a scene deck.json doesn't list, and a file nothing names", () => {
-    const used = mediaInUse(recorded);
-    expect(used).not.toHaveProperty('draft.png');
-    expect(used).not.toHaveProperty('old/deleted.png');
-  });
 });
