@@ -171,6 +171,12 @@
     next: (at: number, size: number): Partial<Layout> => ({ next: dragNext(at, size) }),
   };
   const nextAt = $derived(nextHead + 8 + (sized.next * 9) / 16 + 8 + GUTTER / 2);
+  /**
+   * The columns' or the slide's divider, moved first while Next is as wide as Now: Next's height
+   * stays where it is, its divider's from now on, rather than Next jump to fill its column.
+   */
+  const holdNext = (which: 'left' | 'slide' | 'next'): Partial<Layout> =>
+    which !== 'next' && sized.held ? { next: dragNext(nextAt, mainHeight) } : {};
   const fitAgain = () =>
     relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide, next: DEFAULT_LAYOUT.next });
 
@@ -192,7 +198,7 @@
       const change = across
         ? dividerAt.left(e.clientX - held - area.left, area.width)
         : dividerAt[which](e.clientY - held - area.top, area.height);
-      layout = { ...layout, ...change };
+      layout = { ...layout, ...holdNext(which), ...change };
     };
     const onMove = (e: PointerEvent) => {
       latest = e;
@@ -222,11 +228,19 @@
     if (by === undefined) return;
     event.preventDefault();
     event.stopPropagation();
+    const held = holdNext(which);
     if (which === 'left')
-      relayout(dividerAt.left(sized.left + GUTTER / 2 + by * 0.02 * mainWidth, mainWidth));
+      relayout({
+        ...held,
+        ...dividerAt.left(sized.left + GUTTER / 2 + by * 0.02 * mainWidth, mainWidth),
+      });
     else if (which === 'next')
       relayout(dividerAt.next(nextAt + by * 0.02 * mainHeight, mainHeight));
-    else relayout(dividerAt.slide(sized.pane + GUTTER / 2 + by * 0.02 * mainHeight, mainHeight));
+    else
+      relayout({
+        ...held,
+        ...dividerAt.slide(sized.pane + GUTTER / 2 + by * 0.02 * mainHeight, mainHeight),
+      });
   }
 
   let notesEl = $state<HTMLElement>();

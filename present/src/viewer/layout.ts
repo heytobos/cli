@@ -85,6 +85,11 @@ export interface Arranged {
   /** The height at which Now's slide fills the column's width: the most it takes. */
   fullSlide: number;
   next: number;
+  /**
+   * Next is as wide as Now, laid out as it comes, and would be larger without: the first divider
+   * dragged sets Next's height where it is, so Next doesn't jump to fill its column (holdNext).
+   */
+  held: boolean;
 }
 
 /** The scenes' least height under Next: three rows, and the divider between them. */
@@ -127,8 +132,15 @@ export function arrange(
   const tallest =
     Math.min(layout.next < 1 ? layout.next * height - GUTTER / 2 : height, height - LIST_LEAST) -
     nextLabel;
-  const next = Math.min(given, width - left - GUTTER, (tallest * 16) / 9);
-  return { left, pane: Math.max(0, pane), fullSlide, next: Math.max(0, next) };
+  const free = Math.min(width - left - GUTTER, (tallest * 16) / 9);
+  const next = Math.min(given, free);
+  return {
+    left,
+    pane: Math.max(0, pane),
+    fullSlide,
+    next: Math.max(0, next),
+    held: given < free,
+  };
 }
 
 export const dragLeft = (x: number, width: number) =>
