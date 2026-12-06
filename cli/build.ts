@@ -7,10 +7,9 @@ import ts from 'typescript';
 import { readSkills } from './src/skill.ts';
 
 /**
- * The declarations of @tobos/present, generated from its source, so `tobos check --types` can
- * never describe an engine API that differs from the one the viewer runs: but for what is kept
- * only for revisions pushed before (`@internal`), and with what a deck writes of media/,
- * `$media` imports and `import.meta.glob`, as media.d.ts.
+ * The declarations of @tobos/present, generated from its source, so `tobos check --types` never
+ * describes an engine API other than the one the viewer runs: without what is `@internal`, and
+ * with media.d.ts for a deck's `$media` imports and `import.meta.glob`.
  */
 function presentTypes(): Record<string, string> {
   const root = new URL('../present/src/', import.meta.url).pathname;
@@ -39,10 +38,7 @@ function presentTypes(): Record<string, string> {
   return files;
 }
 
-/**
- * What `tobos check --types` installs to check a deck: the versions installed here for the engine,
- * so they follow the workspace's, as the engine's types do.
- */
+/** What `tobos check --types` installs to check a deck: the versions the workspace has. */
 function toolchain(): Record<string, string> {
   const present = createRequire(new URL('../present/package.json', import.meta.url));
   const version = (name: string) => {
@@ -76,7 +72,6 @@ await esbuild.build({
     TOBOS_VERSION: JSON.stringify(pkg.version),
     TOBOS_PRESENT_TYPES: JSON.stringify(presentTypes()),
     TOBOS_TOOLCHAIN: JSON.stringify(toolchain()),
-    // The agent pack's skills, which `tobos skill install` writes into the person's harnesses.
     TOBOS_SKILLS: JSON.stringify(
       readSkills(new URL('../agent-pack/skills/', import.meta.url).pathname),
     ),
@@ -84,8 +79,8 @@ await esbuild.build({
   legalComments: 'none',
   logLevel: 'warning',
 });
-// What `tobos` runs: Node keeps what it compiles of the CLI between runs, which takes a third of
-// its start, from before the CLI loads, so that is kept too. Node before 22.1 has no such cache.
+// What `tobos` runs: it turns on Node's compile cache before the CLI loads, a third of its start.
+// Node before 22.1 has no such cache.
 writeFileSync(
   'dist/tobos.js',
   "#!/usr/bin/env node\nimport module from 'node:module';\nmodule.enableCompileCache?.();\nawait import('./cli.js');\n",

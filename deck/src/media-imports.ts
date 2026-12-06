@@ -22,7 +22,6 @@ export function literalText(node: Node | undefined): string | undefined {
   return undefined;
 }
 
-/** Whether a node is `import.meta.glob`. */
 export function isGlob(node: Node): boolean {
   const object = node.object as Node | undefined;
   const property = node.property as Node | undefined;
@@ -48,12 +47,9 @@ export function globPatterns(call: Node): string[] | undefined {
 }
 
 /**
- * A compiled module's `$media` imports and `import.meta.glob` calls, as the browser runs them.
- * Each import becomes a lookup of the file's URL in the revision's media map, at the top of the
- * module, before anything that could use it, its lines kept; each glob the map's files its
- * patterns match, by their specifiers. Looked up when the module runs, a URL never changes the
- * module's code, and a share, whose map has only what it shows, gets only those. What analyze.ts
- * refuses is left as it is: a build with it doesn't pass.
+ * A compiled module's `$media` imports and `import.meta.glob` calls, as the browser runs them: each
+ * a lookup in the revision's media map when the module runs, its lines kept, so a URL never changes
+ * the module's code and a share gets only what its map has. What analyze.ts refuses is left as is.
  */
 export function compileMedia(code: string): string {
   if (!code.includes(MEDIA)) return code;

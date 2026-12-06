@@ -7,7 +7,6 @@ import { isGlob, literalText, MEDIA } from './media-imports.ts';
 import { position } from './tree.ts';
 import type { Activity, Problem, TextField } from './types.ts';
 
-// The parts of the ESTree and Svelte ASTs this module reads.
 interface Node {
   type: string;
   start: number;
@@ -20,10 +19,7 @@ export interface BeatInfo {
   line: number;
 }
 
-/**
- * A file of media/ a module imports, by its name there (`cow.jpg`), or the pattern of an
- * `import.meta.glob` (`cow/*.png`), with where it is written.
- */
+/** A media/ file a module imports (`cow.jpg`), or a glob's pattern (`cow/*.png`), and where. */
 export interface MediaRef {
   name: string;
   pattern?: boolean;
@@ -32,25 +28,18 @@ export interface MediaRef {
 }
 
 export interface Analysis {
-  /** The scene's beats, if the file is a scene and they could be read. */
   beats?: BeatInfo[];
   /** The scene's activity, if it declares one without problems, and the line of its id. */
   activity?: { activity: Activity; line: number };
-  /** The files of media/ it imports, and its globs' patterns. */
   media: MediaRef[];
-  /** The imports and re-exports that take names from a module, if the file could be read. */
   takes?: Take[];
-  /** What the file exports, if it could be read. */
   exports?: Exports;
   /** The values it writes by hand where a theme has tokens (deviations.ts), if it is Svelte. */
   written?: Written[];
   problems: Problem[];
 }
 
-/**
- * A value a file writes by hand, of a kind a theme names in tokens: a colour, a font family, a
- * type size, or a spacing, which is the whole declaration (`gap: 96px`).
- */
+/** A value written by hand, of a kind themes name in tokens; a spacing is its whole declaration. */
 export interface Written {
   kind: 'colour' | 'font' | 'size' | 'spacing';
   value: string;
@@ -69,10 +58,7 @@ export interface Take {
 /** What a module exports: its names, and the modules it re-exports everything of (`export *`). */
 export interface Exports {
   names: string[];
-  /**
-   * The names it passes on from another module (`export { a as b } from`): the name, the module
-   * and the name there, `*` for the module itself (`export * as b from`).
-   */
+  /** `export { a as b } from`: the name, the module and the name there, `*` for the module itself. */
   from: [name: string, specifier: string, there: string][];
   all: string[];
 }
@@ -150,7 +136,6 @@ function readBeats(
   }
 
   const beats: BeatInfo[] = [];
-  /** Each beat read, by its index among them. */
   const read: Node[] = [];
   const seen = new Set<string>();
   for (const element of list.elements as (Node | null)[]) {
@@ -194,7 +179,6 @@ function readBeats(
   return { beats, problems };
 }
 
-/** An object literal's property `name`, written as a plain key. */
 function property(object: Node, name: string): Node | undefined {
   return (object.properties as Node[]).find(
     (p) =>
@@ -207,9 +191,8 @@ function property(object: Node, name: string): Node | undefined {
 
 /**
  * Check each `until` of a beat, its loop's and each `playAudio(…, { until })`'s: a string literal
- * naming a later beat of the scene, which the engine runs the loop or plays the sound until. A
- * beat's own `until` was a key the check passed before beats had loops, so a deck may hold one:
- * its problems are warnings, until no deck holds one.
+ * naming a later beat of the scene. A beat's own `until` was a key the check passed before beats
+ * had loops, so a deck may hold one: its problems are warnings, until no deck holds one.
  */
 function readUntil(
   beat: Node,
@@ -272,13 +255,11 @@ function readUntil(
   });
 }
 
-/** A value written as literals, with where each part is, for messages. */
 interface Literal {
   node: Node;
   value: string | number | boolean | Literal[] | Map<string, Literal>;
 }
 
-/** Read a literal, or say which node isn't one. */
 function readLiteral(node: Node): Literal | { bad: Node } {
   const value = unwrap(node)!;
   if (value.type === 'Literal' && ['string', 'number', 'boolean'].includes(typeof value.value))
@@ -328,10 +309,7 @@ const FIELD_MAX = 2000;
 const list = (names: string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
-/**
- * The scene's activity, from `export const activity = { … }` in its module script: object and
- * array literals of strings, numbers and booleans, read without running the scene.
- */
+/** The scene's activity, `export const activity = { … }`: literals, read without running it. */
 function readActivity(
   file: string,
   source: string,
@@ -379,7 +357,6 @@ function readActivity(
   const props = read.value as Map<string, Literal>;
   const text = (literal: Literal | undefined) =>
     typeof literal?.value === 'string' ? literal.value : undefined;
-  /** A string of at most `max` characters, or a problem. */
   const short = (literal: Literal, name: string, max: number) => {
     const value = text(literal);
     if (value === undefined) at(literal.node, `The \`${name}\` is a string.`);
@@ -552,10 +529,6 @@ function nameFor(text: string, fallback: string): string {
   return /^\p{L}/u.test(name) ? name : fallback;
 }
 
-/**
- * The line that replaces a call of format 1's media(): an import of the file it names, or a glob
- * of the files its template literal matches, written where the call was.
- */
 function mediaFix(source: string, call: Node, svelte: boolean, markup: boolean): string {
   const where = svelte ? 'the script' : 'the file';
   const written = source.slice(call.start, call.end);
@@ -580,11 +553,9 @@ function mediaFix(source: string, call: Node, svelte: boolean, markup: boolean):
 }
 
 /**
- * The files of media/ a file imports, `import cow from '$media/cow.jpg'`, and the patterns of its
- * `import.meta.glob('$media/cow/*.png')` calls, which the build compiles into lookups of the
- * engine's (media-imports.ts), with where each is written. What the build couldn't compile, or a
- * share couldn't follow, is refused; so is format 1's media() from '@tobos/present', each call
- * with the line that replaces it.
+ * The media/ files a file imports and the patterns of its `import.meta.glob('$media/…')` calls,
+ * with where each is written. What the build couldn't compile, or a share couldn't follow, is
+ * refused; so is format 1's media(), each call with the line that replaces it.
  */
 function readMedia(file: string, source: string, root: unknown, problems: Problem[]): MediaRef[] {
   const media: MediaRef[] = [];
@@ -709,9 +680,8 @@ function readMedia(file: string, source: string, root: unknown, problems: Proble
 
 /**
  * Each match of `start`, with the value after it: up to the first of `end` (a global pattern) or
- * the next match. These checks read source anyone can push, on the server, so a pattern that
- * scans on from every match to the file's end would let a few kilobytes take minutes. Here each
- * part of the source is scanned once.
+ * the next match. Each part of the source is scanned once: these read what anyone can push, and a
+ * pattern scanning on from every match to the file's end would let a few kilobytes take minutes.
  */
 function* declarations(
   source: string,
@@ -753,9 +723,8 @@ const SIZES: ((source: string) => Size[])[] = [
 ];
 
 /**
- * The source as the text checks read it: what isn't code, the markup's prose and every comment,
- * blanked, its lines kept, so each position stays where it was. `font-size: 12px` in a paragraph
- * is something a slide says, not how it looks.
+ * The source with what isn't code blanked, the markup's prose and every comment, positions kept:
+ * `font-size: 12px` in a paragraph is something a slide says, not how it looks.
  */
 function codeOnly(source: string, prose: { start: number; end: number }[]): string {
   if (prose.length === 0) return source;
@@ -765,10 +734,7 @@ function codeOnly(source: string, prose: { start: number; end: number }[]): stri
   return chars.join('');
 }
 
-/**
- * A Svelte file's prose: the text between its tags and in its attributes, all but `style`, which
- * is CSS, and its comments, HTML, script and CSS.
- */
+/** A Svelte file's prose: its text, its attributes' but `style`'s, and its comments of any kind. */
 function proseOf(ast: ReturnType<typeof parseSvelte>): { start: number; end: number }[] {
   const modern = ast as unknown as {
     fragment: Node;
@@ -797,7 +763,6 @@ function proseOf(ast: ReturnType<typeof parseSvelte>): { start: number; end: num
 /** `font-size: {'40px'}`, in a style attribute: a string in braces as the size. */
 const BRACED_SIZES = sizesOf(/font-size\s*:\s*\{\s*["'`]\s*(\d+(?:\.\d+)?)(px|rem)\s*["'`]\s*\}/g);
 
-/** The font sizes code writes in px or rem, in each form SIZES reads, each once. */
 function fontSizesIn(code: string): Size[] {
   const seen = new Set<number>();
   return SIZES.flatMap((sizes) => sizes(code)).filter(
@@ -833,12 +798,7 @@ const PRESENTATION = new Set([
   'font-family',
 ]);
 
-/**
- * The values a Svelte file writes by hand of the kinds a theme has tokens for: in its <style>,
- * its `style` attributes and `style:` directives, and SVG's colour and font attributes, which
- * Svelte's parser reads; and its font sizes, read as master/min-font-size reads them. `code` is
- * the source with its prose blanked (codeOnly).
- */
+/** The values a Svelte file writes by hand of the kinds a theme has tokens for. */
 function readWritten(source: string, code: string, ast: ReturnType<typeof parseSvelte>): Written[] {
   // A size written as a string in braces (`font-size: {'40px'}`) too, which the size floor's forms
   // don't read: counted here only, as the floor refusing it would refuse what decks hold.
@@ -856,10 +816,6 @@ function readWritten(source: string, code: string, ast: ReturnType<typeof parseS
     if (spacingsIn(property, value).length)
       written.push({ kind: 'spacing', value: `${property}: ${value.trim()}`, ...at });
   };
-  /**
-   * An attribute's parts written as text, with where each starts: its text, and each expression
-   * that is a string, `{'#8c3a27'}` or `{`32px`}`.
-   */
   const nodes = (value: unknown): Node[] =>
     Array.isArray(value) ? (value as Node[]) : value && value !== true ? [value as Node] : [];
   const parts = (value: unknown): { text: string; start: number }[] =>
@@ -871,9 +827,8 @@ function readWritten(source: string, code: string, ast: ReturnType<typeof parseS
       return text === undefined ? [] : [{ text, start: expression!.start + 1 }];
     });
   /**
-   * A `style` attribute's value as one text, its declarations whole however its parts are written:
-   * an expression that is a string as that string, any other as a variable, which nothing reads;
-   * and where in the source each place in it is.
+   * A `style` attribute's value as one text, a string expression as that string, any other as a
+   * variable, which nothing reads; and where in the source each place in it is.
    */
   const stream = (value: unknown) => {
     let text = '';
@@ -893,7 +848,6 @@ function readWritten(source: string, code: string, ast: ReturnType<typeof parseS
     };
     return { text, source };
   };
-  /** An attribute's value, if it is one part written as text. */
   const text = (value: unknown) => {
     const all = parts(value);
     return all.length === 1 && (!Array.isArray(value) || value.length === 1) ? all[0] : undefined;
@@ -910,7 +864,6 @@ function readWritten(source: string, code: string, ast: ReturnType<typeof parseS
       const name = (node.name as string).toLowerCase();
       const value = text(node.value);
       if (name === 'style') {
-        // `style="color: #8c3a27; font-size: {size}px"`: each declaration of its text.
         const { text: css, source } = stream(node.value);
         let offset = 0;
         for (const declaration of css.split(';')) {
@@ -943,10 +896,7 @@ const onGlobal = (callee: Node) =>
   GLOBALS.has((callee.object as Node).name as string);
 const REMOTE = /^(https?:)?\/\//i;
 
-/**
- * What the engine can't keep in step with the position: timers, loops, animation on mount;
- * and what the viewer blocks anyway: the network.
- */
+/** What the engine can't keep in step with the position (timers, loops), and the network. */
 function readBehaviour(file: string, source: string, root: unknown, problems: Problem[]) {
   const at = (node: Node, rule: string, message: string, severity: Problem['severity']) =>
     problems.push({ file, ...position(source, node.start), rule, message, severity });
@@ -1084,7 +1034,6 @@ function readRoot(
   const nodes = ((ast.fragment as Node).nodes as Node[]).filter(
     (n) => !IGNORED_ROOT.has(n.type) && !(n.type === 'Text' && !(n.data as string).trim()),
   );
-  // Where each component comes from.
   const sources = new Map<string, string>();
   const instance = ast.instance as Node | null;
   for (const statement of ((instance?.content as Node | undefined)?.body as Node[]) ?? [])
@@ -1138,11 +1087,7 @@ function bound(pattern: Node | null, names: string[]) {
   else if (pattern.type === 'AssignmentPattern') bound(pattern.left as Node, names);
 }
 
-/**
- * What a script's imports and re-exports take from their modules, by name, as the parser decodes
- * them. TypeScript's type-only imports are gone by the time a browser loads the file, so they
- * take nothing.
- */
+/** What a script's imports and re-exports take, by name; a type-only import takes nothing. */
 function readTakes(source: string, program: Node | null | undefined, takes: Take[]) {
   for (const node of (program?.body as Node[] | undefined) ?? []) {
     if (node.importKind === 'type' || node.exportKind === 'type' || !node.source) continue;
@@ -1214,11 +1159,7 @@ function readExports(program: Node | null | undefined, exports: Exports) {
   }
 }
 
-/**
- * Whether a .svelte file exports `beats` from its module script: a top-level file of scenes/ that
- * does is a scene, placed in the outline or not. One that can't be read is taken by what it says,
- * so the compiler's error is a scene's.
- */
+/** Whether a .svelte file's module script exports `beats`; unreadable, it is taken by what it says. */
 export function exportsBeats(source: string): boolean {
   if (!/\bbeats\b/.test(source)) return false;
   let ast: ReturnType<typeof parseSvelte>;
@@ -1232,7 +1173,6 @@ export function exportsBeats(source: string): boolean {
   return exports.names.includes('beats');
 }
 
-/** Read what Tobos needs from a .svelte file without running it. */
 export function analyzeSvelte(
   file: string,
   source: string,
@@ -1279,11 +1219,7 @@ export function analyzeSvelte(
   return result;
 }
 
-/**
- * Read media imports and behaviour from a plain module (JavaScript, or TypeScript with types
- * stripped). One that isn't JavaScript is an error where it stops being: its viewers' browsers
- * wouldn't run it, and none of its checks could.
- */
+/** Read a plain module's media imports and behaviour. One that isn't JavaScript is an error. */
 export function analyzeScript(file: string, source: string, rules: Rules = {}): Analysis {
   const problems: Problem[] = [];
   const comments: { start: number; end: number }[] = [];

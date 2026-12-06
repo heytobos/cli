@@ -1,12 +1,8 @@
-/**
- * The structure the engine navigates: scenes in order, each with its beat IDs. A hidden scene is
- * one presenting steps over: it shows only when gone to.
- */
+/** Scenes in order, each with its beat IDs. A hidden scene shows only when gone to. */
 export interface Outline {
   scenes: { id: string; beats: string[]; hidden?: boolean }[];
 }
 
-/** A beat, by indices into the outline. */
 export interface Position {
   scene: number;
   beat: number;
@@ -19,7 +15,6 @@ export interface Cue extends Position {
 
 export const START: Position = { scene: 0, beat: 0 };
 
-/** The position's number among all beats, from 0. */
 export function ordinal(outline: Outline, position: Position): number {
   let n = 0;
   for (let s = 0; s < position.scene; s++) n += outline.scenes[s]!.beats.length;
@@ -41,10 +36,7 @@ export function fromOrdinal(outline: Outline, n: number): Position {
   return START;
 }
 
-/**
- * Move by `delta` beats, stopping at either end. Hidden scenes are stepped over: only the beats
- * of the one a step starts on, gone to, are stepped through.
- */
+/** Move by `delta` beats, stopping at either end, over hidden scenes but through one it starts on. */
 export function step(outline: Outline, from: Position, delta: number): Position {
   const by = Math.sign(delta);
   let at = from;
@@ -61,10 +53,7 @@ export function step(outline: Outline, from: Position, delta: number): Position 
   return at;
 }
 
-/**
- * Move to the start of the next scene, or the previous one, from anywhere in this one: ↓ and ↑.
- * Hidden scenes are stepped over, as by step(). At either end it stays where it is.
- */
+/** The start of the next scene that shows, or the previous one: ↓ and ↑. At either end it stays. */
 export function sceneStep(outline: Outline, from: Position, delta: 1 | -1): Position {
   const scene = nextScene(outline, from.scene, delta);
   return scene === undefined ? from : { scene, beat: 0 };
@@ -88,10 +77,7 @@ export function firstShown(outline: Outline): Position {
   };
 }
 
-/**
- * Where presenting that starts on `position` begins: there, or, if its scene is hidden, at the
- * start of the next scene that shows, or at the end of the last one if none follows.
- */
+/** `position`, or, if its scene is hidden, the next scene that shows, or the end of the last one. */
 export function shownFrom(outline: Outline, position: Position): Position {
   if (!outline.scenes[position.scene]?.hidden) return position;
   const after = nextScene(outline, position.scene, 1);
@@ -101,10 +87,7 @@ export function shownFrom(outline: Outline, position: Position): Position {
   return { scene: before, beat: outline.scenes[before]!.beats.length - 1 };
 }
 
-/**
- * The cue for moving from one position to another. Only a single step forward animates;
- * anything else (back, jumps, reloads) lands on the end state.
- */
+/** Only a single step forward animates; anything else (back, jumps, reloads) lands on the end state. */
 export function cue(outline: Outline, from: Position | null, to: Position): Cue {
   const animate =
     from !== null &&

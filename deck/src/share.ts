@@ -14,16 +14,10 @@ const DECK_PREFIX = '@deck/';
 const MASTER_PREFIX = `${DECK_PREFIX}master/`;
 
 /**
- * A revision as a share link shows it to people outside the deck's account: without the scenes
- * that have an activity, since a share never opens a room, nor those the outline hides from the
- * audience. A chapter left with no scene goes too.
- *
- * What the scenes it leaves out are made of goes with them: a share gets the deck's modules and
- * media the scenes it shows reach (their own code, what it imports, the master's, and the files
- * it imports of media/), and the files tokens.css links. So neither a poll's helpers nor a
- * scene the outline doesn't place, nor a file in media.json that nothing shows, reaches it. A
- * file the build didn't see a scene use isn't there: it shows as missing, never as more than the
- * scenes.
+ * A revision as a share link shows it outside the deck's account: without the scenes that have an
+ * activity, since a share never opens a room, nor those the outline hides, nor a chapter left with
+ * none. It gets only the modules and media the scenes it shows reach, and what tokens.css links: a
+ * file the build didn't see a scene use shows as missing, never as more than the scenes.
  */
 export function sharedManifest(manifest: Manifest): SharedManifest {
   const { uses, ...rest } = manifest;
@@ -53,14 +47,10 @@ export function sharedManifest(manifest: Manifest): SharedManifest {
 }
 
 /**
- * The media a revision has in use, which its deck keeps and its account counts toward fair use from
- * then on, and which must be on the server for it to be saved: the files its scenes import, placed
- * in the outline or not, through all they import, polls' too; those the master's modules import,
- * and its own files under media/master/, which come and go with it (masterOf), its fonts' licences
- * among them; and those tokens.css links. Media is imported by literal names and patterns, so this
- * is exact. Every other entry of media.json is on no slide: the server has its file only if it was
- * uploaded for the deck, or another keeps it. A property of the build: the outline changing changes
- * nothing in it. A build stored before the outline left deck.json has the scenes deck.json listed.
+ * The media a revision has in use, which must be on the server for it to be saved and counts toward
+ * its account's fair use: what its scenes import, placed in the outline or not, polls' too; what
+ * the master's modules import, and all of media/master/, its fonts' licences among them; and what
+ * tokens.css links. A property of the build: the outline changing changes nothing in it.
  */
 export function mediaInUse(
   manifest: Pick<Build, 'format' | 'media' | 'uses'> &
@@ -81,9 +71,8 @@ export function mediaInUse(
 
 /**
  * The deck's modules `roots` reach through their imports, and the media.json names they and
- * tokens.css name. A pattern is every name it matches: matched here, each pattern once, so the
- * manifest holds it once rather than every name in every module that writes it. A manifest of
- * format 1 has media()'s patterns, whose `*` matches `/` too; a later one its globs'.
+ * tokens.css name, a pattern as every name it matches. A manifest of format 1 has media()'s
+ * patterns, whose `*` matches `/` too; a later one its globs'.
  */
 function walk(
   manifest: Pick<Manifest, 'format' | 'media'>,
@@ -108,10 +97,7 @@ function walk(
   return { reached, media };
 }
 
-/**
- * Whether a viewer of this manifest may load a compiled module (`m/<hash>.js` or `.css`): one
- * its import map or its stylesheets name, and no other the deck ever had.
- */
+/** Whether this manifest's viewer may load a compiled module: only one its imports or styles name. */
 export function servesModule(manifest: SharedManifest, path: string): boolean {
   return Object.values(manifest.imports).includes(path) || (manifest.styles ?? []).includes(path);
 }

@@ -1,8 +1,7 @@
 /**
- * A deck's outline, held by Tobos, joined with a build, which the deck's code makes: the outline
- * says which scenes show, in what order, under which titles; the build what each is. Joined when a
- * manifest is read, never when the deck is compiled, so a change to the outline reaches the viewer
- * without a build.
+ * A deck's outline, held by Tobos, joined with a build: the outline says which scenes show, in what
+ * order, under which titles. Joined when a manifest is read, never when the deck is compiled, so a
+ * change to the outline reaches the viewer without a build.
  */
 import { chaptersOf } from './deck-json.ts';
 import type {
@@ -18,10 +17,7 @@ import type {
 const isLegacy = (build: { scenes?: unknown; chapters?: unknown }): build is LegacyBuild =>
   !('scenes' in build) && Array.isArray(build.chapters);
 
-/**
- * A build's scenes by id: every scene file's, or for one stored before the outline left deck.json,
- * those deck.json listed, which were the only ones it compiled as scenes.
- */
+/** A build's scenes by id: for one from before the outline left deck.json, those deck.json listed. */
 export function buildScenes(
   build: { scenes: Record<string, BuildScene> } | { chapters: ManifestChapter[] },
 ): Record<string, BuildScene> {
@@ -34,9 +30,8 @@ export function buildScenes(
 }
 
 /**
- * A build as one stored from now on has it: one stored before the outline left deck.json without
- * its title and chapters, its scenes by id. What a version that keeps the build before it stores,
- * so nothing takes the outline it had for the deck's (refillOutlines, in the app).
+ * A build as one stored now has it: a legacy one without its title and chapters, so nothing takes
+ * the outline it had for the deck's (refillOutlines, in the app).
  */
 export function currentBuild(build: StoredBuild): Build {
   if (!isLegacy(build)) return build;
@@ -44,10 +39,7 @@ export function currentBuild(build: StoredBuild): Build {
   return { ...rest, scenes: buildScenes(build) };
 }
 
-/**
- * The outline of a build stored before the outline left deck.json, from deck.json: where the
- * deck's came from.
- */
+/** The outline a legacy build has, from deck.json: where the deck's came from. */
 export function legacyOutline(build: LegacyBuild): Outline {
   return {
     title: build.title,
@@ -64,10 +56,8 @@ export function legacyOutline(build: LegacyBuild): Outline {
 }
 
 /**
- * A build with the deck's outline joined in, as the viewer, presenting, the share link, its PDF
- * and stills read it: the scenes the outline places that the build has, in the outline's order,
- * with its titles and what it hides. A chapter left with none isn't in it; a deck with no chapters
- * has its scenes in one with no id and no title (NO_CHAPTER).
+ * A build with the deck's outline joined in: the scenes the outline places that the build has, in
+ * the outline's order, with its titles and what it hides. A chapter left with none isn't in it.
  */
 export function joinOutline(build: StoredBuild, outline: Outline): Manifest {
   const scenes = buildScenes(build);

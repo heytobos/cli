@@ -3,9 +3,8 @@ import { NO_CHAPTER } from '@tobos/deck/deck-json';
 import type { DeckContext } from '../index.ts';
 
 /**
- * The deck as presenting steps through it, and an agenda lists it: without the scenes deck.json
- * hides from the audience, and without a chapter they leave empty. deck.json always has a scene
- * that shows.
+ * The deck as presenting steps through it: without the scenes deck.json hides, and without a
+ * chapter they leave empty. deck.json always has a scene that shows.
  */
 export function shownOf<M extends SharedManifest>(manifest: M): M {
   if (!manifest.chapters.some((c) => c.scenes.some((s) => s.hidden))) return manifest;
@@ -19,9 +18,8 @@ export function shownOf<M extends SharedManifest>(manifest: M): M {
 
 /**
  * Where scene `index` sits in the deck. `presenting`, a scene that shows lists the chapters
- * presenting shows, as an agenda does; a hidden one, gone to, is as on the deck's page. In a deck
- * with no chapters, its chapter has no id and no title, and none is listed: a wayfinder, a section
- * and an agenda name none.
+ * presenting shows; a hidden one, gone to, is as on the deck's page. In a deck with no chapters,
+ * its chapter has no id and no title, and none is listed.
  */
 export function contextFor(
   manifest: SharedManifest,

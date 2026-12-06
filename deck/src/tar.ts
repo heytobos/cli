@@ -1,7 +1,6 @@
 /**
  * A deck's files as one `.tar.gz`: the export a person downloads, and what `tobos pull` reads.
- * Plain ustar, with a PAX header for a path too long for ustar's fields, so every desktop opens it;
- * written and read here alone, so the server and the CLI agree.
+ * Plain ustar, with a PAX header for a path too long for ustar's fields; written and read here alone.
  */
 import { promisify } from 'node:util';
 import { gunzipSync, gzip } from 'node:zlib';
@@ -10,10 +9,7 @@ const gzipped = promisify(gzip);
 
 const BLOCK = 512;
 
-/**
- * Files, by path, as one gzipped tar, in the order given, each readable by everyone: compressed
- * off the event loop, as a deck's files may be 100 MB.
- */
+/** Files, by path, as one gzipped tar: compressed off the event loop, as a deck may be 100 MB. */
 export async function packTar(
   files: Iterable<[string, Uint8Array]>,
   mtime = new Date(),
@@ -67,10 +63,7 @@ export function unpackTar(gzipped: Uint8Array): Map<string, Uint8Array> {
   return files;
 }
 
-/**
- * The path a PAX header gives: its records read one by one by their lengths, which count bytes,
- * as a path may hold a newline.
- */
+/** A PAX header's path: its records read by their lengths in bytes, as a path may hold a newline. */
 function paxPath(body: Uint8Array): string | undefined {
   const bytes = Buffer.from(body);
   let path: string | undefined;
@@ -86,7 +79,6 @@ function paxPath(body: Uint8Array): string | undefined {
   return path;
 }
 
-/** A ustar header: the name, the size and the time, a file readable by everyone. */
 function header(name: string, size: number, seconds: number, type: string): Uint8Array {
   const block = Buffer.alloc(BLOCK);
   block.write(name, 0, 100, 'utf8');
@@ -105,7 +97,6 @@ function header(name: string, size: number, seconds: number, type: string): Uint
   return block;
 }
 
-/** Bytes, padded with zeros to a whole number of blocks. */
 function padded(bytes: Uint8Array): Uint8Array {
   const rest = bytes.length % BLOCK;
   return rest ? Buffer.concat([bytes, new Uint8Array(BLOCK - rest)]) : bytes;

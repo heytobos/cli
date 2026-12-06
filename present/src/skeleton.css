@@ -1,8 +1,6 @@
 /*
- * A slide's ghost while it loads (skeleton.ts), over the box it fills: the deck's paper, and its
- * ink faintly for a title, four lines of text and a picture beside them, at the default master's
- * margins. A master that names no paper or ink gets white and tobos.ai's ink. The viewer's
- * runtime loads this, and the app imports it.
+ * A slide's ghost while it loads (skeleton.ts): the deck's paper, and its ink faintly, at the
+ * default master's margins. The viewer's runtime loads this, and the app imports it.
  */
 .tobos-skeleton {
   position: absolute;

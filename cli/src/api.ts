@@ -23,15 +23,9 @@ export interface ApiOptions {
   server?: string;
   /** For a raw body. */
   contentType?: string;
-  /**
-   * `server` is Mail's origin, as the server the token was made by named it (`/api/me`): the
-   * token may go there too (mail.ts).
-   */
+  /** `server` is Mail's origin, as the token's own server named it: the token may go there too. */
   mail?: boolean;
-  /**
-   * The most milliseconds the request and its answer may take, for one a command can do without
-   * (`open`'s share link): past it, it fails as an unreachable server does.
-   */
+  /** Past this, the request fails as an unreachable server does. */
   timeoutMs?: number;
 }
 
@@ -114,8 +108,7 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
       `Can't reach ${target}: ${(error as Error).cause ?? (error as Error).message}`,
     );
   }
-  // The server names the latest CLI on every response: the one place people learn of a new
-  // one, and with it of a newer skill, which the new CLI writes over the old.
+  // The server names the latest CLI on every response: the one place people learn of a new one.
   const latest = response.headers.get('tobos-latest-cli');
   if (latest && newer(latest, VERSION))
     offerUpdate(`tobos ${latest} is out (you have ${VERSION}): npm i -g @tobos/cli`);

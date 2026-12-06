@@ -1,8 +1,4 @@
-<!--
-  The deck's join code: a QR code and the link it holds, for phones to answer the deck's
-  activities. The server draws the QR code (join.svg, beside the viewer page). A scene that
-  wants them laid out its own way takes the parts from useJoin().
--->
+<!-- The deck's join code: the QR code the server draws (join.svg) and the link it holds. -->
 <script lang="ts">
   import { isShared, joinInfo } from './registry.ts';
 
@@ -39,7 +35,6 @@
     border: 4px dashed currentColor;
     opacity: 0.3;
   }
-  /* The link people type: on one line, as wide as it needs. */
   figcaption {
     font: inherit;
     white-space: nowrap;

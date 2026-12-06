@@ -1,7 +1,4 @@
-/*
- * The viewer page around the stage: the stage's fixed size, its scaling to the screen, showing
- * and hiding, and black bars where the screen isn't 16:9. The stage's look is the deck's master's.
- */
+/* The viewer page around the stage. The stage's look is the deck's master's. */
 
 /* The presenter's faces, tobos.ai's own, under names no deck's master uses. A browser fetches a
    face only when text uses it, so the audience's page never loads them. */
@@ -28,8 +25,7 @@ body {
   position: fixed;
   inset: 0;
 }
-/* The page's ghost (skeleton.css) before the engine has a stage to put it on: where the stage
-   will be, 16:9 in the middle of the window, or the whole window within two pixels of 16:9, as
+/* The page's ghost before the engine has a stage to put it on: where the stage will be, as
    letterbox.ts fills it. */
 #tobos > .tobos-skeleton {
   margin: auto;
@@ -66,9 +62,7 @@ html.tobos-no-cursor:fullscreen,
 html.tobos-no-cursor:fullscreen * {
   cursor: none !important;
 }
-/* The audience's hints, chrome on the dark ground (deck-view.ts marks them, chrome-style.ts): the
-   ink, a little clear, so the slide shows through, with a toast's corners. With .on-ink, to weigh
-   as its ground does. */
+/* The audience's hints. With .on-ink, to weigh as its ground does. */
 .tobos-fullscreen-hint.on-ink,
 .tobos-sound-hint.on-ink,
 .tobos-nothing.on-ink {
@@ -99,7 +93,6 @@ html:fullscreen .tobos-fullscreen-hint {
 .tobos-sound-hint[hidden] {
   display: none;
 }
-/* A share link with nothing to show (deck-view.ts), in the middle, its line wrapping. */
 .tobos-nothing.on-ink {
   top: 50%;
   transform: translate(-50%, -50%);
@@ -122,7 +115,6 @@ html:not(.tobos-guides) .tobos-guides-layer {
   display: none;
 }
 
-/* Print: one page per beat. */
 @page {
   size: 1920px 1080px;
   margin: 0;
@@ -141,9 +133,7 @@ html.tobos-print .tobos-page {
   break-after: page;
 }
 
-/* A share link's controls (share-bar.ts): in the bottom corners, while the pointer moves. They are
-   chrome on the dark ground: tobos.ai's buttons (system.css), turned over, on the ink a little
-   clear, to read on any slide. */
+/* A share link's controls (share-bar.ts): on the ink a little clear, to read on any slide. */
 .tobos-share-bar {
   position: absolute;
   right: max(16px, env(safe-area-inset-right));
@@ -169,8 +159,8 @@ html.tobos-print .tobos-page {
   opacity: 1;
   pointer-events: auto;
 }
-/* Under #tobos, to outweigh the system's glass step on a dark ground (`.on-ink .btn`), which the
-   chrome's @scope makes win a tie (chrome-style.ts): on a white slide, that step is no ground. */
+/* Under #tobos, to outweigh the system's `.on-ink .btn`, which the chrome's @scope makes win a
+   tie: on a white slide, its glass step is no ground. */
 #tobos .tobos-share-bar .btn {
   background: rgba(var(--sh), 0.78);
 }
@@ -179,7 +169,6 @@ html.tobos-print .tobos-page {
     background: rgba(var(--sh), 0.92);
   }
 }
-/* Lucide's, drawn as the app draws them. */
 .tobos-share-bar svg {
   width: 16px;
   height: 16px;
@@ -196,18 +185,15 @@ html.tobos-print .tobos-page {
 .tobos-share-bar .btn:focus-visible {
   outline-offset: -4px;
 }
-/* What went wrong: a 2px mark at its edge in the danger red (3.1:1 on the ink, as a toast's
-   problem has it); the words stay white. */
+/* What went wrong: a 2px mark in the danger red (3.1:1 on the ink); the words stay white. */
 .tobos-share-bar.on-ink .btn.tobos-failed {
   border-color: var(--danger);
   box-shadow: inset 0 0 0 1px var(--danger);
 }
-/* Making the PDF: the button says so, at full strength. */
 .tobos-share-bar .btn:disabled {
   opacity: 1;
   cursor: progress;
 }
-/* The bar stays while the contents it opened are open. */
 .tobos-share-bar.tobos-open {
   opacity: 1;
   pointer-events: auto;
@@ -219,9 +205,8 @@ html.tobos-print .tobos-page {
   font-variant-numeric: tabular-nums;
 }
 
-/* A share link's contents (contents.ts): its chapters and scenes on the chrome's dark ground, grown
-   out of the count button as the app's menus grow out of theirs, or in a narrow window the house's
-   sheet from the foot (system.css's .menu-sheet), over the ink's scrim. */
+/* A share link's contents (contents.ts): a list grown out of the count button, or in a narrow
+   window a sheet from the foot. */
 .tobos-contents.on-ink {
   position: fixed;
   z-index: 4;
@@ -234,8 +219,7 @@ html.tobos-print .tobos-page {
   font: 400 var(--text-ui) / 1.4 var(--sans);
   user-select: none;
   -webkit-user-select: none;
-  /* A dark list scrolls with a dark, thin bar, not the page's light one (a white stripe where a Mac
-     always shows its scrollbars). */
+  /* Not the page's light scrollbar: a white stripe where a Mac always shows its scrollbars. */
   color-scheme: dark;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
@@ -258,7 +242,6 @@ html.tobos-print .tobos-page {
 .tobos-jump[hidden] {
   display: none;
 }
-/* The sheet: the window's width, up to 90% of its height, its foot on the phone's edge. */
 .tobos-contents.on-ink.tobos-sheet {
   left: 0;
   right: 0;
@@ -275,8 +258,8 @@ html.tobos-print .tobos-page {
   inset: 0;
   background: var(--scrim);
 }
-/* As the house's sheet ends in Cancel: Close, a finger's 48px across, on a foot of the sheet's own
-   ground that stays as the list scrolls above it, on a hairline (a shadow darkened the last row). */
+/* Close, on a foot that stays as the list scrolls above it, on a hairline: a shadow darkened the
+   last row. */
 .tobos-contents-foot {
   position: sticky;
   bottom: 0;
@@ -304,9 +287,7 @@ html.tobos-print .tobos-page {
 .tobos-contents section + section {
   margin-top: var(--s2);
 }
-/* Each chapter's heading stays at the top while its scenes scroll, its words in the middle of its
-   band, with no line or fade under it: the rows pass under the list's own ground. The chapter on
-   stage's is white. A click goes to its first scene. */
+/* Each chapter's heading stays at the top while its scenes scroll under the list's own ground. */
 .tobos-contents h3 {
   position: sticky;
   top: 0;
@@ -332,10 +313,8 @@ html.tobos-print .tobos-page {
   border-left: 2px solid transparent;
   color: var(--ink);
   cursor: pointer;
-  /* Kept in sight below its chapter's heading. */
   scroll-margin-top: var(--s12);
 }
-/* A finger's row. */
 @media (pointer: coarse) {
   .tobos-contents li.tobos-contents-row {
     min-height: var(--row);
@@ -350,8 +329,8 @@ html.tobos-print .tobos-page {
   gap: var(--s2);
   min-width: 0;
 }
-/* Its title on one line, cut short with an ellipsis (whole on hover), so the dots that come in on the row pointed at
-   take their room from it and the row keeps its height; other rows' a little muted. */
+/* Its title on one line, so the dots that come in on the row pointed at take their room from it
+   and the row keeps its height. */
 .tobos-contents .tobos-title {
   min-width: 0;
   overflow: hidden;
@@ -398,7 +377,6 @@ html.tobos-print .tobos-page {
   outline: var(--focus);
   outline-offset: -2px;
 }
-/* Its steps, the deck page's dots (BeatStrip), on the row where you are and the one pointed at. */
 .tobos-contents-steps {
   display: flex;
   flex: none;
@@ -451,9 +429,8 @@ html.tobos-print .tobos-page {
   height: var(--s3);
 }
 
-/* A row's slide beside the list, as print.ts draws a page: the 1920×1080 stage scaled into it, on
-   a hairline of the list's ground and the float's shadow, so a white slide reads on a white one.
-   Outside the chrome, as the stage is, so the slide takes none of its tokens: written out. */
+/* A row's slide beside the list, on a hairline and a shadow, so a white slide reads on a white
+   one. Outside the chrome, so the slide takes none of its tokens: written out. */
 .tobos-preview {
   position: fixed;
   z-index: 5;
@@ -470,7 +447,6 @@ html.tobos-print .tobos-page {
   pointer-events: none;
 }
 
-/* A number typed, then Enter (jump.ts): over the bar's left half. */
 .tobos-jump.on-ink:not([hidden]) {
   position: fixed;
   z-index: 5;
@@ -490,9 +466,8 @@ html.tobos-print .tobos-page {
   color: var(--ink-3);
   font: 400 var(--text-small) / 1 var(--mono);
 }
-/* Bars side by side on a narrow or a short screen: the right one's buttons as their icons alone,
-   their names kept for a screen reader; the PDF's says it is being made, or what went wrong, for
-   which the left one makes way on a phone. */
+/* On a narrow or a short screen the right bar's buttons are icons alone; the PDF's still says it
+   is being made, or what went wrong, for which the left one makes way on a phone. */
 @media (max-width: 960px), (max-height: 500px) {
   .tobos-share-bar:not(.tobos-share-left) .btn:not(:disabled, .tobos-failed) {
     width: var(--control);

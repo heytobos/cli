@@ -1,5 +1,4 @@
-<!-- Lucide's sparkles struck through, as its own `-off` icons are, for animations turned off:
-     Lucide has none. Drawn as Lucide draws, the stroke cut where the line crosses it. -->
+<!-- Lucide's sparkles struck through, for animations turned off: Lucide has none. -->
 <script lang="ts">
   let {
     size = 24,

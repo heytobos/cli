@@ -1,12 +1,10 @@
 /**
- * The Tobos skills in the person's harnesses: `tobos-present` for decks, `tobos-mail` for
- * `tobos mail`. Between them, two user-level folders reach every harness that reads SKILL.md:
- * Claude Code reads only its own, Codex only the shared one. Copies, not symlinks, so Windows needs
- * no special rights.
+ * The Tobos skills in the person's harnesses. Two user-level folders reach every harness that
+ * reads SKILL.md: Claude Code reads only its own, Codex only the shared one. Copies, not symlinks,
+ * so Windows needs no special rights.
  *
- * A skill's folder is the CLI's once it wrote it: each holds the skill and a VERSION file, and a
- * newer CLI replaces the whole folder, so a change to a skill reaches everyone who updates the CLI.
- * A folder of the same name that the CLI didn't write is someone's own skill, and stays as it is.
+ * A skill's folder is the CLI's once it wrote it, with a VERSION file: a newer CLI replaces the
+ * whole folder. A folder of the same name the CLI didn't write is someone's own, and stays.
  */
 import {
   existsSync,
@@ -26,7 +24,6 @@ declare const TOBOS_SKILLS: Skills;
 export const SKILL_NAMES = ['tobos-present', 'tobos-mail'];
 
 export type Files = Record<string, string>;
-/** Each skill's files, by its name. */
 export type Skills = Record<string, Files>;
 
 export interface Target {
@@ -35,7 +32,6 @@ export interface Target {
   harnesses: string[];
 }
 
-/** A folder's files, path → text, with / as separator. */
 export function readTree(root: string): Files {
   const files: Files = {};
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
@@ -52,7 +48,6 @@ export function readTree(root: string): Files {
   return files;
 }
 
-/** The agent pack's skills, from `root`, the agent pack's `skills/` folder. */
 export function readSkills(root: string): Skills {
   return Object.fromEntries(SKILL_NAMES.map((name) => [name, readTree(join(root, name))]));
 }
@@ -63,7 +58,6 @@ export function bundled(): Skills {
   return readSkills(new URL('../../agent-pack/skills/', import.meta.url).pathname);
 }
 
-/** Where harnesses read skills, each folder with the harnesses that read it. */
 function roots(): { dir: string; harnesses: string[] }[] {
   const home = homedir();
   return [
@@ -80,32 +74,23 @@ function roots(): { dir: string; harnesses: string[] }[] {
 
 type Root = ReturnType<typeof roots>[number];
 
-/** The folders of `skills` in `root`. */
 const folders = (root: Root, skills: string[]): Target[] =>
   skills.map((skill) => ({ skill, dir: join(root.dir, skill), harnesses: root.harnesses }));
 
-/**
- * Each skill's folder in each harness folder. Read per call, so HOME and CLAUDE_CONFIG_DIR are
- * honoured as they are now.
- */
+/** Read per call, so HOME and CLAUDE_CONFIG_DIR are honoured as they are now. */
 const targets = (skills: string[] = SKILL_NAMES): Target[] =>
   roots().flatMap((root) => folders(root, skills));
 
-/** A skill is in the folder. */
 const present = (dir: string) => existsSync(join(dir, 'SKILL.md'));
 
-/**
- * The CLI wrote the folder: every copy it ever wrote has VERSION beside it, or, before VERSION
- * files, the stamp .tobos.json.
- */
+/** The CLI wrote the folder: its copies have VERSION beside them, or the older .tobos.json. */
 const ours = (dir: string) =>
   existsSync(join(dir, 'VERSION')) || existsSync(join(dir, '.tobos.json'));
 
 /**
- * Replaces whatever is in the folder, so files an older version had and this one hasn't go too.
- * The new copy is written beside it first, so a write that fails halfway leaves the old one, and
- * under its own name, since two agents' CLIs may update the same skill at once: whichever swaps
- * in second finds the folder already replaced and drops its copy.
+ * Replaces the whole folder, so files an older version had go too. The new copy is written
+ * beside it first, so a write that fails halfway leaves the old one, and under its own name:
+ * of two CLIs updating at once, the second finds the folder replaced and drops its copy.
  */
 function write(dir: string, files: Files, version: string) {
   const next = `${dir}.next-${process.pid}`;
@@ -129,7 +114,6 @@ const refusedCodes = new Set(['EACCES', 'EPERM', 'EROFS']);
 export interface Report extends Target {
   /** `kept`: a folder of the same name the CLI didn't write is there, and stays. */
   action: 'installed' | 'refused' | 'kept';
-  /** Why a write failed, when it was refused. */
   reason?: string;
 }
 
@@ -156,12 +140,10 @@ export function install(options: { skills?: Skills; version?: string } = {}): Re
 
 /**
  * Run before every command: in a harness folder where the person installed the skills, a copy
- * older than this CLI is replaced, and a skill this CLI carries and the folder lacks is added, so
- * the skills follow the CLI without anyone running install again. It never installs into a folder
- * that holds none of the CLI's skills, nor replaces a skill the CLI didn't write. A copy without
- * a VERSION file comes from a CLI that stamped it instead (.tobos.json), and counts as older. A
- * CLI that isn't a release (`dev`, run from source) adds nothing, as it replaces nothing. Returns
- * the folders it couldn't write to.
+ * older than this CLI is replaced, and a skill the folder lacks is added. It never installs into
+ * a folder that holds none of the CLI's skills, nor replaces a skill the CLI didn't write. A copy
+ * without a VERSION file counts as older. A CLI that isn't a release (`dev`) changes nothing.
+ * Returns the folders it couldn't write to.
  */
 export function refresh(options: { skills?: Skills; version?: string } = {}): Report[] {
   const version = options.version ?? VERSION;

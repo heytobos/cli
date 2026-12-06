@@ -9,10 +9,7 @@ interface Stored {
   server?: string;
   token?: string;
   email?: string;
-  /**
-   * The code this machine connects with, until the person approves it (RFC 8628): what the next
-   * `tobos login` waits on, rather than asking for another.
-   */
+  /** The code pending approval (RFC 8628): the next `tobos login` waits on it, asking no other. */
   device?: {
     server: string;
     /** What the CLI polls with, which only it knows. */
@@ -55,9 +52,8 @@ function read(): Stored {
 }
 
 /**
- * Written whole or not at all, readable only by this user from the start: to a file of its own,
- * which then takes the old one's place. A reader never sees half of it, or a token another user
- * could read.
+ * Written to a file of its own, readable only by this user from the start, which then takes the
+ * old one's place: a reader never sees half of it, or a token another user could read.
  */
 function write(stored: Stored) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -88,7 +84,7 @@ export function settings(): {
   email?: string;
   device?: Stored['device'];
 } {
-  // With both in the environment, the file isn't needed, and one that can't be read doesn't matter.
+  // With both in the environment, a file that can't be read doesn't matter.
   let stored: Stored = {};
   try {
     stored = read();

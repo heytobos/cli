@@ -1,10 +1,7 @@
 /**
  * A working copy of a deck: every file in its folder but `.tobos/`, `.git/`, `node_modules/`,
- * `sources/` (the originals scripts read) and any `.DS_Store`, with the bytes of each file its
- * media.json names in media/. `.tobos/base.json` says which deck and server it is of, the version
- * it is in step with, and each file's SHA-256 there. `pull` brings it into step with the deck's
- * latest version, merging what both changed; `push` writes what changed since its base as one
- * change, then takes the version it made. No git: the server keeps the versions.
+ * `sources/` and any `.DS_Store`. `.tobos/base.json` says which deck and server it is of, the
+ * version it is in step with, and each file's SHA-256 there. No git: the server keeps the versions.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -28,7 +25,6 @@ import { unpackTar } from '@tobos/deck/tar';
 import { api, request, failure } from './api.ts';
 import { CliError, EXIT } from './out.ts';
 
-/** What `.tobos/base.json` holds. */
 export interface Base {
   deck: string;
   server: string;
@@ -36,14 +32,10 @@ export interface Base {
   rev: string | null;
   /** Each file's SHA-256 at that version, media's included, by path. */
   files: Record<string, string>;
-  /**
-   * The version of the deck's outline, which Tobos holds apart from its files, that the copy last
-   * heard of: what changed in it since, a pull says.
-   */
+  /** The version of the deck's outline the copy last heard of: a pull says what changed since. */
   outline?: number;
 }
 
-/** A working copy: its folder, and its base. */
 export interface Copy {
   root: string;
   base: Base;
@@ -51,16 +43,14 @@ export interface Copy {
 
 const BASE = join('.tobos', 'base.json');
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** What is no file of the deck, at the copy's top. */
 const NOT_THE_DECK = new Set(['.tobos', '.git', 'node_modules', 'sources']);
 
-/** A deck's id, as the command line gives it. */
 export function parseId(id: string): string {
   if (!ID.test(id)) throw new CliError(`"${id}" is not a deck's id; \`tobos ls\` lists them.`);
   return id;
 }
 
-/** The working copy this folder is in: the nearest folder with a base, or a clone from before. */
+/** The working copy this folder is in: the nearest folder with a base, or a git clone. */
 export function findCopy(start = process.cwd()): { root: string; base?: Base } | undefined {
   for (let dir = resolve(start); ; dir = dirname(dir)) {
     if (existsSync(join(dir, BASE)))
@@ -70,7 +60,6 @@ export function findCopy(start = process.cwd()): { root: string; base?: Base } |
   }
 }
 
-/** The working copy this folder is in, which must be one. */
 export function requireCopy(start?: string): Copy {
   const found = findCopy(start);
   if (!found)
@@ -92,9 +81,8 @@ export function writeBase(root: string, base: Base) {
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 /**
- * Whether `path`, from the server, is one the copy holds: a path that stays inside its folder,
- * and none it leaves out (NOT_THE_DECK, `.DS_Store`). One that isn't, the copy neither writes nor
- * keeps in its base, so a push never deletes it on the server.
+ * Whether `path`, from the server, is one the copy holds: inside its folder, and none it leaves
+ * out. One that isn't, the copy neither writes nor keeps in its base, so a push never deletes it.
  */
 function held(path: string): boolean {
   const parts = path.split('/');
@@ -136,7 +124,6 @@ export function copyFiles(root: string): Map<string, string> {
   return files;
 }
 
-/** A deck's files at its latest version, by path: the export's, and its media by hash. */
 async function latest(deck: string, server: string) {
   const response = await request(`/api/decks/${deck}/export`, { server });
   if (!response.ok) throw failure(response, await response.json().catch(() => ({})));
@@ -151,14 +138,12 @@ async function latest(deck: string, server: string) {
 const textOf = (bytes: Uint8Array | undefined) =>
   bytes ? Buffer.from(bytes).toString('utf8') : '{}';
 
-/** A media file's bytes, by its hash. */
 async function mediaBytes(deck: string, server: string, hash: string): Promise<Uint8Array> {
   const response = await request(`/api/media/${hash}?deck=${deck}`, { server });
   if (!response.ok) throw failure(response, await response.json().catch(() => ({})));
   return new Uint8Array(await response.arrayBuffer());
 }
 
-/** What a pull did: the version, the files it changed, and those it left with conflicts. */
 export interface Pulled {
   rev: string | null;
   changed: string[];
@@ -168,14 +153,11 @@ export interface Pulled {
 /**
  * Bring the copy at `root` into step with the deck's latest version: a file the copy didn't
  * change since its base is the server's; one both changed is merged, three ways, line by line,
- * and a conflict is left in it between git's
- * markers; one only the copy changed stays. Where there is nothing to mark, a file deleted here
- * but changed there, or bytes both changed, the server's is taken, and the copy's own kept in
- * `.tobos/conflicts/`. Then the copy's base is that version. A copy made now has no base: every
- * file is the server's. A `clone` from before never had its media, which are fetched. A file the
- * server can't give now keeps the base it had, so a push doesn't take it for the copy's own
- * change, and a later pull tries again. Nothing is written outside the copy, through a link in
- * it, or where the copy leaves files out (held).
+ * a conflict left between git's markers; one only the copy changed stays. Where there is nothing
+ * to mark, a file deleted here but changed there, or bytes both changed, the server's is taken,
+ * and the copy's own kept in `.tobos/conflicts/`. A file the server can't give now keeps the base
+ * it had, so a push doesn't take it for the copy's own change, and a later pull tries again.
+ * Nothing is written outside the copy, through a link in it, or where it leaves files out (held).
  */
 export async function pullInto(
   root: string,
@@ -213,7 +195,7 @@ export async function pullInto(
       else next.set(path, b);
       continue;
     }
-    // A clone from before never had its media: missing here, they come now.
+    // A git clone never had its media: missing here, they come now.
     const fresh = !base || l === b || (clone && path.startsWith('media/') && l === undefined);
     // The copy's own change, on what the server still has: it stays, to push.
     if (!fresh && s === b) continue;
@@ -232,7 +214,6 @@ export async function pullInto(
       changed.push(path);
       continue;
     }
-    // Both changed it: text is merged; anything else takes the server's, the copy's kept aside.
     const ours = l === undefined ? undefined : readFileSync(file);
     const theirs = s === undefined ? undefined : await bytesOf(path, s);
     const older = b === undefined ? new Uint8Array() : await fileAt(deck, server, base!.rev, path);
@@ -270,13 +251,11 @@ export async function pullInto(
   return { rev: now.rev, changed, conflicts };
 }
 
-/** A conflict as git leaves one: the copy's text, then the server's, between markers. */
 function marked(ours: string, theirs: string): string {
   const end = (text: string) => (text.endsWith('\n') || text === '' ? text : `${text}\n`);
   return `<<<<<<< yours\n${end(ours)}=======\n${end(theirs)}>>>>>>> tobos\n`;
 }
 
-/** A file of the deck at a version, as it was. */
 async function fileAt(deck: string, server: string, rev: string | null, path: string) {
   const response = await request(
     `/api/decks/${deck}/files/${path.split('/').map(encodeURIComponent).join('/')}${rev ? `?rev=${rev}` : ''}`,
@@ -291,10 +270,9 @@ function write(file: string, bytes: Uint8Array) {
 }
 
 /**
- * A clone from before, made with git, as a working copy: its deck from its remote, and as its base
- * the last version both it and Tobos had, the merge-base of HEAD and origin/main, so what it
- * changed since, pushed or not, is its own. Its media, which git never had, are taken as
- * unchanged, and come with the pull.
+ * A git clone as a working copy: its deck from its remote, and as its base the merge-base of HEAD
+ * and origin/main, so what it changed since, pushed or not, is its own. Its media, which git
+ * never had, are taken as unchanged, and come with the pull.
  */
 export async function baseOfClone(root: string): Promise<Base> {
   const run = (args: string[]) =>
@@ -340,20 +318,15 @@ export function changesOf(copy: Copy): { path: string; hash: string | null }[] {
   return changes;
 }
 
-/** A write's answer. */
 export interface Written {
   rev: string;
   changed: boolean;
   problems: { severity: string; file?: string; message: string }[];
-  /** The version a theme's write published. */
   published?: Published;
-  /** A deck's follow of a theme. */
   followed?: Followed;
-  /** A newer version of the deck's theme its owner is offered. */
   update?: { theme: string; version: string; publishedAt: string; notes: string[]; url: string };
 }
 
-/** What a follow asks: a theme, by its name or id, and a version of it. */
 export interface FollowAsked {
   theme: string;
   version?: string;
@@ -361,7 +334,6 @@ export interface FollowAsked {
   outline?: number;
 }
 
-/** A follow made, or previewed, as the server says it: what came from the theme, what stayed. */
 export interface Followed {
   theme: string;
   name: string;
@@ -372,14 +344,12 @@ export interface Followed {
   kept: string[];
   clashes: string[];
   gone: string[];
-  /** The outline's version it was made on. */
   outline?: number;
   /** Refused by the check: the scenes that can't load, and the words for the AI. */
   scenes?: string[];
   words?: string;
 }
 
-/** A version of a theme published to its decks, as the server says it. */
 export interface Published {
   theme: string;
   rev: string;
@@ -390,9 +360,8 @@ export interface Published {
 }
 
 /**
- * The copy's changes written to the deck, as one version on its base (`dry`: checked, and a
- * version recorded that doesn't land). Media by their hash, each uploaded first if the server
- * asks for it. A CliError for what the server refuses, with its exit code.
+ * Writes the copy's changes to the deck as one version on its base (`dry`: checked, and a version
+ * recorded that doesn't land). Media go by hash, uploaded first if the server asks for them.
  */
 export async function writeCopy(
   copy: Copy,
@@ -438,7 +407,6 @@ export async function writeCopy(
     if (response.ok) return { ...data, sent: changes.map((c) => c.path), uploaded };
     // Media to upload first: those it sends, and on another round those the server lost.
     if (data.error === 'media' && tries <= 3) {
-      // Each by the file of the copy that has it: one this push sends, or one the server lost.
       const media = [...copyFiles(root)].filter(([path]) => path.startsWith('media/'));
       // What the version shows at most, each file once, but what the account keeps already.
       const sizes = new Map(
@@ -458,7 +426,6 @@ export async function writeCopy(
         const put = await request(`/api/media/${hash}?deck=${base.deck}&shows=${shows}`, {
           method: 'PUT',
           body: readFileSync(join(root, ...path.split('/'))),
-          // The type its name gives it, which the server keeps and serves it as.
           contentType: mediaTypeOf(path.slice('media/'.length)),
           server: base.server,
         });

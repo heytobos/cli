@@ -11,10 +11,7 @@ import type {
 /** An ID of a scene, a chapter or a beat: lowercase letters, digits and dashes, from a letter. */
 export const ID = /^[a-z][a-z0-9-]*$/;
 
-/**
- * A new chapter's id: six lowercase letters and digits, from a letter (`k7gh02`), so it keeps to
- * ID and says nothing a rename would leave stale; one `taken` says is taken is drawn again.
- */
+/** A new chapter's id: six random letters and digits (`k7gh02`), so no rename leaves it stale. */
 export function chapterId(taken: (id: string) => boolean = () => false): string {
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   const chars = `${letters}0123456789`;
@@ -27,10 +24,7 @@ export function chapterId(taken: (id: string) => boolean = () => false): string 
   }
 }
 
-/**
- * The chapter a deck with no chapters keeps its scenes in, inside Tobos and in a manifest: its id
- * and title are empty, as no chapter's can be. The outline's JSON has `scenes` instead.
- */
+/** The id of the chapter a deck with no chapters keeps its scenes in: empty, as no chapter's is. */
 export const NO_CHAPTER = '';
 
 /** An outline's chapters, a deck with none as its one chapter with no id (NO_CHAPTER). */
@@ -43,7 +37,6 @@ export function chaptersOf<C extends OutlineChapter>(outline: {
   return [{ id: NO_CHAPTER, title: '', scenes: outline.scenes ?? [] } as unknown as C];
 }
 
-/** Whether `chapters` are a deck's with no chapters: its scenes in the one with no id, or none. */
 export const chapterless = (chapters: { id: string }[]) =>
   chapters.length === 0 || (chapters.length === 1 && chapters[0]!.id === NO_CHAPTER);
 
@@ -132,18 +125,13 @@ export function parseDeckJson(text: string | undefined): {
   return { deck, problems, ...(listed ? { listed } : {}) };
 }
 
-/** What a deck.json with an outline in it is told, by the check and by a write that changes it. */
 export const OUTLINE_MOVED =
   'deck.json\'s "title" and "chapters" are read by nothing now: the outline moved to Tobos. `tobos outline` shows and changes it, and .tobos/FORMAT.md explains it. Tobos takes them out of deck.json.';
 
-/** Why a version that adds an outline to deck.json, or changes the one there, is refused. */
 export const OUTLINE_IN_DECK_JSON =
   'deck.json has no outline any more: it moved to Tobos, and a "title" or "chapters" there would be read by nothing. `tobos outline` shows and changes it (`write`’s `outline` in a chat), and .tobos/FORMAT.md explains it.';
 
-/**
- * Whether deck.json's text has an outline in it, as it had before the outline moved to Tobos, and
- * what it is.
- */
+/** The outline deck.json's text has in it, as it had before the outline moved to Tobos, if any. */
 export function outlineInDeckJson(text: string | undefined): string | undefined {
   try {
     const raw: unknown = JSON.parse(text ?? '');
@@ -154,11 +142,7 @@ export function outlineInDeckJson(text: string | undefined): string | undefined 
   }
 }
 
-/**
- * An outline as Tobos's own decks keep it in the codebase, `outline.json`: its title, its chapters
- * and their scenes, or for a deck with none its scenes, by the rules every change to an outline
- * keeps. Returns it only if it is valid.
- */
+/** `outline.json`, as Tobos's own decks keep their outline in the codebase: returned only if valid. */
 export function parseOutline(
   text: string | undefined,
   file = 'outline.json',
@@ -242,7 +226,6 @@ export function parseOutline(
   return { outline, problems };
 }
 
-/** Why a title of the deck, a chapter or a scene can't be one, if it can't. */
 export function titleRefusal(title: unknown, where = 'A title'): string | undefined {
   if (typeof title !== 'string' || title.trim() === '')
     return `${where} must be a non-empty string.`;
@@ -251,7 +234,6 @@ export function titleRefusal(title: unknown, where = 'A title'): string | undefi
   return undefined;
 }
 
-/** Why an outline in which no scene shows is refused: presenting needs one. */
 export const AT_LEAST_ONE_SHOWN =
   'At least one scene has to show: one that shows can’t be hidden or taken out while it is the last.';
 

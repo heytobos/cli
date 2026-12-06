@@ -4,10 +4,7 @@ import { verbsAppendix } from '@tobos/deck/verbs';
 import { request } from './api.ts';
 import { CliError } from './out.ts';
 
-/**
- * How to work in a copy with this CLI: the harness's door to the five verbs (verbs.ts), which the
- * format itself doesn't name, as it is the same for every door.
- */
+/** How to work in a copy with this CLI, which the format guide, the same for every door, omits. */
 export const WORKING = `# Working on a deck
 
 You work in a copy of the deck, from \`tobos pull <id>\` or \`tobos new\`, with no git: the server keeps
@@ -41,11 +38,7 @@ ${verbsAppendix('cli')}
 
 `;
 
-/**
- * The format guide, as this server has it, in the working copy's .tobos/, after how to work in
- * the copy (WORKING). Everything else an agent needs is in the deck itself: its master, and the
- * master's guide.
- */
+/** Writes WORKING, then the format guide as this server has it, into the copy's .tobos/. */
 export async function writeFormatGuide(root: string, server: string): Promise<void> {
   const dir = join(root, '.tobos');
   mkdirSync(dir, { recursive: true });

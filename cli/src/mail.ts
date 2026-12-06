@@ -1,16 +1,13 @@
 /**
- * `tobos mail`: the agent's door onto the person's inboxes, as Mail's MCP server is a chat's. Each
- * command is one of Mail's tools, which Mail's API answers at its own origin
- * (`mail.tobos.ai/api/<tool>`): the server this machine is logged in to says where that is, and
- * only says it to an account Mail is open to. Connecting an inbox, disconnecting it and sending are
- * the person's, on Mail's pages; `send` only asks.
+ * `tobos mail`: the agent's door onto the person's inboxes. Each command is one of Mail's tools,
+ * answered at Mail's own origin, which the server this machine is logged in to names, to an
+ * account Mail is open to. Connecting an inbox and sending are the person's; `send` only asks.
  */
 import { readFileSync } from 'node:fs';
 import { api } from './api.ts';
 import type { Args } from './commands.ts';
 import { CliError, type Output } from './out.ts';
 
-/** A message as `search` lists it. */
 type Listed = {
   inbox: string;
   id: string;
@@ -22,7 +19,6 @@ type Listed = {
   withheld?: string;
 };
 
-/** A message as `read` gives it. */
 type Read = Listed & {
   to?: string;
   cc?: string;
@@ -32,7 +28,6 @@ type Read = Listed & {
   attachments?: { name: string; type: string; size: number }[];
 };
 
-/** One of Mail's tools, at Mail's origin. */
 async function call<T = Record<string, unknown>>(tool: string, body: object): Promise<T> {
   const me = await api<{ email: string; mail?: string }>('/api/me');
   if (!me.mail)
@@ -49,7 +44,6 @@ const list = (value: string | boolean | string[] | undefined): string[] =>
 const inboxOf = (args: Args) =>
   typeof args.values.inbox === 'string' ? { inbox: args.values.inbox } : {};
 
-/** One line of a list: what a person scans for. */
 const line = (m: Listed) =>
   [
     m.unread ? '•' : ' ',
@@ -59,7 +53,6 @@ const line = (m: Listed) =>
     m.withheld ? '(withheld: a code or a sign-in link)' : (m.subject ?? ''),
   ].join(' ');
 
-/** A message as a person reads one: its headers, then its text. */
 const shown = (m: Read) =>
   [
     `From: ${m.from}`,
@@ -109,8 +102,7 @@ const COMMANDS: Record<string, (out: Output, args: Args, rest: string[]) => Prom
       ...(typeof args.values.max === 'string' ? { max: Number(args.values.max) } : {}),
       ...(typeof args.values.page === 'string' ? { page: args.values.page } : {}),
     });
-    // Where more is, by `--page` (with its inbox, when every inbox was searched), and which
-    // inboxes went unsearched, so that "Nothing found" is never said of one that wasn't.
+    // Which inboxes went unsearched is said, so "Nothing found" is never said of one that wasn't.
     const next =
       typeof answer.next === 'string'
         ? [`More: --page ${answer.next}`]

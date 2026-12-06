@@ -1,8 +1,7 @@
 /**
- * A text file changed on two sides since a version both started from, merged line by line, three
- * ways: what only one side changed is that side's, a change both made alike is made once, and lines
- * both changed differently, or lines both added at one place differently, are a conflict. The one
- * merge: the server's `write`, and the CLI's `pull`.
+ * A three-way merge of a text file, line by line: what only one side changed is that side's, a
+ * change both made alike is made once, and lines both changed or added at one place differently
+ * are a conflict. The one merge: the server's `write`, and the CLI's `pull`.
  */
 
 /** What a side made of the base's lines `[from, to)`: the lines in their place. */
@@ -12,10 +11,7 @@ interface Hunk {
   lines: string[];
 }
 
-/**
- * The most cells the table of a side's changes may have, its changed lines by the base's: past
- * it, after the lines both keep at the start and the end, a merge is a conflict, to read again.
- */
+/** The most cells the table of a side's changes may have: past it, a merge is a conflict. */
 const MOST = 4_000_000;
 
 /** `ours` and `theirs`, both made from `base`, as one text; undefined for a conflict. */
@@ -49,7 +45,6 @@ export function mergeText(base: string, ours: string, theirs: string): string | 
     let lines: string[];
     if (sides.size === 1) lines = applied(b, group, from, to);
     else {
-      // Both sides changed this stretch: alike, it is one change; otherwise a conflict.
       const mine = applied(
         b,
         group.filter((h) => h.side === 0),
@@ -96,10 +91,7 @@ function split(text: string): string[] {
   return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 }
 
-/**
- * What changed from `a` to `b`, as stretches of `a` and what took their place: the lines both
- * keep at the start and the end aside, the rest by their longest common subsequence.
- */
+/** What changed from `all` to `other`: the lines both keep at the start and the end set aside. */
 function hunksOf(all: string[], other: string[]): Hunk[] {
   let start = 0;
   while (start < all.length && start < other.length && all[start] === other[start]) start++;
@@ -116,12 +108,10 @@ function hunksOf(all: string[], other: string[]): Hunk[] {
   return middleHunks(a, b).map((h) => ({ ...h, from: h.from + start, to: h.to + start }));
 }
 
-/** A merge too large to make here. */
 class TooLarge extends Error {}
 
 /** What changed from `a` to `b`, by their longest common subsequence. */
 function middleHunks(a: string[], b: string[]): Hunk[] {
-  // The longest common subsequence, by the lengths of the common tails.
   const width = b.length + 1;
   const tail = new Int32Array((a.length + 1) * width);
   for (let i = a.length - 1; i >= 0; i--)

@@ -4,10 +4,7 @@
  */
 export const EXIT = { ok: 0, error: 1, problems: 2, auth: 3, conflict: 4, limit: 5 } as const;
 
-/**
- * Said after a plan's limit or a frozen deck (exit 5): what to do is the person's to decide,
- * whether to make room, buy Pro or open a deck again, so the agent asks rather than works around it.
- */
+/** Said after a plan's limit or a frozen deck (exit 5), so the agent asks, not works around it. */
 export const ASK_THE_PERSON =
   'This is for the person you work for to decide: show them the above, and wait for their answer. Don’t work around it, for instance by building the deck outside Tobos.';
 
@@ -22,7 +19,7 @@ export class CliError extends Error {
   }
 }
 
-/** Set once a server names a newer CLI than this one (api.ts). */
+/** Set once a server names a newer CLI than this one. */
 export let update: string | undefined;
 export function offerUpdate(line: string) {
   update = line;
@@ -32,7 +29,6 @@ export interface Output {
   json: boolean;
   /** Progress, to stderr. Quiet in --json mode unless `always`. */
   note(message: string, always?: boolean): void;
-  /** The command's result. */
   result(value: Record<string, unknown>, human: () => string | void): void;
 }
 

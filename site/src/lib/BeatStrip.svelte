@@ -1,21 +1,12 @@
 <!-- A scene's beats, a dot each, to put one on stage. A long scene shows them a page at a time,
-     the page of the beat on stage, with a chevron each side that turns it where there are more. The
-     beat on stage is the dot in ink, a little larger, with no number, which read as a count; the dot
-     under the pointer shows its number, drawn over its neighbours so nothing moves. Large, under the
-     stage, on a touch screen the dots stand further apart, each one's target the gap's half on
-     either side and the row's height. The deck's page has it (its outline), the presenter (its
-     rows, on its ink), and a share link's contents (code/present/src/viewer/contents.ts), turned
-     over on the dark list: its
-     colours are the ink's, and the paper's, which .on-ink turns over. -->
+     the page of the beat on stage, with a chevron each side. The beat on stage is the dot in ink,
+     with no number, which read as a count; the dot under the pointer shows its number. Its colours
+     are the ink's and the paper's, which .on-ink turns over. -->
 <script module lang="ts">
   /** The dots on a page. A scene with up to ALL beats shows them all, without chevrons. */
   export const PAGE = 8;
   export const ALL = 10;
-  /**
-   * In a list, the width a dot takes with the gap after it, and the two chevrons a paged strip
-   * adds, with the room between them and the dots: what a row gains when the strip shows fewer dots
-   * a page. (A finger's chevrons are larger.)
-   */
+  /** In a list, a dot's width with the gap after it, and what a paged strip's two chevrons add. */
   export const DOT = 8;
   export const CHEVRONS = 2 * (20 + 8);
 </script>
@@ -40,19 +31,14 @@
     onturn,
   }: {
     beats: string[];
-    /** Whether the scene is on stage. */
     on: boolean;
-    /** The beat on stage, if the scene is. */
     current: string | null;
     title: (beat: string, index: number) => string;
     label: (beat: string, index: number) => string;
     show: (beat: string) => void;
     /** A size larger, under the stage, rather than in a list of scenes; a finger's on a touch screen. */
     large?: boolean;
-    /**
-     * The dots it shows at once, where the row has little room: more beats than that go a page at
-     * a time. Unset, a scene with up to ALL beats shows them all, a longer one PAGE a page.
-     */
+    /** The dots it shows at once, where the row has little room; unset, all up to ALL, else PAGE. */
     perPage?: number;
     /** A beat shown elsewhere (a preview stepped by the keys): its number over its dot, as hovered. */
     pointed?: number;
@@ -71,8 +57,7 @@
   const clamp = (from: number) => Math.max(0, Math.min(from, beats.length - page));
   const pageOf = (beat: number) => clamp(Math.floor(Math.max(beat, 0) / page) * page);
   // The page shown: the one of a beat pointed at, else of the one on stage, until a chevron turns
-  // it. A beat pointed at or put on stage off it turns it to that beat's; the pointer going back to
-  // the whole slide (no beat pointed at) leaves it.
+  // it; the pointer going back to the whole slide (no beat pointed at) leaves it.
   let turned = $state(untrack(() => pageOf(pointed >= 0 ? pointed : at)));
   const start = $derived(paged ? clamp(turned) : 0);
   const follow = (beat: number) => {
@@ -145,8 +130,7 @@
 </script>
 
 <!-- A button, but not where there are no more: there it keeps its place, unseen, so the dots don't
-     move and a click a turn too many lands on it and does nothing. Its click is its own, never the
-     row's it is in. -->
+     move and a click a turn too many does nothing. Its click is its own, never its row's. -->
 {#snippet chevron(by: 1 | -1, off: boolean, name: string)}
   <button
     type="button"
@@ -230,15 +214,13 @@
         (var(--page) - 1) * var(--between)
     );
   }
-  /* A finger's: a fair target, further from the dot beside it. */
   @media (pointer: coarse) {
     .paged {
       --chevron: 32px;
       --gap: 12px;
     }
   }
-  /* A button of its own beside the dots (they are the round ones): square, a ground under it when
-     pointed at, as the bar's buttons have. Its target spans the row's height. */
+  /* Square, where the dots are round. Its target spans the row's height. */
   .chevron {
     position: relative;
     display: grid;

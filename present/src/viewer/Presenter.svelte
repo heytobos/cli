@@ -73,7 +73,6 @@
   let atEnd = $state(false);
   /** The audience window, when this one opened it or the audience made itself known (screens.ts). */
   let audience = $state<Window | null>(null);
-  /** Whether an audience window is open, whichever window opened it. */
   let audienceOpen = $state(false);
   /** The audience refused fullscreen to F here, as outside Chromium: it takes a click there. */
   let fullscreenRefused = $state(false);
@@ -83,7 +82,7 @@
   let next: Player;
   let sync: ReturnType<typeof joinWindows>;
 
-  /** The scene's number in the outline, of all of them: a hidden scene keeps its number and counts. */
+  /** Of all the scenes: a hidden scene keeps its number and counts. */
   const total = $derived(outline.scenes.length);
   const at = $derived(total ? position.scene + 1 : 0);
   const hiddenHere = $derived(!!outline.scenes[position.scene]?.hidden);
@@ -91,26 +90,21 @@
   const results = liveResults();
   const scenes = $derived(chapters.flatMap((c) => c.scenes));
   const hasActivities = $derived(scenes.some((s) => s.activity));
-  /** The chapter the stage is in, its heading lit. */
   const chapterHere = $derived.by(() => {
     let n = 0;
     return chapters.findIndex((c) => position.scene < (n += c.scenes.length));
   });
-  /** The scene list's numbers line up: each is as wide as the last one. */
   const digits = $derived(String(scenes.length).length);
-  /** Each scene's notes, by its id, in their paragraphs: the speaker's notes (notes.ts). */
   let notes = $state<Record<string, string[]>>({});
   const notesHere = $derived.by(() => {
     const id = scenes[position.scene]?.id ?? '';
     return Object.hasOwn(notes, id) ? notes[id]! : [];
   });
-  /** The current scene's poll, open on each of its beats while presenting. */
   const activityHere = $derived(scenes[position.scene]?.activity);
   /** Answers in the session, to every poll: before Present, what is left from the last one. */
   const answeredAll = $derived(
     Object.values(results.activities).reduce((sum, a) => sum + a.answered, 0),
   );
-  /** The room: "312 joined · 204 answered", this scene's while presenting. */
   const room = $derived(
     !showing
       ? `${results.joined} joined · ${answeredAll} answered`
@@ -118,25 +112,20 @@
         ? `${results.joined} joined · ${results.activities[activityHere.id]?.answered ?? 0} answered`
         : `${results.joined} joined`,
   );
-  /**
-   * Answers the room has given in this session, or the last one: New session is offered once
-   * there are some. Not who joined: phones still following are in the next session too.
-   */
+  /** New session is offered once there are answers. Not who joined: phones still following are in the next session too. */
   const answered = $derived(Object.keys(results.activities).length > 0);
 
-  /** The timer, from the first Present; the clock beside it is the time of day. */
   let timer = $state.raw(NEW_TIMER);
   const elapsed = $derived(seconds(timer, now));
   const pauseTimer = () => (timer = toggled(timer, (now = Date.now())));
   const resetting = new Confirm(3000);
   const stopping = new Confirm(3000);
 
-  /** The layout: the dividers where they were dragged, and the notes' size, in this browser. */
   const storage = () => {
     try {
       return typeof localStorage === 'undefined' ? undefined : localStorage;
     } catch {
-      // Reading it throws where the browser blocks a site's data: the layout then holds until the page goes.
+      // Reading it throws where the browser blocks a site's data.
       return undefined;
     }
   };
@@ -146,10 +135,7 @@
   let nowLabel = $state(0);
   let dragging = $state<'left' | 'slide' | 'next' | null>(null);
   let mainEl: HTMLElement;
-  /**
-   * Whether the slides play their animations, or land each step on its end state: in the room and
-   * on Now alike, which shows what the room does. This browser remembers it, as it does the layout.
-   */
+  /** Whether the slides play their animations, in the room and on Now alike. */
   let animate = $state(loadAnimate(storage()));
   function toggleAnimate() {
     animate = !animate;
@@ -160,7 +146,7 @@
 
   /** Notes come from the server, with a live deck: without, the slide takes the column. */
   const hasNotes = $derived(!!(config.live && config.events));
-  /** Next's caption's height: Next is as large as the column leaves it under the caption. */
+  /** Next's caption's height. */
   let nextHead = $state(0);
   const sized = $derived(
     arrange(layout, {
@@ -178,28 +164,17 @@
     saveLayout(storage(), layout);
   }
 
-  /**
-   * The layout a divider sets, put at `at` of `size`, each keeping what the other set: the
-   * columns' sets the width; the slide's sets the slide's height, as far as the column's width lets
-   * it, so the notes below keep the column's whole width; Next's sets Next's height, as far as its
-   * column's width lets it, and the scenes take the rest. A column never dragged widens or narrows
-   * to the slide instead, so no ground opens beside it.
-   */
+  /** The layout a divider sets, put at `at` of `size`, each keeping what the others set. */
   const dividerAt = {
     left: (at: number, size: number): Partial<Layout> => ({ left: dragLeft(at, size) }),
     slide: (at: number, size: number): Partial<Layout> => ({ slide: dragSlide(at, size) }),
     next: (at: number, size: number): Partial<Layout> => ({ next: dragNext(at, size) }),
   };
-  /** Where Next's divider is: under Next's caption and frame. */
   const nextAt = $derived(nextHead + 8 + (sized.next * 9) / 16 + 8 + GUTTER / 2);
-  /** A double click on any divider fits them all again. */
   const fitAgain = () =>
     relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide, next: DEFAULT_LAYOUT.next });
 
-  /**
-   * A divider follows the pointer while it is down, once a frame however often the pointer moves,
-   * as each move lays both slides out again; a double click puts it back.
-   */
+  /** A divider follows the pointer once a frame, as each move lays both slides out again. */
   function drag(which: 'left' | 'slide' | 'next', event: PointerEvent) {
     const gutter = event.currentTarget as HTMLElement;
     const across = which === 'left';
@@ -239,11 +214,9 @@
       gutter.removeEventListener('lostpointercapture', onUp);
     };
     gutter.addEventListener('pointermove', onMove);
-    // Let go, cancelled, or the capture lost any other way: the drag ends.
     gutter.addEventListener('lostpointercapture', onUp);
   }
 
-  /** By keyboard, a divider in focus moves with its arrows, not the stage. */
   function nudge(which: 'left' | 'slide' | 'next', event: KeyboardEvent) {
     const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
     if (by === undefined) return;
@@ -256,7 +229,6 @@
     else relayout(dividerAt.slide(sized.pane + GUTTER / 2 + by * 0.02 * mainHeight, mainHeight));
   }
 
-  /** The notes: their place kept through a scene's beats, and how many paragraphs are below. */
   let notesEl = $state<HTMLElement>();
   let notesBelow = $state(0);
   let notesAbove = $state(false);
@@ -273,10 +245,7 @@
       : 0;
   }
 
-  /**
-   * ⇧↓ and ⇧↑: to the next paragraph that starts below the top, or the one before, set just under
-   * the top's fade.
-   */
+  /** ⇧↓ and ⇧↑: to the next paragraph that starts below the top, or the one before. */
   function scrollNotes(by: 1 | -1) {
     const n = notesEl;
     if (!n) return;
@@ -300,10 +269,6 @@
     untrack(() => void tick().then(measureNotes));
   });
 
-  /**
-   * Scenes the audience has seen, while presenting: listed grey, as done. Presenting begun or
-   * joined mid-way, those before it showed.
-   */
   const seen = new SvelteSet<string>();
   function markSeen(at: Position) {
     const all = current.outline.scenes;
@@ -314,14 +279,10 @@
     if (showing) untrack(() => markSeen(position));
   });
 
-  /**
-   * Where the presenter was before a jump in the list, as a hash: Back (⌫) goes there, until they
-   * go on to another scene.
-   */
+  /** Where the presenter was before a jump in the list, as a hash: Back (⌫) goes there. */
   let back = $state<string | null>(null);
   const backTo = $derived(back === null ? undefined : parseHash(outline, back));
 
-  /** The list follows the stage: the current scene a third of the way down, under its chapter. */
   let nav = $state<HTMLElement>();
   let moreScenes = $state(false);
   /** A scroll of the list by hand holds it there a few seconds; a key press lets it follow again. */
@@ -329,13 +290,12 @@
   let fromList = false;
   let listed = false;
 
-  /** A chapter's heading's height: none in a deck with no chapters, whose one has no title. */
+  /** None in a deck with no chapters, whose one has no title. */
   const headingOf = (section: Element) =>
     section.querySelector<HTMLElement>('h3')?.offsetHeight ?? 0;
-  /** How far below a row's chapter heading, stuck on top, the row has to be to show whole. */
   const underHeading = (li: HTMLElement) => headingOf(li.closest('section')!) + 8;
 
-  /** A scroll that leaves whole rows under the chapter's heading: its start, or a row just clear of it. */
+  /** A scroll that leaves whole rows under the chapter's heading, stuck on top. */
   function listTarget(list: HTMLElement, li: HTMLElement): number {
     const head = underHeading(li);
     const want = Math.max(0, li.offsetTop - Math.max(list.clientHeight / 3, head));
@@ -390,7 +350,6 @@
     });
   });
 
-  // The pane resized: whether there is more below than the list shows (its fading foot).
   $effect(() => {
     void [mainHeight, sized.pane];
     void tick().then(measureList);
@@ -402,13 +361,8 @@
   }
 
   /**
-   * The scene, at a beat, that the mouse points at in the list, shown in Next's frame while it does,
-   * as the share link's contents preview it: a scene at its last beat, a beat's dot at that beat.
-   * The frame goes back to Next as the pointer leaves the list, or rests where no scene is (a
-   * chapter's heading, the ground under the last row), or once a row is clicked. It shows a row
-   * once the pointer rests on it (PEEK_REST), so one crossing the list to a row further down
-   * flashes none of those it passes. It swaps in at once: a fade dims a white slide toward the
-   * dark ground, a flicker.
+   * What the mouse points at in the list, shown in Next's frame once the pointer rests on it, so
+   * one crossing the list flashes nothing. No fade: it dims a white slide toward the dark ground.
    */
   let peek = $state<Position | null>(null);
   let peekTimer = 0;
@@ -420,17 +374,11 @@
     next?.go(to ?? step(current.outline, position, 1), false);
   }
   /**
-   * Where the pointer was at the last move, until it moves from there: no preview meanwhile. The
-   * browser says the pointer is over something new when only what is under it changed (a step
-   * takes a row's dots away, Now plays on), and a preview would come back over Next unasked. Each
-   * pointer event over the list says where it is, `pointerover` before `pointermove`.
+   * Where the pointer was at the last move: no preview until it moves from there, as the browser
+   * says it is over something new when only what is under it changed.
    */
   let restingAt: { x: number; y: number } | null = null;
   let pointerAt = { x: -1, y: -1 };
-  /**
-   * What the pointer is over in the list, a scene or a step's dot, as the list's own pointer events
-   * say: no move writes it, however many come while the pointer rests. Moved, it is previewed.
-   */
   let hovered: Position | null = null;
   const pointerMoved = (event: PointerEvent) => {
     pointerAt = { x: event.clientX, y: event.clientY };
@@ -443,18 +391,15 @@
     hovered = to;
     if (!restingAt) peekSoon(to, rest);
   }
-  /** The frame to show `to`, once the pointer has rested there. */
   function peekSoon(to: Position | null, rest = PEEK_REST) {
     window.clearTimeout(peekTimer);
     if (to ? peek && same(to, peek) : !peek) return;
     peekTimer = window.setTimeout(() => peekAt(to), rest);
   }
-  /** The step a dot points at, of its scene's; none for a whole scene. */
   const peekStep = $derived.by(() => {
     const of = peek ? (outline.scenes[peek.scene]?.beats.length ?? 0) : 0;
     return peek && of > 1 && peek.beat < of - 1 ? { at: peek.beat + 1, of } : null;
   });
-  /** A scene at its last beat: the whole slide, built up. */
   const whole = (scene: number): Position => ({
     scene,
     beat: Math.max(0, (current.outline.scenes[scene]?.beats.length ?? 1) - 1),
@@ -463,9 +408,7 @@
   function show(to: Position, publish: boolean, keepBack = false) {
     if (!keepBack && to.scene !== position.scene) back = null;
     if (showing) markSeen(to);
-    // Wherever the move came from (the keys, a clicker, the list, the audience's window, a push),
-    // Next is what comes next again, whatever the pointer rests on, and a preview still waiting
-    // doesn't come after it: it comes back once the pointer moves. Drawn once, below.
+    // Next is what comes next again, and a preview still waiting doesn't come after the move.
     window.clearTimeout(peekTimer);
     peek = null;
     restingAt = { ...pointerAt };
@@ -480,11 +423,7 @@
     if (showing) report(refOf(to));
   }
 
-  /**
-   * The server hears where the presenter is, so the room's phones follow: every move while
-   * presenting, a heartbeat, and as the window's stream comes back. Presenting never waits for it:
-   * a failed report is ignored, and the next one puts it right.
-   */
+  /** Presenting never waits for a report: a failed one is ignored, and the next puts it right. */
   let reported = false;
   let lastReport: Promise<unknown> = Promise.resolve();
   /** The end on its way: no move is reported after it, which would open the session again. */
@@ -496,12 +435,10 @@
   }
 
   /**
-   * Presenting has stopped: everything open on the phones closes. As JSON, the way every report goes,
-   * never a beacon: a beacon's text is a form's to the server, and Safari and Firefox send it from
-   * this page (no referrer) with its origin as `null`, which the server takes for another site's.
-   * After the last move's report, which landing after the end would open the session again; for half
-   * a second at most, since the page is leaving. Ended again meanwhile, as by Esc twice, it waits
-   * for the same end, rather than leave before it goes.
+   * Presenting has stopped: everything open on the phones closes. As JSON, never a beacon: Safari
+   * and Firefox send a beacon from this page (no referrer) with its origin as `null`, which the
+   * server takes for another site's. After the last move's report, which landing after the end
+   * would open the session again; for half a second at most, since the page is leaving.
    */
   function reportEnd(): Promise<void> {
     const live = config.live;
@@ -530,12 +467,7 @@
     return () => window.clearInterval(heartbeat);
   });
 
-  /**
-   * Start a new session, so a rehearsal's or the last class's answers don't show: its counts from
-   * zero, and the phones may answer again. The one control for it: a session also starts by itself
-   * after an hour away. The first click asks, the second within a few seconds starts it. The
-   * downloads keep every answer all the same.
-   */
+  /** A new session, so a rehearsal's answers don't show. The downloads keep every answer all the same. */
   let confirming = $state(false);
   let startingSession = $state(false);
   let confirmTimer = 0;
@@ -560,8 +492,7 @@
 
   function move({ by, delta }: Move) {
     const to = (by === 'beat' ? step : sceneStep)(current.outline, position, delta);
-    // A step forward finishes what plays, as in the room's window (Player.step). On the last beat,
-    // which has no move to carry it there, the room hears it by itself.
+    // On the last beat, which has no move to carry it there, the room hears the finish by itself.
     if (by === 'beat' && delta === 1 && same(to, position)) {
       current.stage.finish();
       sync.finish();
@@ -569,10 +500,8 @@
     show(to, true);
   }
 
-  /** A click in the list: from another scene, Back then returns to where the presenter was. */
   function jump(scene: number, beat: number) {
     const to = { scene, beat };
-    // Picked where it is: the frame is Next again, as show() makes it for any other.
     if (same(to, position)) return peekAt(null);
     const away = scene !== position.scene;
     const from = formatHash(current.outline, position);
@@ -605,10 +534,6 @@
     if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
   };
 
-  /**
-   * A scene's dots (BeatStrip), to the mouse: the one pointed at previewed in Next's frame, the
-   * scene's whole again once the pointer leaves them, and a click's focus let go, as the list's.
-   */
   const peeking =
     (scene: number): Attachment<HTMLElement> =>
     (strip) => {
@@ -643,11 +568,7 @@
     timer = started(timer, (now = Date.now()));
   }
 
-  /**
-   * Stopped, by the second click or Esc: until the page has gone home, the button stays, disabled,
-   * saying so, rather than turning back into Present for the moment the audience is closed. A
-   * presenter with no home to go to (a shared link's) stays, so its button turns back.
-   */
+  /** Until the page has gone home, Stop stays, disabled, rather than turn back into Present. */
   let stopped = $state(false);
 
   function end() {
@@ -660,7 +581,6 @@
     goHome();
   }
 
-  /** Presenting has stopped: back to the deck's page in the app, at this beat. */
   async function goHome() {
     await reportEnd();
     if (config.home) location.replace(`${config.home}${location.hash}`);
@@ -689,7 +609,6 @@
   onMount(() => {
     const a = letterbox(currentBox, 'start');
     const b = letterbox(nextBox, 'start');
-    // Now plays what the room plays, silent: the room's window alone is heard.
     silenceWindow();
     current = new Player(a.stage, config.manifest, {
       presenting: true,
@@ -713,30 +632,25 @@
     window.addEventListener('message', onMessage);
     sync = joinWindows(config.deck, 'presenter', {
       current: () => refOf(position),
-      // Esc in the audience.
       onEnd: goHome,
       onAudience: (open) => {
         audienceOpen = open;
         if (open) timer = started(timer, (now = Date.now()));
       },
       onRefused: () => (fullscreenRefused = true),
-      // A step forward on the last beat in the room's window: Now finishes what plays there too.
       onFinish: () => current.stage.finish(),
       animating: () => animate,
       running: () => current.stage.running(),
       onState: (ref, pickUp) => {
-        // A hidden scene too: the audience went to it.
         const to = parseHash(current.outline, `#${ref.scene}/${ref.beat}`);
         if (!to) return;
         show(to, false);
-        // Reloaded mid-talk: what the room has running goes on here from as far in.
         if (pickUp) void current.stage.resume(pickUp.running, pickUp.since);
       },
     });
     // An audience already open, reloaded with this view, plays the animations as this one says.
     sync.animate(animate);
-    // From the deck's page, which may be on a hidden scene: presenting begins at the next one that
-    // shows. A window reloaded mid-way hears where the other one is (windows.ts).
+    // From the deck's page, which may be on a hidden scene: presenting begins at the next that shows.
     show(current.startOf(location.hash), false);
 
     const onKey = (event: KeyboardEvent) => {
@@ -766,9 +680,7 @@
       if (audience?.closed) audience = null;
       now = Date.now();
     }, 500);
-    // Back from a lost connection, as after a release restarted the server, which forgot where the
-    // presenter is: it hears at once, rather than at the next heartbeat, so the phones' poll opens
-    // again within seconds.
+    // Back from a lost connection, the server may have forgotten where the presenter is.
     const unlisten =
       config.live && config.events
         ? listen(
@@ -787,9 +699,7 @@
         outline = current.outline;
         chapters = current.manifest.chapters;
         title = current.manifest.title;
-        // The players carried the place across the push, by scene: this window follows them, so
-        // the count, the list, the notes and where the phones are told the presenter is match the
-        // stage, and the next arrow steps from there.
+        // The players carried the place across the push, by scene: this window follows them.
         show(current.position ?? firstShown(current.outline), false);
       },
     );
@@ -822,22 +732,12 @@
     new Date(2026, 0, 1, hour, 0).toLocaleTimeString([], wallFormat),
   );
 
-  /**
-   * The view's keys, in a popover from the keyboard button or ?, rather than a line under the
-   * view: read once, then known, so the height goes to the notes. As a menu's rows, and as most
-   * apps' key lists have them: what it does, then its keys at the right, in groups by what they
-   * work on; keys that do the same joined by "or", keys held together by "+". Those of the moment
-   * only: the notes' with notes, fullscreen's with an audience to take it.
-   */
   let keysEl = $state<HTMLElement>();
   /** Its rows are there only while it is open: closed, their tooltips go with them. */
   let keysOpen = $state(false);
   let keysButton = $state<HTMLElement>();
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  /**
-   * Each row: what it does, its keys (alternatives, each the keys held together), and what it
-   * does said whole, in the row's tooltip.
-   */
+  /** What it does, its keys (alternatives, each the keys held together), and the row's tooltip. */
   type KeyRow = [string, string[][], string];
   const keyGroups = $derived<{ name: string; rows: KeyRow[] }[]>([
     {
@@ -910,7 +810,6 @@
   ]);
   /** Where the audience won't take F (Safari, Firefox): a click in it is the way. */
   const fullscreenByClick = $derived(showing && !(audience && !fullscreenRefused));
-  /** Opened, under its button, its right edge on the button's, grown out of it. */
   function placeKeys(event: ToggleEvent) {
     if (event.newState !== 'open' || !keysEl || !keysButton) return;
     const b = keysButton.getBoundingClientRect();
@@ -920,17 +819,14 @@
   }
 </script>
 
-<!-- The chrome's parts are each marked .tobos-chrome on-ink: tobos.ai's tokens and classes, turned
-     over for the dark ground, reach inside them (chrome-style.ts). None of them holds a slide, so a
-     deck's scenes inherit none of it. -->
+<!-- Each part is marked .tobos-chrome on-ink; none holds a slide, so a scene inherits none of it. -->
 <div
   class="presenter"
   class:dragging-left={dragging === 'left'}
   class:dragging-slide={dragging === 'slide'}
   class:dragging-next={dragging === 'next'}
 >
-  <!-- Three columns: where the talk is, the time in the middle, the buttons at the right. The
-       sides share what is left equally, so the time stays put whatever either side holds. -->
+  <!-- The sides share what is left equally, so the time stays put whatever either side holds. -->
   <header class="tobos-chrome on-ink">
     <div class="where">
       <strong>{title}</strong>
@@ -941,9 +837,6 @@
         <span class="meta">{room}</span>
       {/if}
     </div>
-    <!-- One quiet row, as a presenter's view has it: the time since Present, its pause and reset,
-         and past a hairline the time of day. No captions: each reading is named by its tooltip.
-         Up here, so Next has the right column to itself, level with Now. -->
     <div class="time" class:paused={timer.paused}>
       <span
         class="elapsed"
@@ -952,7 +845,6 @@
         {@attach tooltip({ kind: 'name', text: 'Elapsed time' })}>{duration(elapsed)}</span
       >
       <span class="ctls">
-        <!-- Paused, the way on fills with white: the one to press. -->
         <button
           class="btn btn-icon"
           class:btn-ghost={!timer.paused}
@@ -992,10 +884,7 @@
         >
       </span>
       <span class="time-sep" aria-hidden="true"></span>
-      <!-- The clock, or for the moment the reset asks again, what to do: one cell as wide as the
-           widest of them, the clock's widest hours included, so the time doesn't move when it
-           asks, nor at 10:00. Paused needs no word here: the digits dim and the way on fills with
-           white. -->
+      <!-- One cell as wide as its widest reading, so the time doesn't move when it asks, nor at 10:00. -->
       <span class="swap clock-cell" {@attach tooltip({ kind: 'name', text: 'Time of day' })}
         ><span class="clock" class:gone={resetting.armed}>{wall}</span
         >{#each wallWidest as widest, i (i)}<span class="clock gone" aria-hidden="true"
@@ -1020,7 +909,6 @@
         onbeforetoggle={(event) => (keysOpen = event.newState === 'open')}
         ontoggle={placeKeys}
       >
-        <!-- Its own key at the right of its title, as each row's are. -->
         <p class="keys-head">Keyboard shortcuts<kbd class="kbd">?</kbd></p>
         {#each keysOpen ? keyGroups : [] as group (group.name)}
           <p class="keys-group">{group.name}</p>
@@ -1045,8 +933,6 @@
         {/if}
       </div>
       {#if answered && config.live && hasActivities}
-        <!-- Asking again, a button fills with white, the one to press: the label says what the next
-           click does. -->
         <button
           class="btn"
           class:btn-primary={confirming}
@@ -1055,8 +941,6 @@
         >
       {/if}
       {#if showing || stopped}
-        <!-- Quiet, and a click asks once more: ending the talk is the one thing here not to hit by
-           accident. Esc ends it at once. Ended, it stays, disabled, until the page has gone. -->
         <button
           class="btn stop"
           class:btn-primary={stopping.armed}
@@ -1090,9 +974,6 @@
                 ><EyeOff size={12} strokeWidth={1.5} aria-hidden="true" />Hidden</span
               >{/if}</span
           >
-          <!-- The animations, the room's and Now's: at the right of the caption over what the room
-               sees, as the notes' sizes are over the notes. Off, Now itself shows it, and the
-               button's mark is crossed out. -->
           <span class="spacer"></span>
           <button
             class="btn btn-ghost btn-icon"
@@ -1114,12 +995,9 @@
               />{:else}<SparklesOff size={16} strokeWidth={1.5} aria-hidden="true" />{/if}</button
           >
         </div>
-        <!-- Showing a hidden scene, the audience sees what is off the plan: Now is framed, and its
-             caption says so. -->
         <div class="box now" class:off={hiddenHere} bind:this={currentBox}></div>
       </div>
       {#if hasNotes}
-        <!-- A window splitter, as WAI-ARIA has it: a separator that takes the focus and moves. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="tobos-chrome on-ink gutter across for-slide"
@@ -1163,7 +1041,6 @@
               }}><AArrowUp size={16} strokeWidth={1.5} aria-hidden="true" /></button
             >
           </div>
-          <!-- The notes of this scene, as written on the deck's page: the speaker's notes. -->
           <div
             class="notes"
             class:more={notesBelow > 0}
@@ -1195,9 +1072,7 @@
     ></div>
     <aside>
       <div class="tobos-chrome on-ink next-head" bind:offsetHeight={nextHead}>
-        <!-- A scene pointed at in the list: a tag after its title says the frame shows it, not
-             what comes next, as Now's caption flags its own; a step's dot, which step. The title
-             gives way first, cut with …, the step and the tag never. -->
+        <!-- A scene pointed at in the list: a tag says the frame shows it, not what comes next. -->
         {#if peek}
           <span class="cap peek-cap"
             ><span class="peek-title">{peek.scene + 1} · {scenes[peek.scene]?.title ?? ''}</span
@@ -1221,8 +1096,6 @@
           >
         {/if}
       </div>
-      <!-- Showing a scene pointed at, the frame is ringed with a dashed line, on the ground outside
-           it: a stand-in, not what comes next. -->
       <div class="next-frame" class:peeking={peek} style:max-width="{sized.next}px">
         <div class="box next" class:end={atEnd && !peek} bind:this={nextBox}></div>
       </div>
@@ -1252,23 +1125,18 @@
         }}
         onpointermove={pointerMoved}
         onpointerover={(event) => {
-          // Over no scene: Next again, after a moment, so crossing a heading from one scene to
-          // another doesn't flash it.
+          // Over no scene: Next again, after a moment, so crossing a heading doesn't flash it.
           pointerMoved(event);
           if (event.pointerType !== 'mouse' || (event.target as Element).closest('li')) return;
           hover(null, 150);
         }}
       >
         {#each chapters as chapter, c (chapter.id)}
-          <!-- Each chapter's heading stays at the top while its scenes scroll, until the next one's
-               pushes it out. A deck with no chapters has its scenes in one with no title: no
-               heading. -->
           <section class:here={chapterHere === c}>
             {#if chapter.title}<h3>{chapter.title}</h3>{/if}
             <ol>
               {#each chapter.scenes as scene, s (scene.id)}
                 {@const index = sceneIndex(c, s)}
-                <!-- A hidden scene is listed, dimmed: presenting steps over it, a click shows it. -->
                 <li
                   class:current={index === position.scene}
                   class:hidden={scene.hidden}
@@ -1277,8 +1145,7 @@
                   aria-current={index === position.scene ? 'step' : undefined}
                   onpointerover={(event) => {
                     pointerMoved(event);
-                    // The row, but not a step's dot on it, which previews its own step (peeking):
-                    // entering straight onto a dot, the row's turn would come after the dot's.
+                    // Not a step's dot: entering straight onto one, the row's turn would come after its.
                     if (
                       event.pointerType === 'mouse' &&
                       !(event.target as Element).closest('[data-beat]')
@@ -1286,13 +1153,12 @@
                       hover(whole(index));
                   }}
                 >
-                  <!-- The row is the button, its ::after the whole row: the pointer rests on it, and
-                       its title, cut after two lines, shows whole over itself (data-cut). -->
+                  <!-- The row is the button, its ::after the whole row. -->
                   <button
                     class="scene"
                     onclick={(event) => {
                       jump(index, 0);
-                      // Clicked, the row is seen: moved within it, the pointer previews nothing.
+                      // Clicked, the pointer moved within the row previews nothing.
                       if (event.detail > 0) hovered = null;
                       blurred(event);
                     }}
@@ -1307,11 +1173,7 @@
                         aria-label="hidden"
                       />{/if}</button
                   >
-                  <!-- Its steps, the deck page's and the share link's dots (BeatStrip): the one on
-                       stage the dot in ink, the one pointed at showing its number over its
-                       neighbours. Pointing at one previews that step in Next's frame, a click goes
-                       there. Every step, not a page of them: the presenter goes to any. Shown on the
-                       scene on stage and the one pointed at; none for a single step. -->
+                  <!-- Every step, not a page of them, as the presenter goes to any. -->
                   {#if scene.beats.length > 1}
                     <span class="beats" {@attach peeking(index)}>
                       <BeatStrip
@@ -1339,16 +1201,13 @@
 </div>
 
 <style>
-  /* Dark, so the slides are what you look at: tobos.ai's look turned over (.on-ink), and its faces.
-     The ground is written out here, as the tokens are set only on the chrome's parts
-     (chrome-style.ts), never round a slide. */
+  /* The ground is written out: the tokens are set only on the chrome's parts, never round a slide. */
   .presenter {
     position: fixed;
     inset: 0;
     display: grid;
     grid-template-rows: auto 1fr;
     gap: 12px;
-    /* None at the foot: the notes and the scenes run to the screen's edge, as they scroll. */
     padding: 12px 20px 0;
     box-sizing: border-box;
     background: #121a2c;
@@ -1373,8 +1232,7 @@
   }
   header {
     display: grid;
-    /* The buttons' column never narrower than the buttons, so on a narrow screen they never run
-       over the time: the title's gives way first, and is cut short. */
+    /* The buttons' column never narrower than the buttons: the title's gives way first. */
     grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
     align-items: center;
     gap: var(--s6);
@@ -1391,7 +1249,6 @@
   .acts {
     justify-content: flex-end;
   }
-  /* On one line, cut short with … rather than run into the time. */
   header strong {
     min-width: 0;
     overflow: hidden;
@@ -1400,7 +1257,6 @@
     font: 600 var(--text-heading) / 1.35 var(--sans);
     letter-spacing: var(--track-title);
   }
-  /* Where the talk is and who is in the room: numbers, in the sans, each the same width. */
   .meta {
     flex: none;
     color: var(--ink-2);
@@ -1411,8 +1267,6 @@
   .at {
     color: var(--ink);
   }
-  /* Who is in the room gives way after the title, cut with …; on the narrowest window, what is
-     left is clipped at its column, so it never runs into the time. */
   .where {
     overflow: hidden;
   }
@@ -1462,25 +1316,21 @@
     margin-bottom: var(--s2);
     white-space: nowrap;
   }
-  /* A block, so the Now caption's row is as tall as Next's beside it; in a narrow column, cut
-     short rather than run under the switch. */
+  /* A block, so the Now caption's row is as tall as Next's beside it. */
   .now-label .cap {
     display: block;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* What the caption over Now flags (hidden, no animations), each a tag beside it. */
   .now-label .tag {
     margin-left: var(--s2);
     vertical-align: middle;
   }
-  /* What a caption says when a button asks again is in ink. */
   .flag {
     color: var(--ink);
   }
-  /* A letterbox: the slides sit on the ground, under their labels, not in black bars. The tokens
-     stop above them, so their values are written out: the ground's line, its ink-2. */
+  /* A letterbox. The tokens stop above the slides, so their values are written out. */
   .box {
     box-sizing: border-box;
     background: transparent;
@@ -1489,8 +1339,7 @@
     min-height: 0;
     overflow: hidden;
   }
-  /* A hairline round each slide, so a dark one doesn't melt into the ground; round a hidden one, a
-     frame twice as thick in the ground's ink-2. */
+  /* A hairline round each slide, so a dark one doesn't melt into the ground. */
   .box :global(.tobos-stage::after) {
     content: '';
     position: absolute;
@@ -1514,7 +1363,6 @@
     width: 100%;
     aspect-ratio: 16 / 9;
   }
-  /* The ground's ink-2, written out, as the tokens stop above the slides (TOB-535). */
   /* 2px, so the frame alone says it from a lectern, without the caption read. */
   .next-frame.peeking::before {
     content: '';
@@ -1523,8 +1371,6 @@
     border: 2px dashed #a5adbf;
     pointer-events: none;
   }
-  /* The scene previewed is named as its row is, at the rows' size, the title in ink: read from a
-     lectern. */
   .peek-cap {
     display: flex;
     align-items: center;
@@ -1540,7 +1386,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A space from the title, as its own dot has, not the caption's gap. */
   .peek-step {
     flex: none;
     margin-left: calc(var(--s1) - var(--s2));
@@ -1549,7 +1394,6 @@
   .peek-cap .tag {
     flex: none;
   }
-  /* The end of the deck: an empty frame where the next slide would be. */
   .box.next.end {
     border: 1px dashed rgba(255, 255, 255, 0.14);
   }
@@ -1557,7 +1401,7 @@
     visibility: hidden;
   }
 
-  /* Dividers: drag to resize, double-click to reset; a grip in the middle says they move. */
+  /* Dividers */
   .gutter {
     flex: none;
     position: relative;
@@ -1598,7 +1442,6 @@
     left: 0;
     right: 0;
   }
-  /* The grip, a pill. */
   .gutter::before {
     border-radius: var(--radius-pill);
     --corner: round;
@@ -1656,7 +1499,6 @@
   .notes p.none {
     color: var(--ink-2);
   }
-  /* More below: the last lines fade, so a cut line doesn't read as the end; more above, the first. */
   .notes.more {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
   }
@@ -1673,8 +1515,7 @@
     );
   }
 
-  /* Time: one row in the header's middle column, as tall as its buttons. */
-  /* The two readings on one baseline, the buttons and the hairline centred between them. */
+  /* Time */
   .time {
     display: flex;
     align-items: baseline;
@@ -1694,23 +1535,19 @@
     margin: 0 var(--s2) 0 0;
     background: var(--line);
   }
-  /* The digits in the sans, each the same width, so the number doesn't shift as it counts; room
-     for 1:00:00 kept from the start, as a lecture runs past the hour, the digits against the
-     buttons. */
+  /* Room for 1:00:00 kept from the start, as a lecture runs past the hour. */
   .elapsed {
     min-width: 7ch;
     text-align: right;
     font: 500 var(--text-title) / var(--control) var(--sans);
     font-variant-numeric: tabular-nums;
   }
-  /* Paused: the digits go to ink-3, below the clock's ink-2, and hold still: stopped, at a glance. */
   .time.paused .elapsed {
     color: var(--ink-3);
   }
   .clock-cell {
     align-items: center;
   }
-  /* A step under the elapsed time, which is the reading that counts while presenting. */
   .clock {
     color: var(--ink-2);
     font: 400 var(--text-read) / 1 var(--sans);
@@ -1722,8 +1559,7 @@
     white-space: nowrap;
   }
 
-  /* Next, and the way back after a jump; as tall as the button, so it doesn't jump when it comes,
-     and its slide starts level with Now's. */
+  /* As tall as the Back button, so it doesn't jump when it comes. */
   .next-head {
     display: flex;
     align-items: center;
@@ -1743,9 +1579,6 @@
   nav.more {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
   }
-  /* A chapter's heading, as the share link's contents have it: stuck at the top while its scenes
-     scroll, its words in the middle of its padding, no line under it; the current chapter's
-     white. The room between chapters is theirs, outside the heading. */
   h3 {
     position: sticky;
     top: 0;
@@ -1767,11 +1600,8 @@
     margin: 0;
     padding: 0;
   }
-  /* A row's states, as the share link's contents have them: titles a little clear, whole under
-     the pointer; the scene on stage whole, at 500, on the tint, with the brand's red at its edge:
-     where the talk is, while presenting, is the one place outside the app label that red marks a
-     position (VOICE.md). Under the pointer, a faint wash. */
-  /* At the share link's contents' measures: 8px above and below, a control's height at least. */
+  /* The scene on stage has the brand's red at its edge: where the talk is, while presenting, is the
+     one place outside the app label that red marks a position (VOICE.md). */
   li {
     position: relative;
     box-sizing: border-box;
@@ -1796,7 +1626,6 @@
     color: var(--ink);
     font-weight: 500;
   }
-  /* The whole row is the scene's button; its beats sit above it. */
   .scene {
     all: unset;
     flex: 0 1 auto;
@@ -1811,7 +1640,6 @@
     position: absolute;
     inset: 0;
   }
-  /* Two lines at most, never cut short with … on the first. */
   .scene-title {
     display: -webkit-box;
     overflow: hidden;
@@ -1828,8 +1656,6 @@
   li.done .scene-title {
     color: var(--ink-2);
   }
-  /* Hidden, as the deck's page has it: the number kept, the title faded, a crossed-out eye after
-     it; fainter than done, unless it is on stage. */
   li.hidden .scene-title {
     color: var(--ink-2);
   }
@@ -1851,8 +1677,6 @@
     outline: var(--focus);
     outline-offset: var(--focus-offset);
   }
-  /* A scene's steps (BeatStrip, turned over by .on-ink): above the row's button, on the scene on
-     stage and the row pointed at or focused only. */
   .beats {
     position: relative;
     z-index: 1;
@@ -1864,9 +1688,7 @@
   li:not(.current, .peeked, :focus-within) .beats {
     visibility: hidden;
   }
-  /* The keys: a menu's popover turned over for the dark ground, its edge a hairline, as the dark
-     swallows its shadow; under its button, placed by placeKeys. Its rows as a menu's: the words,
-     then the keys at the right. */
+  /* The keys: a menu's popover, its edge a hairline, as the dark swallows its shadow. */
   .keys {
     position: fixed;
     inset: auto;

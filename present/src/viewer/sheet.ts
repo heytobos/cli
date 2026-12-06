@@ -3,12 +3,9 @@ import type { ViewerConfig } from './config.ts';
 
 /**
  * A contact sheet of a deck's media, for a chat to see what the person dropped on the deck's page:
- * the files the address's hash names (`#a.jpg/team%2Fada.png`), each whole in a tile, with its
- * name, and what it is under it: a picture's size in pixels, a video's frame from a tenth in and
- * its length, a sound's length, a font's letters. Each is fitted whole, never cropped, on a grey
- * checkerboard, so a white logo shows as well as a black one. The renderer takes it as one JPEG. It
- * runs no deck code, and is drawn apart from the master's styles, in a shadow root, in tobos.ai's
- * look: its host is chrome (chrome-style.ts), whose tokens the shadow root inherits.
+ * the files the address's hash names (`#a.jpg/team%2Fada.png`), each whole in a tile on a grey
+ * checkerboard, so a white logo shows as well as a black one. It runs no deck code, and is drawn
+ * apart from the master's styles, in a shadow root whose host is chrome.
  */
 export function showSheet(root: HTMLElement, config: ViewerConfig): Promise<void> {
   const names = location.hash
@@ -55,7 +52,7 @@ export function showSheet(root: HTMLElement, config: ViewerConfig): Promise<void
     });
   });
   // Its words in the face they ask for, before the picture is taken; in the fallback if the face
-  // doesn't come in time, as a file that can't be shown doesn't hold the picture up either.
+  // doesn't come in time.
   const face = within(document.fonts.load("400 14px 'Tobos Sans'"), 5_000).catch(() => undefined);
   return Promise.all([...drawn, face]).then(() => undefined);
 }
@@ -109,14 +106,12 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-/** Once `event` fires on `target`, or rejected on its error. */
 const once = (target: EventTarget, event: string) =>
   new Promise<void>((resolve, reject) => {
     target.addEventListener(event, () => resolve(), { once: true });
     target.addEventListener('error', () => reject(new Error('error')), { once: true });
   });
 
-/** One file drawn into its tile, and what it is said: done when it shows. */
 async function drawFile(view: HTMLElement, entry: MediaEntry, said: (what: string) => void) {
   const url = `media/${entry.hash}`;
   const [kind] = entry.type.split('/');

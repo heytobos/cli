@@ -8,9 +8,7 @@ import { outlineOf } from './player.svelte.ts';
 import { contextFor } from './shown.ts';
 import { settled } from './ready.ts';
 
-/**
- * Each scene at its last beat as a 1920×1080 page: what the renderer prints as the deck's PDF.
- */
+/** Each scene at its last beat as a 1920×1080 page: what the renderer prints as the deck's PDF. */
 export async function showPrint(root: HTMLElement, config: ViewerConfig): Promise<boolean> {
   document.documentElement.classList.add('tobos-print');
   const outline = outlineOf(config.manifest);

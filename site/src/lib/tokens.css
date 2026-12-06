@@ -1,8 +1,6 @@
 /*
- * The Tobos look as tokens: colour, type, space, shape, depth, motion and focus. tobos.ai uses them,
- * and the app imports this file (`@tobos/site/tokens.css`) so both read the same values; the app's
- * Tailwind names them too (app.css: `text-ui`, `shadow-float`, `rounded-control`…). The faces are
- * in fonts/fonts.css. VOICE.md ("The look") describes the look; brand/system/ shows it.
+ * The Tobos look as tokens. tobos.ai uses them, and the app imports this file
+ * (`@tobos/site/tokens.css`) so both read the same values. VOICE.md ("The look") describes them.
  */
 :root {
   /* Ink, from text down to hairlines */
@@ -23,8 +21,7 @@
      ticked row. With weight 500, never red. ink-3 on it 4.9:1. */
   --selected: #eaecf0;
   /* The brand's red, the brand's alone: the app label under the wordmark, where the talk is while
-     presenting (the edge of the presenter's scene on stage), the site's illustrations. No words
-     but the app label's. */
+     presenting, the site's illustrations. No words but the app label's. */
   --pop: #ef4423;
   /* What destroys and what went wrong: the danger button, a destructive menu item, an error's
      border, words and notice. White on it 5.5:1 at 13px. */
@@ -73,8 +70,7 @@
   --radius-dialog: 6px; /* a dialog, a sheet's top */
   --radius-pill: 999px; /* a tag, a status */
 
-  /* Depth: a lift for controls, then what floats and what stops you, each the ink, layered: a
-     ring for the edge, a soft fall, a close shade. And the scrim behind what stops you. */
+  /* Depth: a lift for controls, then what floats and what stops you; and the scrim behind that. */
   --shadow-lift: 0 1px 2px rgba(var(--sh), 0.06);
   --shadow-float:
     0 0 0 1px rgba(var(--sh), 0.1), 0 10px 28px -6px rgba(var(--sh), 0.2),
@@ -91,8 +87,7 @@
   --t-ui: 0.2s;
   --t-state: 0.12s;
 
-  /* Focus: one ring for every control, on :focus-visible, flush to it: ink, 16:1 on white and on
-     the canvas */
+  /* Focus: one ring for every control, flush to it: ink, 16:1 on white and on the canvas */
   --focus: 2px solid var(--ink);
   --focus-offset: 0px;
 }

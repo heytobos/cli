@@ -1,12 +1,11 @@
 import type { ContentsDeck } from './contents.ts';
 
-/** How long a number typed waits for Enter. */
+/** How long a number typed waits for Enter, in ms. */
 const WAIT = 2500;
 
 /**
  * A scene by its number, as Keynote and PowerPoint go to a slide: digits typed anywhere on a share
- * link show "Go to 9 ↵" over its bar, and Enter goes there (and `onJump` closes the contents); Esc,
- * or a pause, drops them. A number past the last says how far they go.
+ * link show "Go to 9 ↵" over its bar, and Enter goes there; Esc, or a pause, drops them.
  */
 export function numberJump(deck: ContentsDeck, onJump: () => void): { dispose: () => void } {
   const chip = document.createElement('div');
@@ -23,7 +22,6 @@ export function numberJump(deck: ContentsDeck, onJump: () => void): { dispose: (
   const total = () => deck.manifest().chapters.reduce((n, c) => n + c.scenes.length, 0);
   const onKey = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    // A field's digits are its own.
     if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable]'))
       return;
     const n = total();

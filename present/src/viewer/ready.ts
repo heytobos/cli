@@ -1,10 +1,6 @@
 import { videoFramesReady } from '../playback.ts';
 
-/**
- * Wait until what is on screen is fully drawn: fonts, images, video frames. True when it is;
- * false when `timeout` came first, and then it says so in the console too. `tobos render`
- * reports a false (cli/src/render.ts).
- */
+/** Wait until fonts, images and video frames are drawn. False when `timeout` came first. */
 export async function settled(root: HTMLElement, timeout = 10_000): Promise<boolean> {
   let timer = 0;
   const work = (async () => {
@@ -12,7 +8,7 @@ export async function settled(root: HTMLElement, timeout = 10_000): Promise<bool
     const images = [...root.querySelectorAll('img')].filter((img) => !img.complete);
     await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
     // A video that was just sought shows its old frame until the seek is done. Waiting for
-    // "loadeddata" alone, as this once did, never returns after a seek: it fires only once.
+    // "loadeddata" alone never returns after a seek: it fires only once.
     await videoFramesReady(root);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   })();

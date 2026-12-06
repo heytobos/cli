@@ -9,56 +9,40 @@ import { Previews, type Preview } from './previews.ts';
 
 /**
  * A share link's contents: the deck's chapters and the scenes the link shows, numbered as it shows
- * them, from the count button on the bar ("9 / 32", so a viewer can tell someone "scene 9").
- *
- * In a window 640px wide or more, the list grows out of the button, as the app's menus grow out
- * of theirs (grow.ts): pointing at the button a moment opens it, a click too, and leaving the
- * button, the list and the preview closes it. Opened from the keys or by a finger it stays until a
- * pick, Esc, Tab, a press outside or the button again. Beside it, while a mouse points at a row,
- * the slide's preview, and on the row its steps, the deck page's BeatStrip. In a narrower window it
- * is the components library's sheet from the foot, opened by a click or a tap, closed by Close, a
- * pull down, a tap on the scrim or a pick. The window decides the shape, the input the rest.
- *
- * While it is open its keys are the deck's: ↑ ↓ Home End move between rows, ← → step the row's
- * preview, Enter or Space goes there, Esc closes, Tab closes and goes on from the button. Typing a
- * number and Enter goes to that scene, open or not (jump.ts).
+ * them, from the count button on the bar ("9 / 32", so a viewer can tell someone "scene 9"). In a
+ * window 640px wide or more, a list that grows out of the button, a row's preview beside it; in a
+ * narrower one, a sheet from the foot. The window decides the shape, the input the rest: opened
+ * by pointing, leaving closes it; from the keys or by a finger, it stays until closed.
  */
 export interface ContentsDeck {
   manifest: () => SharedManifest;
   /** The scene on stage, by its index among those the link shows. */
   scene: () => number | undefined;
-  /** The beat on stage, by its index in its scene. */
   beat: () => number | undefined;
-  /** A scene from its first beat. */
   go: (scene: number) => void;
-  /** A scene at one of its beats. */
   goTo: (scene: number, beat: number) => void;
-  /** A scene's code, from where the deck now has it (a push moves it): for its preview. */
+  /** A scene's code, from where the deck now has it (a push moves it). */
   load: (scene: number) => Promise<SceneModule>;
 }
 
 export interface Contents {
-  /** The bar's button that opens them. */
   button: HTMLButtonElement;
-  /** The deck moved, or a push changed it. */
   moved: () => void;
   dispose: () => void;
 }
 
 /** The house curve (tokens.css, --ease), for what moves here outside the chrome's tokens. */
 const EASE = 'cubic-bezier(0.22, 0.61, 0.24, 1)';
-/** How long the pointer rests on the button before the list opens: on its way to Fullscreen, not. */
+/** Times in ms. How long the pointer rests on the button before the list opens. */
 const INTENT = 120;
 /** How long the list stays once the pointer has left it, the button and the preview. */
 const GRACE = 100;
-/** A fade or a glide of the preview. */
 const QUICK = 150;
 /** A scroll that is browsing, not a notch: past a row, or longer than this. */
 const SCROLLED_PX = 36;
 const SCROLLED_MS = 100;
 /** How long a scroll has stopped before the preview comes back. */
 const SETTLE = 120;
-/** The preview's widest, and its gap to the list and the window. */
 const PREVIEW = 480;
 const SMALLEST = 200;
 
@@ -85,8 +69,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   live.setAttribute('aria-live', 'polite');
   list.append(chapters, live);
 
-  // A row's slide, beside the list: titles don't say what a slide looks like. Not chrome, whose
-  // tokens and white words a slide inside it would take as its own.
+  // Not chrome, whose tokens and white words a slide inside it would take as its own.
   const peek = document.createElement('div');
   peek.className = 'tobos-preview';
   peek.setAttribute('aria-hidden', 'true');
@@ -98,7 +81,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   document.body.append(scrim, list, peek);
 
   const previews = new Previews(deck.load);
-  // Before the list's keys, so a number's Enter is the number's: it goes there, and closes the list.
+  // Before the list's keys, so a number's Enter is the number's.
   const jump = numberJump(deck, () => {
     if (!open) return;
     const inList = list.contains(document.activeElement);
@@ -120,9 +103,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
 
   // ———— the list
 
-  /** Each row's go button, by scene. */
   let rows: HTMLButtonElement[] = [];
-  /** The step dots mounted, by scene: on the rows that show them, kept while the list is open. */
   const strips = new Map<number, Strip>();
   /** The manifest the list was drawn from: a push brings a new one, a move doesn't. */
   let drawn: SharedManifest | undefined;
@@ -143,7 +124,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       if (chapter.title && chapter.scenes.length) {
         const heading = document.createElement('h3');
         heading.textContent = chapter.title;
-        // A chapter's heading goes to its first scene, as a chapter in a document's contents does.
         heading.dataset.scene = String(first);
         section.append(heading);
       }
@@ -155,7 +135,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         item.dataset.scene = String(i);
         const go = document.createElement('button');
         go.type = 'button';
-        // Out of Tab's way, as a menu's items are: the arrows move through the rows, Tab leaves.
         go.tabIndex = -1;
         const count = document.createElement('span');
         count.className = 'tobos-count';
@@ -164,7 +143,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         const words = document.createElement('span');
         words.className = 'tobos-title';
         words.textContent = scene.title;
-        // Cut short with … on its one line, whole on hover, as the drive's titles are.
         setTooltip(words, { kind: 'reveal', text: scene.title });
         go.append(count, words);
         item.append(go);
@@ -183,7 +161,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     mark();
   };
 
-  /** A row's dots, mounted the first time it shows them. */
   const stripOf = (i: number) => {
     let s = strips.get(i);
     const host = rowOf(i)?.querySelector<HTMLElement>('.tobos-contents-steps');
@@ -193,8 +170,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         host,
         [...beats],
         (k) => pickAt(i, k),
-        // Beside a preview, it shows the step the turn brought in; a sheet has none, and a tap on
-        // the row then goes to the scene's start, as before.
+        // Beside a preview, it shows the step the turn brought in; a sheet has none.
         (k) => sheet || showStep(i, k),
       );
       strips.set(i, s);
@@ -209,7 +185,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       pointed: shown.scene === i ? shown.step : -1,
     });
 
-  /** The scene on stage marked, in the list as it is, so the row the keys are on keeps its focus. */
   const mark = () => {
     const at = deck.scene();
     rows.forEach((row, i) => {
@@ -223,7 +198,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     for (const i of strips.keys()) paintStrip(i);
   };
 
-  /** The row lit as pointed at, its dots shown: the one under the pointer, or a heading's. */
   let pointed: HTMLElement | null = null;
   const point = (i: number) => {
     const row = rowOf(i);
@@ -237,12 +211,9 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     for (const [j, s] of strips) if (j !== i) s.reset();
   };
 
-  /** The list's foot fades while there is more below. */
   const edges = () =>
     list.classList.toggle('tobos-more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
 
-  // The scenes' code fetched for the rows in sight and half a list's height around them, so a
-  // preview draws the frame it shows; none further, for a long deck.
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries)
@@ -271,13 +242,11 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       return;
     }
     sheet = isSheet();
-    // A sheet is opened on purpose, and stays until closed.
     open = sheet ? 'held' : how;
     if (deck.manifest() !== drawn) draw();
     else mark();
     list.classList.toggle('tobos-sheet', sheet);
     if (sheet) {
-      // As the house's sheet ends in Cancel: Close, kept at the foot as the list scrolls.
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'btn tobos-contents-close';
@@ -293,7 +262,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       list.style.left = list.style.bottom = list.style.maxHeight = '';
     } else {
       list.replaceChildren(chapters, live);
-      // Out of the button: its left edge on the button's, its foot 8px above it.
       const b = button.getBoundingClientRect();
       list.style.left = `${b.left}px`;
       list.style.bottom = `${innerHeight - b.top + 8}px`;
@@ -304,7 +272,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     list.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     onToggle(true);
-    // The scene on stage in the middle of the list.
     const here = rowOf(deck.scene() ?? -1);
     if (here) list.scrollTop = here.offsetTop - (list.clientHeight - here.offsetHeight) / 2;
     edges();
@@ -352,27 +319,24 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     else done();
   };
 
-  /** A scene picked, at a step or from its start: there, and closed. */
   const pickAt = (i: number, step: number, byKeys = false) => {
     // Picked from the keys, the focus goes back to the button, as Esc gives it, not to the page.
     const active = document.activeElement;
     const fromKeys =
       byKeys || Boolean(active && list.contains(active) && active.matches(':focus-visible'));
     if (step >= 0) deck.goTo(i, step);
-    // The scene on stage stays at its beat.
     else if (i !== deck.scene()) deck.go(i);
     hide();
     if (fromKeys) button.focus({ preventScroll: true });
     // Clicked, the arrows step the deck again rather than a row on its way out.
     else if (active && list.contains(active)) (active as HTMLElement).blur();
   };
-  /** What a row or the preview goes to: the step shown on it, if one is, else its start. */
   const pick = (i: number, byKeys = false) =>
     pickAt(i, shown.scene === i ? shown.step : -1, byKeys);
 
   // ———— the preview
 
-  /** The scene and step the preview shows (-1, its last, the whole slide), and the step's row. */
+  /** What the preview shows: step -1 is its last, the whole slide. */
   let shown = { scene: -1, step: -1 };
   let peeked = -1;
   let current: Preview | undefined;
@@ -389,14 +353,12 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     fade.finished.then(
       () => {
         if (fading === fade) fading = undefined;
-        // Unless a row was pointed at again meanwhile.
         if (peeked === -1) peek.hidden = true;
       },
       () => undefined,
     );
   };
 
-  /** Scene `i`'s slide beside the list, level with `at` (its row, or its chapter's heading). */
   const showPeek = (i: number, at: HTMLElement) => {
     if (!open || sheet) return;
     // Pointed at again mid-fade: it comes back from where that fade had it.
@@ -419,12 +381,10 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     peek.hidden = false;
     const r = at.getBoundingClientRect();
     const h = peek.offsetHeight;
-    // Where it is on screen now, mid-glide too.
     const from = peek.getBoundingClientRect().top;
     const to = Math.max(16, Math.min(innerHeight - h - 16, r.top + r.height / 2 - h / 2));
     glide?.cancel();
     peek.style.top = `${to}px`;
-    // From row to row it glides, from wherever it was; the first time it is just there, fading in.
     if (!first && moved && Math.abs(from - to) > 0.5 && !reduced())
       glide = peek.animate([{ transform: `translateY(${from - to}px)` }, { transform: 'none' }], {
         duration: QUICK,
@@ -437,7 +397,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       });
   };
 
-  /** A step of scene `i` in its preview, its dot lit; -1, the whole slide again. */
   const showStep = (i: number, step: number) => {
     const was = shown.scene;
     shown = step >= 0 ? { scene: i, step } : { scene: -1, step: -1 };
@@ -449,13 +408,11 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   /** Where the mouse is, while it is on the list; null once the keys moved last. */
   let pointer: { x: number; y: number } | null = null;
 
-  /** What the pointer rests on: a row (its title, or a dot's step), or a heading's first scene. */
   const pointAt = (target: Element) => {
     const heading = target.closest<HTMLElement>('h3[data-scene]');
     const row = target.closest<HTMLElement>('.tobos-contents-row');
     if (heading) {
       const i = Number(heading.dataset.scene);
-      // The row it goes to lights up as pointed at, its steps shown, so the preview reads as its.
       point(i);
       showStep(i, -1);
       return showPeek(i, heading);
@@ -465,8 +422,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     point(i);
     const dot = target.closest<HTMLElement>('[data-beat]');
     if (dot) showStep(i, Number(dot.dataset.beat));
-    // The row's bare end, between the dots and the preview, keeps the step a dot showed, so the
-    // pointer can carry it over to the preview; the title or the number gives the whole slide.
+    // The row's bare end keeps the step a dot showed, so the pointer can carry it over to the
+    // preview; the title or the number gives the whole slide.
     else if (target.closest('.tobos-count, .tobos-title') || shown.scene !== i) showStep(i, -1);
     showPeek(i, row);
   };
@@ -480,15 +437,13 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   list.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     pointer = { x: e.clientX, y: e.clientY };
-    // Moved again after the keys moved the selection: the row under it is the selection again.
     const target = e.target as Element;
     const row = target.closest('.tobos-contents-row');
     if (!scrolling && row && row !== pointed && !target.closest('h3')) pointAt(target);
   });
   list.addEventListener('click', (e) => {
     const target = e.target as Element;
-    // A dot's own click goes to its step (BeatStrip's show), and a chevron's turns its page, even
-    // one unseen at the end: never the row's.
+    // A dot's own click goes to its step, and a chevron's turns its page: never the row's.
     if (target.closest('.tobos-contents-steps :is([data-beat], [data-turn])')) return;
     const heading = target.closest<HTMLElement>('h3[data-scene]');
     if (heading) return pickAt(Number(heading.dataset.scene), -1);
@@ -496,9 +451,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     if (row) pick(Number(row.dataset.scene));
   });
 
-  // Scrolling with the mouse is browsing the list; a pointer at rest asks for a preview. While it
-  // scrolls, the preview fades and rows don't light up under the pointer; once still a moment, the
-  // preview comes back beside the row under the pointer. A scroll the keys made keeps theirs.
+  // While the mouse scrolls, the preview fades and rows don't light up under the pointer; once
+  // still a moment, the preview comes back. A scroll the keys made keeps theirs.
   let scrolling = false;
   let settle = 0;
   let scrollFrom = { top: 0, at: 0, faded: false };
@@ -512,7 +466,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         list.classList.add('tobos-scrolling');
         scrollFrom = { top: list.scrollTop, at: performance.now(), faded: false };
       }
-      // Only a scroll past a row, or longer than a moment, is browsing: a notch just moves on.
       if (
         !scrollFrom.faded &&
         (Math.abs(list.scrollTop - scrollFrom.top) >= SCROLLED_PX ||
@@ -546,10 +499,9 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   button.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'mouse') return;
     window.clearTimeout(timer);
-    // A sheet is opened on purpose: by hover it would rise over the button, close as the pointer
-    // is off it, and open again.
+    // A sheet opened by hover would rise over the button, close as the pointer is off it, and
+    // open again.
     if (open || isSheet()) return;
-    // Not if the window became a sheet's meanwhile.
     timer = window.setTimeout(() => isSheet() || show('hover'), INTENT);
   });
   button.addEventListener('pointerleave', out);
@@ -558,16 +510,14 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     pointer = null;
     out();
   });
-  // The preview is part of the list: the pointer on it keeps both open, and a click goes to the
-  // slide it shows, at the step it shows.
   peek.addEventListener('pointerenter', stay);
   peek.addEventListener('pointerleave', out);
   peek.addEventListener('click', () => {
     if (peeked >= 0) pick(peeked);
   });
 
-  // A click by the mouse opens as pointing does, and on an open list does nothing; from the keys
-  // or a finger it holds the list open, and a second press closes it.
+  // A click by the mouse on an open list does nothing; from the keys or a finger it holds the
+  // list open, and a second press closes it.
   let pressedWith = '';
   button.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType));
   button.addEventListener('click', (e) => {
@@ -580,7 +530,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     }
     if (open === 'held') return hide();
     show('held');
-    // From the keys (no click count): the scene on stage takes the focus.
     if (e.detail === 0) {
       const row = rows[deck.scene() ?? 0] ?? rows[0];
       row?.focus({ preventScroll: true });
@@ -588,9 +537,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     } else button.blur();
   });
 
-  // A press outside only closes, as a menu's does: its pointerup doesn't reach the slide, whose
-  // tap would step the deck (taps.ts).
-  // That press's own pointerup, by its pointer: one the browser cancels (a pan) leaves none to wait for.
+  // A press outside only closes: its pointerup doesn't reach the slide, whose tap would step the
+  // deck. By its pointer: one the browser cancels (a pan) leaves none to wait for.
   let swallowUp: number | null = null;
   const onDown = (e: PointerEvent) => {
     if (open !== 'held') return;
@@ -614,7 +562,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
 
   // ———— the keys
 
-  /** A row reached by the keys: focused, in sight, previewed, its dots shown. */
   const lightKeyed = (i: number) => {
     const row = rows[i];
     if (!row) return;
@@ -640,8 +587,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     }
     if (!open || e.metaKey || e.ctrlKey || e.altKey) return;
     const focused = rows.indexOf(document.activeElement as HTMLButtonElement);
-    // The row selected, as in a menu: the one under the pointer while the mouse moved last (or the
-    // preview's, with the pointer on it), else the one the keys are on.
+    // The row selected: the one under the pointer while the mouse moved last (or the preview's),
+    // else the one the keys are on.
     const onPeek = peek.matches(':hover');
     const byPointer = (pointer !== null && list.matches(':hover')) || onPeek;
     const pointedAt = onPeek ? peeked : pointed ? Number(pointed.dataset.scene) : -1;
@@ -656,8 +603,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         button.focus({ preventScroll: true });
         return stop(e);
       case 'Tab':
-        // Out as from a menu: closed, and on from the button it grew out of, the browser moving
-        // the focus from there.
         hide();
         button.focus({ preventScroll: true });
         return;
@@ -676,7 +621,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         return stop(e);
       case 'ArrowRight':
       case 'ArrowLeft': {
-        // A row's steps: Right to the first, then on; Left back, past the first to the whole slide.
         if (steps > 1) {
           const now = shown.scene === selected ? shown.step : -1;
           const next =
@@ -689,16 +633,13 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       }
       case 'Enter':
       case ' ':
-        // The focused row presses itself (its click picks it, at the step shown); the row under the
-        // pointer, this goes to.
+        // The focused row presses itself; the row under the pointer, this goes to.
         if (selected >= 0 && selected === focused) return stop(e, false);
         if (selected < 0) return stop(e, e.key === ' ');
         if (!e.repeat) pick(selected, true);
         return stop(e);
       case 'PageUp':
       case 'PageDown': {
-        // Not the deck's. With a row focused, the list's own scroll, and the keys', which keeps
-        // their preview; else nothing.
         const scrolls = list.contains(document.activeElement);
         if (scrolls) pointer = null;
         return stop(e, !scrolls);
@@ -721,8 +662,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
       label();
       if (!open) return;
       if (deck.manifest() === drawn) return mark();
-      // A push: the rows drawn again, and nothing pointed at or previewed by its old place. The
-      // row the keys were on keeps the focus, wherever it went; gone, the button has it.
+      // A push: the rows drawn again. The row the keys were on keeps the focus, wherever it went;
+      // gone, the button has it.
       const focused = rows.indexOf(document.activeElement as HTMLButtonElement);
       const id = focused >= 0 ? drawn?.chapters.flatMap((c) => c.scenes)[focused]?.id : undefined;
       point(-1);

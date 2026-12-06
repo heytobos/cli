@@ -1,23 +1,16 @@
 /**
  * How what opens moves: what belongs to something comes from it. A menu or popover grows out of
- * what opened it, from the edge that meets it, at its middle; a dialog, which belongs to no
- * control, appears in place, from 96% about its own middle. Each closes by fading, in half the
- * time. In a narrow window (SHEET) a sheet rises from the foot instead, and a swipe down closes it
- * (pullToClose). Under reduced motion only the fades stay. In --t-ui on --ease, the tokens' own
- * (VOICE.md, Motion); rows that make room slide on Svelte's cubicOut, as flip takes a function. The design system's Menu · opening shows it (brand/system, #p-menu-motion).
- * The app's menus and dialogs and a share link's contents use it.
+ * what opened it, from the edge that meets it; a dialog, which belongs to no control, appears in
+ * place. Each closes by fading, in half the time. In a narrow window (SHEET) a sheet rises from
+ * the foot instead. Under reduced motion only the fades stay. In --t-ui on --ease (VOICE.md,
+ * Motion); rows that make room slide on Svelte's cubicOut, as flip takes a function.
  */
 import { cubicOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
 
-/**
- * Where a menu is a sheet from the foot rather than a popover by what opened it: a window under
- * 640px wide, whatever points at it. The window decides the shape, the input how it is used (a
- * finger gets 48px rows either way, system.css).
- */
+/** Where a menu is a sheet from the foot, not a popover: the window decides, not the input. */
 export const SHEET = '(width < 640px)';
 
-/** Whether a menu opened now is a sheet. */
 export const isSheet = () => matchMedia(SHEET).matches;
 
 /** A box on the screen: a trigger's, a row's, or a pointer's point, whose sides meet. */
@@ -48,9 +41,8 @@ function tokens() {
 }
 
 /**
- * What `el` is in, grown to its size at once: measured while a popover around it still grows, it
- * would be where the popover is now, and what is fixed in it would hang from the popover, not the
- * screen, as a level's menu does in Share's panel.
+ * What `el` is in, grown to its size at once: measured while a popover around it still grows,
+ * what is fixed in it would hang from the popover, not the screen.
  */
 export function settleAround(el: Element) {
   for (const a of document.getAnimations()) {
@@ -59,14 +51,9 @@ export function settleAround(el: Element) {
   }
 }
 
-/** A point as a box, as a right-click's menu opens from it. */
 export const pointBox = (x: number, y: number): Box => ({ left: x, top: y, right: x, bottom: y });
 
-/**
- * Where a popup grows from, in its own coordinates: the edge of it that meets what opened it
- * (`from`), at that thing's middle. Below it, its top edge; flipped above, its bottom; beside it,
- * as a submenu is its row, the side that touches.
- */
+/** Where a popup grows from, in its own coordinates: its edge that meets `from`, at `from`'s middle. */
 export function originOf(box: Box, from: Box) {
   const w = box.right - box.left;
   const h = box.bottom - box.top;
@@ -110,11 +97,7 @@ export function growHere(el: HTMLElement, from: Box) {
   grow(el, el.getBoundingClientRect(), from);
 }
 
-/**
- * A dialog appearing, in place: from 96% at its own middle, and transparent, as Linear's and
- * Radix's do. It belongs to no control, as a menu does to its trigger: it stops the page, centred
- * across the window and 18% down it (.dialog), so it comes from nowhere else. Its scrim fades in with it.
- */
+/** A dialog appearing in place, from 96%, as it belongs to no control; its scrim fades in with it. */
 export function appear(el: HTMLElement) {
   if (!el.animate) return;
   const { ms, ease } = tokens();
@@ -139,8 +122,7 @@ export function appear(el: HTMLElement) {
 /**
  * A dialog going, which has shut already, so what it asked for happens at once: a copy of it over
  * a copy of its scrim, which takes no pointer, focus or reader, fades in half the time and goes.
- * `scrim: false` for one that had none (hung under its trigger, the page left as it is behind it),
- * so the page doesn't flash dim as it goes.
+ * `scrim: false` for one that had none, so the page doesn't flash dim as it goes.
  */
 export function fadeAway(el: HTMLElement, { scrim = true }: { scrim?: boolean } = {}) {
   if (!el.animate) return;
@@ -187,11 +169,7 @@ export function fadeAway(el: HTMLElement, { scrim = true }: { scrim?: boolean } 
     .finished.then(gone, gone);
 }
 
-/**
- * Rows coming and going in a list (a move, a delete, a restore): what Svelte's `animate:flip`,
- * `in:fade` and `out:fade` take, so the rows around them slide into the room they make or leave,
- * in --t-ui, and they fade in it, out in half. Under reduced motion only the fades.
- */
+/** What Svelte's `animate:flip`, `in:fade` and `out:fade` take for rows coming and going in a list. */
 export function rows() {
   const { ms } = tokens();
   return {
@@ -203,7 +181,6 @@ export function rows() {
   };
 }
 
-/** A sheet rising from the foot of the screen; under reduced motion, fading in. */
 export function rise(el: HTMLElement) {
   if (!el.animate) return;
   const { ms, ease } = tokens();
@@ -218,17 +195,13 @@ export function rise(el: HTMLElement) {
   );
 }
 
-/** A scrim fading in. */
 export function dim(el: HTMLElement) {
   if (!el.animate) return;
   const { ms, ease } = tokens();
   el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: ease });
 }
 
-/**
- * What a sheet shows, swapped in place: in from the right going in (a submenu), from the left
- * coming back; under reduced motion, fading in.
- */
+/** What a sheet shows, swapped in place: in from the right going in, from the left coming back. */
 export function slide(els: Iterable<Element>, back: boolean) {
   const { ms, ease } = tokens();
   const keys = reduced()
@@ -240,10 +213,7 @@ export function slide(els: Iterable<Element>, back: boolean) {
   for (const el of els) (el as HTMLElement).animate?.(keys, { duration: ms, easing: ease });
 }
 
-/**
- * The transition it closes with (`out:vanish`): a fade in half the time, not shrinking; a sheet
- * (`{ sheet: true }`) sinks back to the foot instead.
- */
+/** The transition it closes with (`out:vanish`): a fade in half the time; a sheet sinks instead. */
 export function vanish(el: Element, { sheet = false }: { sheet?: boolean } = {}): TransitionConfig {
   const { ms } = tokens();
   const transform = getComputedStyle(el).transform;
@@ -269,14 +239,12 @@ const FLICK = 0.4;
 const HELD = 100;
 
 /**
- * A sheet that a finger pulls down from its top closes: `sheet`, which scrolls, scrolled to its
- * start. Past a quarter of its height, or on a flick, `close` is called with the sheet where the
- * finger left it (vanish and sink take it from there); short of that, it springs back in half of
- * --t-ui, or at once under reduced motion. Returns what takes it off.
+ * A sheet that a finger pulls down from its top closes, while it is scrolled to its start. Past
+ * PULL of its height, or on a flick, `close` is called with the sheet where the finger left it
+ * (vanish and sink take it from there); short of that, it springs back. Returns what takes it off.
  */
 export function pullToClose(sheet: HTMLElement, close: () => void): () => void {
   let pull: { y: number; at: number; dy: number; v: number } | null = null;
-  /** Back to where it was, short of closing. */
   const back = () => {
     const from = sheet.style.transform;
     sheet.style.transform = '';
@@ -329,10 +297,7 @@ export function pullToClose(sheet: HTMLElement, close: () => void): () => void {
   };
 }
 
-/**
- * A sheet sinking back to the foot from where it is (pulled part way down, or not), in half of
- * --t-ui; under reduced motion, fading. For a sheet drawn without Svelte's `out:vanish`.
- */
+/** A sheet sinking back to the foot from where it is. For one drawn without Svelte's `out:vanish`. */
 export function sink(el: HTMLElement): Animation | undefined {
   if (!el.animate) return undefined;
   const { ms, ease } = tokens();

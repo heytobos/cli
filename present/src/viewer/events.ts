@@ -1,7 +1,6 @@
 /**
  * The window's one stream from the server (`config.events`): every link's pushes, to a show's
- * windows the room's `results` too, and to the presenter's view the speaker's `notes`. Live follow,
- * the room's results and the presenter's notes each listen for their own type; the stream opens
+ * windows the room's `results` too, and to the presenter's view the speaker's `notes`. It opens
  * with the first listener and closes with the last.
  */
 import { stream } from './stream.ts';
@@ -12,10 +11,7 @@ const TYPES = ['push', 'results', 'notes'] as const;
 export type EventType = (typeof TYPES)[number];
 
 const listeners = new Map<EventType, Set<Listener>>(TYPES.map((type) => [type, new Set()]));
-/**
- * Told each time the stream opens again after a gap, when what was sent meanwhile is missed; with
- * `first`, when it first opens too, when what was sent since the page was made is.
- */
+/** Told each time the stream opens again after a gap; with `first` (the value), when it first opens too. */
 const reopened = new Map<() => void, boolean>();
 let stop: (() => void) | undefined;
 

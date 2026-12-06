@@ -1,8 +1,7 @@
 /*
- * The viewer's chrome: tobos.ai's tokens and classes, which the build puts inside this file
- * (build-css.ts) and scopes to the chrome (chrome-style.ts), and what it adds to them: the faces
- * under the names the viewer loads them as (viewer.css), so a deck's master can't clash with
- * them, and the app's box model, which system.css assumes.
+ * The viewer's chrome: tobos.ai's tokens and classes, which the build scopes to the chrome, the
+ * faces under the viewer's own names, so a deck's master can't clash with them, and the app's box
+ * model, which system.css assumes.
  */
 @import '@tobos/site/tokens.css';
 @import '@tobos/site/system.css';

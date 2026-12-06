@@ -1,19 +1,14 @@
 /**
  * The five verbs every door has, said once: what each does, what it takes, and how the CLI spells
- * it. MCP's tools take their descriptions and schemas from here (mcp-tools.ts), and the chat guide
- * its list of them; the CLI its help (main.ts) and the copy's guide its list of commands
- * (format.ts). Each door's appendix is `verbsAppendix`.
+ * it. MCP's tools, the chat guide, the CLI's help and the copy's guide all take them from here.
  */
 
-/** A field, as JSON Schema says it. */
 type Field = { description?: string; [key: string]: unknown };
 
 export interface Verb {
-  /** What it does, the same at every door. */
   does: string;
   /** What it takes, as JSON Schema: what MCP's tool takes, besides the deck for those on one. */
   input: { properties: Record<string, Field>; required: readonly string[] };
-  /** The CLI's commands for it: each one's usage, and what it does there. */
   cli: readonly { usage: string; does: string }[];
   /** What a chat is told besides `does`. */
   chat?: string;
@@ -22,10 +17,7 @@ export interface Verb {
 const FOLDER_PATH = 'A folder’s path from the root, such as `/Courses/AI 101`; `/` is the root.';
 const REV = { type: 'string', description: 'A version of the deck; its latest if left out.' };
 
-/**
- * A changeset, what `write` takes, as JSON Schema: what MCP's `write` takes besides its deck. The
- * server reads one by the same rules (`readChangeset` in write.ts).
- */
+/** What `write` takes, as JSON Schema; the server reads one by the same rules (`readChangeset`). */
 const CHANGESET_SCHEMA = {
   type: 'object',
   properties: {
@@ -292,10 +284,7 @@ export const VERBS = {
 
 export type VerbName = keyof typeof VERBS;
 
-/**
- * The five verbs as a door's appendix, in Markdown: the CLI's commands, for a working copy's
- * guide, or the tools and what each does, for the chat guide.
- */
+/** The verbs as a door's Markdown appendix: the CLI's commands, or the chat's tools. */
 export function verbsAppendix(door: 'cli' | 'chat'): string {
   const verbs = Object.entries(VERBS as Record<VerbName, Verb>);
   return door === 'chat'

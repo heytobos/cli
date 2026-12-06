@@ -22,13 +22,12 @@ const SOURCE = /\.(svelte|ts|js|mjs|json)$/;
 const RUNTIME_PACKAGES = new Set(['svelte', 'gsap', '@tobos/present']);
 
 export interface BuildOptions {
-  /** Reuse compiled files across builds. */
   cache?: BuildCache;
 }
 
 export interface BuildResult {
   problems: Problem[];
-  /** Present when there are no errors: every scene file by its id, and what the viewer loads. */
+  /** Present when there are no errors. */
   manifest?: Build;
   /** Compiled modules by path relative to the viewer (`m/<hash>.js`). */
   modules: Map<string, string>;
@@ -50,10 +49,9 @@ interface CompiledFile {
 }
 
 /**
- * Compiled files by their content, kept across builds so a file that didn't change isn't compiled
- * again: the most recently used, up to `maxBytes` of compiled code, and only from builds that
- * passed, so pushes refused, one after another say, neither fill the memory nor push out what the
- * decks that build use.
+ * Compiled files by their content, kept across builds: the most recently used, up to `maxBytes` of
+ * compiled code, and only from builds that passed, so refused pushes neither fill the memory nor
+ * push out what the decks that build use.
  */
 export class BuildCache {
   readonly #files = new Map<string, { file: CompiledFile; bytes: number }>();
@@ -64,7 +62,6 @@ export class BuildCache {
     this.#maxBytes = maxBytes;
   }
 
-  /** How many files it keeps, and how much of the budget they take. */
   get size(): number {
     return this.#files.size;
   }
@@ -237,10 +234,7 @@ const sourcesIn = (files: Iterable<string>, folders: string[]) =>
     (f) => folders.some((folder) => f.startsWith(folder)) && SOURCE.test(f) && !f.endsWith('.json'),
   );
 
-/**
- * The packages in a deck's dependencies that its master imports, with their versions: what a
- * copy of the master needs in its own deck.json. Compiles the master; never runs it.
- */
+/** The deck's dependencies its master imports. Compiles the master; never runs it. */
 export async function masterDependencies(tree: DeckTree): Promise<Record<string, string>> {
   const dependencies = parseDeckJson(readText(tree, 'deck.json')).deck?.dependencies ?? {};
   const { rules } = parseMasterJson(readText(tree, 'master/master.json'));
@@ -257,9 +251,7 @@ export async function masterDependencies(tree: DeckTree): Promise<Record<string,
 interface GraphOptions {
   rules: Rules;
   cache?: BuildCache;
-  /** Files that are scenes (and so must declare beats). */
   scenes: Set<string>;
-  /** The deck's packages, which it may import besides the engine's. */
   dependencies: Record<string, string>;
 }
 
@@ -342,10 +334,9 @@ async function compileGraph(
     }
   }
 
-  // A name a file imports that its module doesn't export stops the browser loading the scene. So
-  // does one that two of its `export *` bring from different places, which then cancel out: each
-  // name is kept with where it is declared, a module named by its code, since the browser loads
-  // files with the same code once.
+  // A name a file imports that its module doesn't export stops the browser loading the scene; so
+  // does one two of its `export *` bring from different places. Each name is kept with where it is
+  // declared, a module named by its code, since the browser loads files with the same code once.
   const known = new Map<string, Named>();
   const moduleOf = (path: string) => sha256(compiled.get(path)!.code);
   const relative = (path: string, spec: string) =>
@@ -426,7 +417,6 @@ interface Named {
 const and = (items: string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
-/** Why an import of `name` from a deck's file fails, and what the file has instead. */
 function notExported(spec: string, target: string, name: string, exported: string[]): string {
   const names = [...new Set(exported.filter((other) => other !== 'default'))];
   const shown = names.length > 20 ? [...names.slice(0, 20), `${names.length - 20} more`] : names;
@@ -449,11 +439,10 @@ const isRelative = (spec: string | undefined): spec is string =>
 
 /**
  * Address each module by its content, `m/<hash>.js`, its imports of the deck's other files
- * rewritten to their addresses (`./<hash>.js`, beside it). So a module's address is new exactly
- * when its code, a file it reaches, or a file of media/ it imports is: a viewer following a push
- * keeps a scene whose address is the same, as nothing it shows changed (the engine's player.ts).
- * A deck whose files import each other in a cycle can't be addressed so: its imports become
- * import-map specifiers (`@deck/<path>`), as every deck's did before, and it isn't `linked`.
+ * rewritten to their addresses. So a module's address is new exactly when its code or anything it
+ * reaches is: a viewer following a push keeps a scene whose address is the same (player.ts). A deck
+ * with an import cycle can't be addressed so: its imports become import-map specifiers
+ * (`@deck/<path>`), and it isn't `linked`.
  */
 function emitModules(
   compiled: Map<string, CompiledFile>,
@@ -522,10 +511,9 @@ function emitModules(
 }
 
 /**
- * What each compiled file uses of the deck: the deck's files it imports, the same imports
- * emitModules rewrites, so none is missed; the media.json names it imports; and its globs'
- * patterns as written (`frames/*.png`), which a share matches against media.json. So the
- * manifest grows with the deck's code and media.json, never with the one times the other.
+ * What each compiled file uses of the deck: the files it imports, the same imports emitModules
+ * rewrites; the media.json names it imports; and its globs' patterns as written, so the manifest
+ * never grows with the deck's code times media.json.
  */
 function modulesUses(compiled: Map<string, CompiledFile>): Uses['modules'] {
   const modules: Uses['modules'] = {};
@@ -546,16 +534,12 @@ function modulesUses(compiled: Map<string, CompiledFile>): Uses['modules'] {
   return modules;
 }
 
-/** A size as the check says it: `840 KB`, `12.5 MB`. */
 const sizeText = (bytes: number) =>
   bytes < 1_000_000 ? `${Math.ceil(bytes / 1000)} KB` : `${+(bytes / 1_000_000).toFixed(1)} MB`;
 
 /**
- * The files media.json lists that no slide shows (mediaInUse): imported neither by a scene, placed
- * or not, or by what it imports, nor by the master, nor linked by tokens.css. One uploaded for the
- * deck the server keeps, and counts toward fair use, while media.json lists it; any other it may
- * not have, so a later save that shows one may need it again. The master's own files, under
- * media/master/, come and go with it, so are in use.
+ * The files media.json lists that no slide shows (mediaInUse). One uploaded for the deck the server
+ * keeps, and counts toward fair use, while media.json lists it.
  */
 function unusedMedia(
   manifest: Pick<Build, 'format' | 'scenes' | 'media' | 'uses'>,
@@ -576,10 +560,7 @@ function unusedMedia(
   };
 }
 
-/**
- * Check and compile a deck. Reads text and writes text; never runs deck code.
- * The manifest and modules are only returned when there are no errors.
- */
+/** Check and compile a deck; its code is never run. No manifest or modules if there are errors. */
 export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Promise<BuildResult> {
   const problems: Problem[] = [];
   const modules = new Map<string, string>();
@@ -588,14 +569,12 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
   problems.push(...deckProblems);
   const { media, problems: mediaProblems } = parseMediaJson(readText(tree, 'media.json'));
   problems.push(...mediaProblems);
-  // The master's rules, which the check enforces in every scene.
   const { rules, problems: masterProblems } = parseMasterJson(readText(tree, 'master/master.json'));
   problems.push(...masterProblems);
   if (!deck) return { problems, modules };
 
-  // A top-level file of scenes/ that exports beats is a scene, its id its name: the outline places
-  // it, or it waits on the deck's page to be placed. One that doesn't is a component, which belongs
-  // in lib/.
+  // A top-level file of scenes/ that exports beats is a scene, its id its name, placed in the
+  // outline or not. One that doesn't is a component, which belongs in lib/.
   const files = new Set(tree.files());
   const sceneFiles = new Set<string>();
   for (const file of files) {
@@ -619,7 +598,6 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
     else sceneFiles.add(file);
   }
 
-  // Compile every scene and every source file in master/ and lib/, then whatever they import.
   const dependencies = deck.dependencies ?? {};
   const graph = await compileGraph(tree, sourcesIn(files, ['scenes/', 'master/', 'lib/']), {
     rules,
@@ -703,7 +681,6 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
       });
   }
 
-  // What the deck's own files write by hand where its theme has tokens: warnings, never a refusal.
   problems.push(
     ...deviationsOf(
       tree,
@@ -754,11 +731,7 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
   };
 }
 
-/**
- * The master's tokens.css: the deck's one stylesheet, linked on every page that shows it. Its
- * url()s name files in media/, relative to master/ (`url(../media/master/fonts/x.woff2)`), and
- * become those files' addresses; `media` is their names.
- */
+/** The master's tokens.css, on every page: its url()s into media/ become the files' addresses. */
 function masterStylesheet(
   tree: DeckTree,
   media: Record<string, { hash: string }>,

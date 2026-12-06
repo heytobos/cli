@@ -1,6 +1,4 @@
-/**
- * @tobos/present: what a scene imports from the engine.
- */
+/** @tobos/present: what a scene imports from the engine. */
 import type { gsap } from 'gsap';
 import { getContext, type Component } from 'svelte';
 import JoinCodeComponent from './JoinCode.svelte';
@@ -19,10 +17,9 @@ export interface Beat {
   /** Add the animation into this beat to the scene's timeline. */
   enter?: (tl: gsap.core.Timeline, q: Query) => unknown;
   /**
-   * Add one round of an animation that repeats while the scene is at this beat, and on through
-   * the beats after it up to `until`. Each arrival in that range, by any move, plays it from its
-   * start; leaving the range puts it back there, which is also what a still view, a render and a
-   * PDF show. End it as it starts, so a round follows the last without a jump.
+   * Add one round of an animation that repeats from this beat up to `until`. Each arrival in that
+   * range plays it from its start, which is also what a still view, a render and a PDF show. End
+   * it as it starts, so a round follows the last without a jump.
    */
   loop?: (tl: gsap.core.Timeline, q: Query) => unknown;
   /** With `loop`: the later beat of this scene it stops at. Default: it repeats to the scene's end. */
@@ -31,7 +28,6 @@ export interface Beat {
 
 /** The props the engine passes to every scene. */
 export interface SceneProps {
-  /** The current beat's ID. */
   beat: string;
   /** The current beat's index in the scene, from 0. */
   index: number;
@@ -53,8 +49,7 @@ export function useDeck(): DeckContext {
 }
 
 /**
- * The URL of a file in media/, as revisions of format 1 call it: they still run as pushed. A deck
- * now imports the file, `import cow from '$media/cow.jpg'`, and the check refuses a call.
+ * The URL of a file in media/, as revisions of format 1 call it: they still run as pushed.
  *
  * @deprecated `import cow from '$media/cow.jpg'`
  * @internal
@@ -65,11 +60,7 @@ export function media(name: string): string {
 
 export type { JoinInfo } from './registry.ts';
 
-/**
- * The deck's join code, for a scene to show its own way: the digits, the link as people type
- * it, the full URL, and the QR code as an image's address. Undefined while the deck has no
- * activity.
- */
+/** The deck's join code, for a scene to show its own way. Undefined while the deck has no activity. */
 export function useJoin(): JoinInfo | undefined {
   return joinInfo();
 }
@@ -79,8 +70,5 @@ export interface JoinCodeProps {
   size?: number;
 }
 
-/**
- * The deck's join code: a QR code, and under it the link it holds, which phones open to answer
- * the deck's activities. The scene sizes it; the link takes the scene's font.
- */
+/** The deck's join code: a QR code, and under it the link it holds. The link takes the scene's font. */
 export const JoinCode = JoinCodeComponent as unknown as Component<JoinCodeProps>;

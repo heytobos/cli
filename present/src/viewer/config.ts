@@ -5,44 +5,30 @@ export type View = 'deck' | 'audience' | 'presenter' | 'print' | 'render' | 'she
 
 /** What the viewer page passes to start(). */
 export interface ViewerConfig {
-  /** The deck's id: names the channel the deck's windows share while it is presented. */
+  /** Names the channel the deck's windows share while it is presented. */
   deck: string;
   rev: string;
   /** The version of the deck's outline joined into the manifest, which changes with no new `rev`. */
   outline?: number;
   manifest: SharedManifest;
-  /**
-   * The window's server-sent events (events.ts): pushes for live follow, and to the presenting
-   * windows the room's results, to the presenter's view the speaker's notes too; absent in a
-   * static folder (the e2e suite's fixture).
-   */
+  /** The window's server-sent events (events.ts); absent in a static folder (the e2e suite's fixture). */
   events?: string;
   /** Where the latest manifest is, for live follow. */
   manifestUrl?: string;
   /** The deck's page in the app, where the presenter goes back to when presenting stops. */
   home?: string;
-  /** The deck's join code, for `<JoinCode/>`: once the deck has a poll. */
+  /** Once the deck has a poll. */
   join?: JoinInfo;
-  /**
-   * The room's answers come on `events`: the windows of a deck presented, the presenter's and the
-   * projector's, and the deck page's preview, which is a projector.
-   */
+  /** The room's answers come on `events`: the presenter's window, the projector's, the deck page's preview. */
   answers?: true;
-  /**
-   * Where the presenter reports where they are, that presenting stopped, or a new session. The
-   * presenter's frozen, whose `events` carry the speaker's notes too.
-   */
+  /** Where the presenter reports where they are, that presenting stopped, or a new session. */
   live?: string;
-  /** The projector's link, which the presenter's view opens it with: its own, made with it. */
+  /** The projector's link, which the presenter's view opens it with. */
   projector?: string;
-  /**
-   * A share link's page, for people outside the deck's account: the deck to click through, and
-   * its PDF to download (`pdf`, where the server makes them). Never presented, never in sync with
-   * another window.
-   */
+  /** A share link's page, for people outside the deck's account: never presented, never in sync. */
   shared?: {
     pdf?: string;
-    /** The deck's captions, by scene id, which the link shows under the slide (captions.ts). */
+    /** By scene id. */
     captions?: Record<string, string>;
   };
 }
@@ -60,19 +46,16 @@ export function viewFromUrl(shared = false): View {
     : 'deck';
 }
 
-/** Changes to the address in 10 seconds: Safari takes 100, and then throws. */
 const WINDOW_MS = 10_000;
 const MOST = 90;
-/** When the address changed in the last 10 seconds; the position waiting for room, if any. */
 const writtenAt: number[] = [];
 let waiting: string | undefined;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * The position in the address bar. Safari throws past 100 changes to it in 10 seconds, which an
- * arrow key held down reaches in three, and the move after it would never reach the stage: past
- * 90, a move waits for room, and of those waiting only the last is written. One the browser
- * refuses all the same is left for the next.
+ * arrow key held down reaches in three: past 90, a move waits for room, and of those waiting only
+ * the last is written.
  */
 export function showHash(hash: string) {
   waiting = hash;
@@ -98,10 +81,7 @@ export function showHash(hash: string) {
   }
 }
 
-/**
- * The projector's window at `hash`: at its own link, which the presenter's view carries, or, in a
- * static folder, at the same page in the audience view.
- */
+/** The projector's window at `hash`: at its own link, or, in a static folder, this page's audience view. */
 export function projectorUrl(config: ViewerConfig, hash: string): string {
   if (config.projector) return `${config.projector}${hash}`;
   const url = new URL(location.href);

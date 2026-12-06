@@ -4,11 +4,7 @@
  * regex: each part is found leftmost in turn, which never backtracks.
  */
 
-/**
- * Whether a pattern of format 1, a media() template literal's (`cow/*.png`), matches a name: `*`
- * matches anything, `/` too, the rest literally. Within a folder's name it is also a glob's `*`.
- * The pattern is split once, for the many names it is matched against.
- */
+/** A format 1 matcher, a media() template literal's (`cow/*.png`): `*` matches anything, `/` too. */
 export function mediaMatcher(pattern: string): (name: string) => boolean {
   const parts = pattern.split('*');
   if (parts.length === 1) return (name) => name === pattern;
@@ -28,11 +24,7 @@ export function mediaMatcher(pattern: string): (name: string) => boolean {
   };
 }
 
-/**
- * Whether an `import.meta.glob` pattern, without its `$media/` (`cow/*.png`), matches a name, as
- * Vite's do: `*` matches within a folder's name, a `**` folder any number of folders, none too.
- * Its runs of folders between `**`s are found as mediaMatcher finds its parts.
- */
+/** An `import.meta.glob` matcher, as Vite's: `*` stays in a folder's name, a `**` folder is any number. */
 export function globMatcher(pattern: string): (name: string) => boolean {
   const runs: ((segment: string) => boolean)[][] = [[]];
   for (const segment of pattern.split('/'))
@@ -64,11 +56,7 @@ export function globMatcher(pattern: string): (name: string) => boolean {
 
 export const mediaMatches = (pattern: string, name: string): boolean => mediaMatcher(pattern)(name);
 
-/**
- * The names that any of `patterns` matches, globs' or, in a manifest of format 1, media()'s: each
- * pattern matched once, however many modules write it, and one that matches every name (`**`,
- * ``media(`${name}`)``) not matched at all.
- */
+/** The names any of `patterns` matches; one that matches every name (`**`) isn't matched at all. */
 export function mediaMatching(
   names: string[],
   patterns: Iterable<string>,

@@ -1,6 +1,5 @@
 import { extname } from 'node:path';
 
-/** The type a file in media/ is recorded and served as, by its extension. */
 const TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',

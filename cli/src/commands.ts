@@ -33,7 +33,7 @@ export interface Args {
   values: Record<string, string | boolean | string[] | undefined>;
 }
 
-/** A folder shared with the person (`list`'s sharedFolders): `new --folder <id>` makes a deck there. */
+/** A folder shared with the person: `new --folder <id>` makes a deck there. */
 interface SharedFolder {
   id: string;
   name: string;
@@ -48,29 +48,23 @@ interface SharedFolder {
 interface DeckInfo {
   id: string;
   title: string;
-  /** What you may do with it: you own it, or it was shared with you to edit, present or view. */
   role?: 'owner' | 'editor' | 'presenter' | 'viewer';
-  /** Whose it is; for one shared with you, on their plan. */
   owner?: string;
   /** frozen, under the name servers from before give it. */
   archived?: boolean;
-  /** Beyond the decks its owner's plan keeps editable: no pushes, until its owner chooses it. */
+  /** Beyond the decks its owner's plan keeps editable: no pushes. */
   viewOnly?: boolean;
   /** Made by `new` where the plan kept no more editable: the deck that is frozen now. */
   madeViewOnly?: { id: string; title: string; note: string };
-  /** The folder it is in, by its path from the root: of the person's own decks only. */
+  /** Its folder's path from the root: of the person's own decks only. */
   folder?: string;
   rev: string | null;
-  /** Its page, which opens for its owner and the people on it alone. */
   url: string;
-  /** Its share link, for anyone who has it, no account needed; null while it is off. */
+  /** Null while it is off. */
   shareLink?: string | null;
   scenes: { id: string; beats: string[] }[];
-  /** Its outline, which Tobos holds apart from its files. */
   outline?: Outline;
-  /** A theme: decks follow it; it isn't presented. */
   theme?: boolean;
-  /** What `new` warns of, such as --from going. */
   warning?: string;
   /** Where a new deck landed, as the person's drive names it: `My drive in Acme`. */
   where?: string;
@@ -78,25 +72,20 @@ interface DeckInfo {
   followed?: string;
 }
 
-/** A scene of the outline: its id, which is its file's name, its title, and whether it shows. */
+/** A scene of the outline: its id is its file's name. */
 type OutlineScene = { id: string; title: string; hidden?: true };
 
-/**
- * A deck's outline, as the server gives it: `tobos outline` prints and changes it. A deck has no
- * chapters, its `scenes` then in order, or every scene in one of its `chapters`.
- */
+/** A deck's outline: its `scenes` in order, or every scene in one of its `chapters`. */
 interface Outline {
   version: number;
   title: string;
   chapters?: { id: string; title: string; scenes: OutlineScene[] }[];
   scenes?: OutlineScene[];
-  /** The scene files it doesn't place. */
   unplaced: string[];
 }
 
 // ─── Account ────────────────────────────────────────────────────────────────
 
-/** How long one `tobos login` waits for the person's answer, before it says to run it again. */
 const LOGIN_WAIT_MS = 90_000;
 
 /** What the server gives a device to connect with (RFC 8628). */
@@ -110,13 +99,9 @@ interface DeviceStart {
 
 /**
  * Connect this machine to the person's account: they approve it in a browser, at the address this
- * prints, where they log in at /login with their address and the code mailed to it (a first code
- * signs them up). The first `tobos login` prints the address, and opens it where this machine has a
- * browser; then it, or the next `tobos login`, waits a while for their answer, on the same code, so
- * an agent whose commands time out keeps one address to give the person.
- * `--ref`: where their visit to tobos.ai came from, from the line they copied there
- * (product/start.md), which the server keeps as the source of the account the login makes, if it
- * makes one.
+ * prints. It, or the next `tobos login`, waits for their answer on the same code, so an agent
+ * whose commands time out keeps one address to give the person. `--ref`: where their visit to
+ * tobos.ai came from, which the server keeps as the source of an account the login makes.
  */
 export async function login(out: Output, args: Args) {
   const server = ((args.values.server as string) || settings().server).replace(/\/$/, '');
@@ -173,9 +158,8 @@ export async function login(out: Output, args: Args) {
 }
 
 /**
- * The grant for `device`, once the person approved it, asking as often as the server allows, for
- * LOGIN_WAIT_MS at most: undefined if they haven't answered by then. A CliError if they said no,
- * or the code expired, which starts over.
+ * The grant for `device` once the person approved it; undefined if they haven't within
+ * LOGIN_WAIT_MS. A CliError if they said no, or the code expired, which starts over.
  */
 async function waitForApproval(
   device: NonNullable<ReturnType<typeof settings>['device']>,
@@ -219,7 +203,6 @@ async function waitForApproval(
   return undefined;
 }
 
-/** Revoke this machine's token on the server, then forget it here. */
 export async function logout(out: Output) {
   let revoked = false;
   if (settings().token)
@@ -237,13 +220,8 @@ export async function logout(out: Output) {
   );
 }
 
-/** An app's name, as `tobos whoami` says it. */
 const APP_NAMES: Record<string, string> = { present: 'Tobos Present', mail: 'Tobos Mail' };
 
-/**
- * Who this machine is logged in as, and the apps its grant reaches, which the person chooses at
- * /connections; a server from before names none.
- */
 export async function whoami(out: Output) {
   const me = await api<{ email: string; apps?: string[] }>('/api/me');
   const { server } = settings();
@@ -258,7 +236,6 @@ export async function whoami(out: Output) {
   );
 }
 
-/** What `tobos ls` says of one besides its title: someone else's, frozen. */
 function aboutDeck(d: DeckInfo): string {
   const can = d.theme
     ? ({ editor: 'you edit', presenter: 'you use', viewer: 'you view' } as const)
@@ -270,10 +247,7 @@ function aboutDeck(d: DeckInfo): string {
   return notes.length ? `  (${notes.join('; ')})` : '';
 }
 
-/**
- * A deck's share link as `ls` and `open` say it, under its line: the link for anyone who has it,
- * no account needed, or that it is off. Nothing from a server from before, which gives none.
- */
+/** A deck's share link as `ls` and `open` say it, or that it is off; nothing if undefined. */
 function linkLine(shareLink: string | null | undefined): string {
   if (shareLink === undefined) return '';
   return shareLink
@@ -283,18 +257,13 @@ function linkLine(shareLink: string | null | undefined): string {
 
 // ─── Folders ────────────────────────────────────────────────────────────────
 
-/** A folder's path as a prefix of what is in it: none for the root. */
 const inFolder = (path: string) => (path === '/' ? '' : `${path}/`);
 
-/** What a folder holds: a folder, a deck, or a shortcut to a deck shared with the person. */
 type Entry =
   | { kind: 'folder'; name: string; path: string }
   | { kind: 'deck'; id: string; title: string; shortcut?: true; owner?: string };
 
-/**
- * The decks the person can work on, each in its folder, and those shared with
- * them; with a path, what that folder of their drive holds instead: its folders, then its decks.
- */
+/** The decks the person can work on; with a path, what that folder of their drive holds. */
 export async function ls(out: Output, args: Args) {
   const path = args.positionals[0];
   if (path !== undefined) {
@@ -328,11 +297,9 @@ export async function ls(out: Output, args: Args) {
       decks.length === 0
         ? 'No decks yet. `tobos new "Title"` starts one.'
         : decks.map(line).join('\n'),
-      // Themes apart, as the person's home lists them.
       themes.length
         ? `\nThemes (\`tobos new "Title" --theme <name>\` starts a deck that follows one)\n${themes.map((d) => `${d.id}  ${d.title}${aboutDeck({ ...d, theme: true })}`).join('\n')}`
         : '',
-      // Folders shared with the person: at Can edit, `tobos new --folder <id>` makes a deck there.
       sharedFolders.length
         ? `\nFolders shared with you\n${sharedFolders
             .map((f) =>
@@ -350,9 +317,8 @@ export async function ls(out: Output, args: Args) {
 }
 
 /**
- * Decks and folders moved into a folder, the last argument, which is made if there is none: a
- * deck by its id or its title, a folder by its path, which starts with `/`. With --name, the one
- * folder named is renamed where it is.
+ * Moves decks (by id or title) and folders (by path, which starts with `/`) into the folder named
+ * last, made if there is none. With --name, the one folder named is renamed where it is.
  */
 export async function mv(out: Output, args: Args) {
   const name = args.values.name;
@@ -384,7 +350,7 @@ export async function mv(out: Output, args: Args) {
   out.result(moved, () => `Moved ${plural(named.length, 'item')} into ${moved.to}.`);
 }
 
-/** An empty folder made, with the folders on its path that aren't there: `move` with nothing to move. */
+/** Makes an empty folder, with the folders on its path: `move` with nothing to move. */
 export async function mkdir(out: Output, args: Args) {
   const [path, ...more] = args.positionals;
   if (!path || more.length)
@@ -399,8 +365,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * `tobos pull`: the working copy into step with the deck's latest version, merging what both
- * changed (copy.ts). With an id, a new copy of that deck, in `dir` or a folder named after its id;
- * in a clone from before, made with git, once, which makes it a working copy.
+ * changed. With an id, a new copy of that deck; in a git clone, once, which makes it a copy.
  */
 export async function pull(out: Output, args: Args) {
   const given = args.positionals[0];
@@ -441,21 +406,15 @@ export async function pull(out: Output, args: Args) {
   if (pulled.conflicts.length) process.exitCode = EXIT.conflict;
 }
 
-/**
- * What changed that the copy didn't make: a change to the outline, on the deck's page or by
- * another agent, or a version by the deck's page or by Tobos itself. Its message, and who made it.
- */
 interface PageChange {
   message: string;
   author: string | null;
 }
 
 /**
- * What changed after the copy's base that it didn't make, up to `until` (the version the copy
- * took), oldest first: the versions made on the deck's page or by Tobos, and the changes to the
- * outline through other doors than this one's, since the outline's version the copy last heard
- * of, so the agent knows what moved, was hidden or renamed. That version is the copy's now. If the
- * server can't say now, a warning that names the version to ask about later, and none: the files
+ * What changed after the copy's base that it didn't make, up to `until`, oldest first: versions
+ * made on the deck's page or by Tobos, and changes to the outline since the version the copy last
+ * heard of, which is then the copy's. If the server can't say now, a warning and none: the files
  * are what count.
  */
 async function pageChanges(
@@ -475,11 +434,9 @@ async function pageChanges(
     const answer = await api<
       DeckInfo & {
         pushes: { message: string | null; author: string | null; door: string | null }[];
-        /** Missing from a server from before Tobos held the outline. */
         outlineChanges?: { message: string; author: string | null; door: string | null }[];
       }
     >(`/api/decks/${deck}?${range}`, { server });
-    // The outline's version the copy has heard of now.
     if (answer.outline) keepOutlineVersion(root, answer.outline.version);
     return [
       ...answer.pushes
@@ -499,7 +456,6 @@ async function pageChanges(
   }
 }
 
-/** The outline's version a copy last heard of, into its base: what a later pull asks since. */
 function keepOutlineVersion(root: string, version: number) {
   const found = findCopy(root);
   if (found?.base && found.root === root) writeBase(root, { ...found.base, outline: version });
@@ -520,7 +476,6 @@ const saidPage = (changes: PageChange[]) =>
         .join('\n')
     : '';
 
-/** A new working copy of a deck in `dir`, with the format guide. */
 async function pullCopy(out: Output, info: DeckInfo, dir: string) {
   const { server } = settings();
   out.note(`pulling ${info.title} into ${dir}`);
@@ -530,10 +485,9 @@ async function pullCopy(out: Output, info: DeckInfo, dir: string) {
 }
 
 /**
- * A new deck, following a theme (the person's default unless `--theme` names one): it gets a copy
- * of the theme's master, the master's media and the packages it imports. With `--theme-from`, a
- * theme made from a deck instead. Then pulled into a folder of its own, unless `--no-pull`.
- * `--from`, a deck whose theme to follow, works for one release with the server's warning.
+ * A new deck, following a theme (the person's default unless `--theme` names one); with
+ * `--theme-from`, a theme made from a deck instead. Pulled into a folder of its own, unless
+ * `--no-pull`. `--from` works for one release, with the server's warning.
  */
 export async function create(out: Output, args: Args) {
   const title = args.positionals.join(' ').trim();
@@ -566,10 +520,8 @@ export async function create(out: Output, args: Args) {
   out.result({ ...info, dir: dir ?? null }, () =>
     [
       `Created ${info.theme ? 'the theme ' : ''}${info.title}: ${info.url}`,
-      // Where it landed, and who reaches it there: their My drive or the shared drive asked for.
       info.where ? `In ${info.where}.` : '',
       info.followed ? `${info.followed} follows it now.` : '',
-      // Made where the plan kept no more editable: which deck is frozen now, for the person.
       info.madeViewOnly ? info.madeViewOnly.note : '',
       dir ? `Pulled into ${relative(process.cwd(), dir) || '.'}. Read AGENTS.md there first.` : '',
     ]
@@ -585,7 +537,6 @@ function problemSummary(problems: Problem[]) {
   return { errors, warnings: problems.length - errors };
 }
 
-/** The deck's media files that every viewer would download more of than they need, noted. */
 function noteSizes(out: Output, root: string, paths: string[]) {
   for (const path of paths.filter((p) => p.startsWith('media/'))) {
     const file = join(root, ...path.split('/'));
@@ -595,15 +546,12 @@ function noteSizes(out: Output, root: string, paths: string[]) {
   }
 }
 
-/**
- * `tobos check`: what the server's check says of the working copy's changes, written dry: nothing
- * lands. With `--types`, TypeScript's too, here.
- */
+/** `tobos check`: the server's check of the copy's changes, written dry: nothing lands. */
 export async function check(out: Output, args: Args) {
   const copy = requireCopy(args.positionals[0]);
   const started = performance.now();
   const follow = followAsked(args);
-  // Nothing changed: the version pulled passed the check when it landed, so there is nothing to ask.
+  // Unchanged, there is nothing to ask: the version pulled passed the check when it landed.
   const unchanged = changesOf(copy).length === 0 && !follow;
   const written: { problems: unknown[]; refused?: boolean; rev?: string; followed?: Followed } =
     unchanged
@@ -630,7 +578,6 @@ export async function check(out: Output, args: Args) {
   const { errors, warnings } = problemSummary(problems);
   const ms = Math.round(performance.now() - started);
   const followed = written.followed;
-  // What was compared, which `push --follow` accepts: its version and the outline's.
   if (follow && followed) remember(copy.root, follow.theme, followed, copy.base.rev);
   out.result(
     {
@@ -661,10 +608,7 @@ export async function check(out: Output, args: Args) {
   if (errors > 0) process.exitCode = EXIT.problems;
 }
 
-/**
- * The working copy's changes written as one version, which the server checks and every open
- * preview follows; then the copy takes that version, with whatever else it merged in.
- */
+/** Writes the copy's changes as one version; the copy then takes it, with what it merged in. */
 async function pushCopy(
   out: Output,
   copy: Copy,
@@ -689,8 +633,7 @@ async function pushCopy(
       with: more,
     },
   );
-  // The version it made, others' merged changes in it: on what was just sent as the base, so the
-  // files it sent are the server's now, and nothing is merged twice.
+  // Taken on what was just sent as the base, so nothing is merged twice.
   try {
     await pullInto(
       copy.root,
@@ -713,7 +656,6 @@ async function pushCopy(
     ...(written.published ? { published: written.published } : {}),
     ...(written.followed ? { followed: written.followed } : {}),
     ...(written.update ? { update: written.update } : {}),
-    // What changed that the copy didn't make, on the page or by Tobos, since its version.
     page: await pageChanges(out, copy.root, copy.base, written.rev),
   };
 }
@@ -747,7 +689,6 @@ export async function push(out: Output, args: Args) {
         : result.page.length
           ? `Nothing to push, but the deck changed since this copy's version: run \`tobos pull\`. Live at ${url}`
           : `Nothing to push: the copy has no changes of its own. Live at ${url}`,
-      // The check's warnings, which it took the version with: said to whoever pushed it.
       result.pushed ? formatProblems(result.problems as Problem[]) : '',
       published ? `✓ Published ${saidPublished(published)}` : '',
       followed ? saidFollowed(followed) : '',
@@ -765,10 +706,6 @@ export async function push(out: Output, args: Args) {
 /** Where a copy keeps its last comparison with a theme (`check --follow`), for `push --follow`. */
 const COMPARED = join('.tobos', 'follow.json');
 
-/**
- * A comparison kept: the theme as it was named, and by its id, and what it compared: the deck's
- * version, the theme's and the outline's.
- */
 function remember(root: string, named: string, followed: Followed, base: string | null) {
   mkdirSync(join(root, '.tobos'), { recursive: true });
   writeFileSync(
@@ -784,8 +721,8 @@ function remember(root: string, named: string, followed: Followed, base: string 
 }
 
 /**
- * A follow with what its comparison compared: `push --follow` of the theme `check --follow` named,
- * by that name or by its id, with no `--version`, accepts that version on that outline, refused if either moved on since.
+ * `push --follow` of the theme `check --follow` named, with no `--version`, accepts the version
+ * and outline that were compared, and is refused if either moved on since.
  */
 function compared(
   root: string,
@@ -815,7 +752,6 @@ function compared(
   return { ...follow, version: kept.version, outline: kept.outline };
 }
 
-/** What `--follow` and `--version` ask of a write, if anything. */
 function followAsked(args: Args): FollowAsked | undefined {
   const { follow, version } = args.values;
   if (follow === undefined) {
@@ -833,10 +769,6 @@ function followAsked(args: Args): FollowAsked | undefined {
   return { theme: follow, ...(typeof version === 'string' ? { version } : {}) };
 }
 
-/**
- * A follow as the CLI says it: the theme and version, what came from it and what stays the deck's
- * own; a preview's version to read or render; and, refused, the words for later.
- */
 function saidFollowed(followed: Followed, preview?: string): string {
   const said = (what: string, keys: string[]) =>
     keys.length ? `\n  ${what}: ${keys.join(', ')}` : '';
@@ -853,28 +785,20 @@ function saidFollowed(followed: Followed, preview?: string): string {
   ].join('');
 }
 
-/**
- * A theme's version as the CLI names it: by its hash, and as people see it, where this machine is:
- * "Synthesion c41e9a0 · 28 November", with its time where the theme published another that day,
- * its year when it isn't this one.
- */
+/** A theme's version as said: "Synthesion c41e9a0 · 28 November", in this machine's time zone. */
 function saidPublished(published: Published): string {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const name = versionName(published.publishedAt, published.publishes ?? [], zone);
   return `${published.theme} ${published.rev.slice(0, 7)} · ${name}: “${published.note}”`;
 }
 
-/**
- * Before showing a deck from its own working copy, push what changed: what you render or open
- * is always what's pushed, and what everyone with the deck open sees.
- */
+/** Pushes what changed before a deck is shown: what you render or open is what's pushed. */
 async function pushIfChanged(out: Output, id: string, message?: string) {
   const found = findCopy();
   if (!found?.base || found.base.deck !== id)
     return { pushed: false, uploaded: [] as string[], problems: [] as Problem[] };
   const { pushed, uploaded, ...rest } = await pushCopy(out, found as Copy, message);
-  // The check's warnings, which it took the version with: said here, as a `check` after it finds
-  // the copy unchanged and says nothing.
+  // The check's warnings are said here: a `check` after it finds the copy unchanged, and is silent.
   const problems = ('problems' in rest ? rest.problems : []) as Problem[];
   if (problems.length) out.note(formatProblems(problems));
   return { pushed, uploaded, problems };
@@ -882,13 +806,8 @@ async function pushIfChanged(out: Output, id: string, message?: string) {
 
 // ─── The outline ────────────────────────────────────────────────────────────
 
-/** An operation on the outline, as `write` takes it. */
 type Op = Record<string, unknown> & { op: string };
 
-/**
- * The outline as the person would read it: chapters, numbered scenes, and those not placed; a deck
- * with no chapters, its scenes alone.
- */
 function saidOutline(outline: Outline): string {
   let n = 0;
   const all = outline.scenes ?? (outline.chapters ?? []).flatMap((c) => c.scenes);
@@ -912,10 +831,7 @@ function saidOutline(outline: Outline): string {
     .join('\n');
 }
 
-/**
- * Where `--after`, `--before`, `--chapter` (with `--start`) say scenes go, if they say; `--start`
- * alone, a deck's start, in one with no chapters.
- */
+/** Where `--after`, `--before`, `--chapter` and `--start` say scenes go, if they say. */
 function placeFrom(args: Args): Record<string, unknown> | undefined {
   const { after, before, chapter, start } = args.values;
   const given = [after, before, chapter].filter((v) => typeof v === 'string');
@@ -929,9 +845,8 @@ function placeFrom(args: Args): Record<string, unknown> | undefined {
 }
 
 /**
- * The operations `tobos outline <op> …` stands for. A scene placed or moved with nowhere said goes
- * at the end of the last chapter, as the outline is now, or of a deck with none; and a deck's first
- * chapter takes every scene (outline, below).
+ * The operations `tobos outline <op> …` stands for. A scene placed with nowhere said goes at the
+ * end of the last chapter, or of a deck with none.
  */
 function opsFrom(args: Args): Op[] {
   const [what, ...rest] = args.positionals;
@@ -945,7 +860,6 @@ function opsFrom(args: Args): Op[] {
         1,
         'place <scene> [--after s | --before s | --chapter c [--start]] [--title "T"] [--hidden]',
       );
-      // Several, each after the one before, from where the first goes.
       return rest.map((scene, i) => ({
         op: 'place',
         scene,
@@ -990,11 +904,7 @@ function opsFrom(args: Args): Op[] {
   }
 }
 
-/**
- * `tobos outline`: the deck's outline, which Tobos holds, not a file of the copy: its chapters and
- * scenes in order, and the scene files it doesn't place. With an operation, it is changed first,
- * at once, with no build: `write` with `outline`, as every door changes it.
- */
+/** `tobos outline`: Tobos holds the outline, so an operation changes it at once, with no build. */
 export async function outline(out: Output, args: Args) {
   const id = await deckId(args);
   const server = findCopy()?.base?.server ?? settings().server;
@@ -1027,8 +937,8 @@ export async function outline(out: Output, args: Args) {
     throw error;
   });
   const after = await api<Outline>(`/api/decks/${id}/outline`, { server });
-  // Its own change isn't news to the copy's next pull: the version it made is heard of, if it
-  // followed the one the copy had heard of last, so no other change comes between unsaid.
+  // Its own change isn't news to the copy's next pull, if it followed the version the copy had
+  // heard of last, so no other change comes between unsaid.
   const copy = findCopy();
   if (copy?.base?.deck === id && copy.base.outline === written.outline.version - 1)
     keepOutlineVersion(copy.root, written.outline.version);
@@ -1037,13 +947,11 @@ export async function outline(out: Output, args: Args) {
 
 // ─── Notes and captions ─────────────────────────────────────────────────────
 
-/** A deck's scenes' notes and captions, by scene id, as Tobos holds them now. */
 interface SceneTexts {
   notes: Record<string, string>;
   captions: Record<string, string>;
 }
 
-/** The text an option gives: itself, or with `-`, what comes on stdin. */
 function textOf(value: unknown, option: string): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== 'string') throw new CliError(`--${option} takes its text, or - for stdin.`);
@@ -1053,10 +961,6 @@ function textOf(value: unknown, option: string): string | undefined {
   return readFileSync(0, 'utf8');
 }
 
-/**
- * Each scene's notes and caption, in the outline's order, the scenes it doesn't place after; only
- * those with either, and `scene`'s alone if it is named.
- */
 function saidTexts(texts: SceneTexts, outline: Outline, scene?: string): string {
   const placed = (outline.scenes ?? (outline.chapters ?? []).flatMap((c) => c.scenes)).map(
     (s) => s.id,
@@ -1085,11 +989,7 @@ function saidTexts(texts: SceneTexts, outline: Outline, scene?: string): string 
     .join('\n\n');
 }
 
-/**
- * `tobos notes`: each scene's speaker notes and caption, which Tobos holds, not a file of the copy,
- * or one scene's. With `--notes` or `--caption`, that scene's are replaced first, at once, with no
- * push: `write` with `notes` and `captions`, as every door changes them.
- */
+/** `tobos notes`: Tobos holds notes and captions, so `--notes` or `--caption` needs no push. */
 export async function notes(out: Output, args: Args) {
   const id = await deckId(args);
   const server = findCopy()?.base?.server ?? settings().server;
@@ -1127,10 +1027,6 @@ export async function notes(out: Output, args: Args) {
 
 // ─── Viewing ────────────────────────────────────────────────────────────────
 
-/**
- * What `tobos render` draws from: a renderer's link to the deck's latest push, the only link the
- * API makes, its revision and its scenes.
- */
 async function renderView(id: string, rev?: string) {
   return api<{
     url: string;
@@ -1139,16 +1035,12 @@ async function renderView(id: string, rev?: string) {
   }>(`/api/decks/${id}/view`, { body: { view: 'render', ...(rev ? { rev } : {}) } });
 }
 
-/** The deck a command is about: `--deck <id>`, or the working copy's. */
 async function deckId(args: Args): Promise<string> {
   if (typeof args.values.deck === 'string') return parseId(args.values.deck);
   return requireCopy().base.deck;
 }
 
-/**
- * `tobos open`: the deck's page, at a scene and beat if given, what changed pushed first: where
- * the person presents it. Outside a deck, their decks.
- */
+/** `tobos open`: the deck's page, what changed pushed first. Outside a deck, their decks. */
 export async function open(out: Output, args: Args) {
   const position = args.positionals[0];
   if (!position && typeof args.values.deck !== 'string' && !findCopy()?.base) return openApp(out);
@@ -1158,7 +1050,7 @@ export async function open(out: Output, args: Args) {
   const full = position ? `${url}#${position}` : url;
   const shareLink = await shareLinkOf(id);
   const opened = !args.values.print && (await openUrl(full));
-  // The URL alone on stdout, as before, for whoever reads it from there; the link beside it.
+  // The URL alone on stdout, for whoever reads it from there; the link beside it.
   if (shareLink !== undefined) out.note(linkLine(shareLink).trim());
   out.result(
     { url: full, opened, pushed, problems, ...(shareLink !== undefined && { shareLink }) },
@@ -1166,14 +1058,9 @@ export async function open(out: Output, args: Args) {
   );
 }
 
-/** How long `open` waits for the deck's share link before it gives the page without it. */
 const SHARE_LINK_WAIT_MS = 2_000;
 
-/**
- * The deck's share link, null while it is off, as `read` gives it; undefined where the deck's
- * info doesn't say (a server from before, or a deck the person may only view), or doesn't within
- * SHARE_LINK_WAIT_MS: the page's URL waits for it no longer.
- */
+/** Undefined where the deck's info doesn't say, or doesn't within SHARE_LINK_WAIT_MS. */
 async function shareLinkOf(id: string): Promise<string | null | undefined> {
   try {
     return (await api<DeckInfo>(`/api/decks/${id}`, { timeoutMs: SHARE_LINK_WAIT_MS })).shareLink;
@@ -1182,7 +1069,6 @@ async function shareLinkOf(id: string): Promise<string | null | undefined> {
   }
 }
 
-/** Outside a deck: the person's decks, in Tobos, where they log in at /login if they aren't. */
 async function openApp(out: Output) {
   const url = `${settings().server}/`;
   const opened = await openUrl(url);
@@ -1191,13 +1077,9 @@ async function openApp(out: Output) {
 
 // ─── Exports and rendering ──────────────────────────────────────────────────
 
-/**
- * Render what's pushed. From the deck's own working copy, what changed is pushed first, so
- * that is the working copy too.
- */
+/** Render what's pushed. From the deck's own working copy, what changed is pushed first. */
 export async function render(out: Output, args: Args) {
   const { renderBeats } = await import('./render.ts');
-  // With --deck, from anywhere: a working copy is needed only to say which deck.
   const copy = findCopy();
   const deck = copy?.base ? { id: copy.base.deck, root: copy.root } : undefined;
   const id = typeof args.values.deck === 'string' ? parseId(args.values.deck) : deck?.id;
@@ -1212,7 +1094,6 @@ export async function render(out: Output, args: Args) {
   const { url } = view;
   const rev = view.rev ?? undefined;
 
-  // What to render: a beat, a whole scene, or everything.
   const targets: string[] = [];
   const { scenes } = view;
   const wanted = args.values.all ? scenes.map((s) => s.id) : args.positionals;
@@ -1254,10 +1135,6 @@ export async function render(out: Output, args: Args) {
 
 // ─── The skill ──────────────────────────────────────────────────────────────
 
-/**
- * `tobos skill install` puts the Tobos skills where the person's harnesses read skills: each
- * folder it wrote, and each it left to a skill of the same name the CLI didn't write.
- */
 export async function skill(out: Output, args: Args) {
   if (args.positionals[0] !== 'install')
     throw new CliError(

@@ -6,13 +6,10 @@ import type { Player } from './player.svelte.ts';
 import { listen } from './events.ts';
 
 /**
- * Follow pushes: the server sends an event per new revision, and per change to the deck's outline,
- * with its version. The scene on screen stays as it is unless what it shows changed, which swaps
- * it in at the same beat; an outline changed reorders, hides and renames around it; what only a
- * fresh page can take reloads the page (which keeps the position in its hash; Player.update says
- * which). Once the stream is open, and back from a lost connection, as after a release restarts
- * the server, the latest manifest says whether a push was missed meanwhile: one between the page
- * being made and its stream opening is published to no one.
+ * Follow pushes: the server sends an event per new revision, and per change to the deck's outline.
+ * What only a fresh page can take reloads the page, which keeps the position in its hash. Once the
+ * stream is open, and back from a lost connection, the latest manifest says whether a push was
+ * missed meanwhile: one between the page being made and its stream opening is published to no one.
  */
 export function follow(
   config: ViewerConfig,
@@ -23,7 +20,6 @@ export function follow(
   const manifestUrl = config.manifestUrl;
   let rev = config.rev;
   let outline = config.outline;
-  /** Whether what the server has is what this window shows: the same version and outline. */
   const current = (next: { rev?: string; outline?: number }) =>
     next.rev === rev && (next.outline === undefined || next.outline === outline);
   let busy: Promise<void> = Promise.resolve();
@@ -40,7 +36,6 @@ export function follow(
       for (const player of players()) {
         const result = await player.update(next, new URL(manifestUrl, document.baseURI).href);
         if (result === 'reload') {
-          // At the same link, which opens as often as it likes.
           location.reload();
           return;
         }

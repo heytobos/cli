@@ -1,12 +1,8 @@
 /**
- * What a CSS value writes by hand: its colours, its font family, its lengths. Read from one
- * declaration's value at a time, as the Svelte parser gives it, so nothing here reads a whole
- * stylesheet. What a value takes from a variable, `var(--stage-ink)`, isn't written by hand, and
- * neither is a `var()`'s fallback. Each part of a value is scanned once: these read what anyone
- * can push, on the server.
+ * What a CSS value writes by hand: its colours, font family and lengths; a `var()` and its fallback
+ * aren't by hand. Each part is scanned once: these read what anyone can push, on the server.
  */
 
-/** The CSS-wide keywords, which are no value of their own. */
 const KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
 
 /** CSS's named colours (CSS Color 4), but transparent and currentColor, which are no colour. */
@@ -35,7 +31,6 @@ const NAMED = new Set(
 /** Properties whose words may be a colour's name: `border: 2px solid red`. */
 const NAMES_COLOUR = /color|background|border|outline|fill|stroke|shadow|decoration|column-rule/;
 
-/** The generic families, which end a font stack. */
 const GENERIC =
   /(?<![\w-])(?:serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong)(?![\w-])/i;
 
@@ -55,7 +50,6 @@ function closing(value: string, from: number): number {
   return value.length;
 }
 
-/** A declaration's priority, `!important`, which says nothing of its value. */
 const PRIORITY = /!\s*important\s*$/i;
 
 /** The value without its priority. */
@@ -77,10 +71,7 @@ function bare(written: string): string {
   return text;
 }
 
-/**
- * The value bare, and the calls to `names` blanked, each a space: what it takes from variables,
- * and the addresses it names.
- */
+/** The value bare, with the calls to `names` blanked: what it takes from variables, and its URLs. */
 function without(written: string, names = 'var|url|env'): string {
   const text = bare(written);
   let out = '';
@@ -94,10 +85,7 @@ function without(written: string, names = 'var|url|env'): string {
   return out + text.slice(last);
 }
 
-/**
- * A value's parts, split at each character `at` says, outside parentheses and quotes, so
- * `var(--a, Arial), serif` by commas is two. A slash is a part of its own: `40px/1.2`.
- */
+/** A value's parts, split where `at` says, outside parentheses and quotes. A slash is its own part. */
 function partsOf(text: string, at: (char: string) => boolean): string[] {
   const parts: string[] = [];
   let part = '';
@@ -138,15 +126,13 @@ export function coloursIn(property: string, value: string): string[] {
   HEX.lastIndex = 0;
   for (const match of text.matchAll(HEX))
     if ([3, 4, 6, 8].includes(match[1]!.length)) found.push({ index: match.index, text: match[0] });
-  // A word that is a colour's name, where the property takes one; never in a variable of the
-  // scene's own, whose words could be anything.
+  // A colour's name only where the property takes one, never in a variable of the scene's own.
   if (!prop.startsWith('--') && NAMES_COLOUR.test(prop))
     for (const match of text.matchAll(/[a-z]+/gi))
       if (NAMED.has(match[0].toLowerCase())) found.push({ index: match.index, text: match[0] });
   return found.sort((a, b) => a.index - b.index).map((f) => f.text.replace(/\s+/g, ' '));
 }
 
-/** Whether a value is one colour: a token's, `--stage-ink: #121a2c`. */
 export function isColour(value: string): boolean {
   const text = value.trim();
   const found = coloursIn('color', text);
@@ -159,11 +145,7 @@ const stackByHand = (stack: string) =>
     (family) => !isVariable(family) && !KEYWORDS.has(family.toLowerCase()),
   );
 
-/**
- * The font stack a declaration writes by hand, or undefined: a `font-family`'s, and the family of
- * the `font` shorthand without its size, so `font: 40px Arial` is Arial, with a family that isn't
- * a variable or a keyword.
- */
+/** The font stack a declaration writes by hand, if any: a `font-family`'s, or a `font` shorthand's. */
 export function familyIn(property: string, value: string): string | undefined {
   const prop = property.toLowerCase();
   if (prop !== 'font-family' && prop !== 'font') return undefined;
@@ -172,7 +154,6 @@ export function familyIn(property: string, value: string): string | undefined {
   return family?.trim().replace(/\s+/g, ' ');
 }
 
-/** A size written in the `font` shorthand as a length or a percentage: `40px`. */
 const FONT_LENGTH =
   /^(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|pt|pc|%|ex|ch|vw|vh|vmin|vmax|q|cm|mm|in)$/i;
 /** A size written as a keyword, `large`: a word, as a family's may be (`Roboto Medium`). */
@@ -180,10 +161,8 @@ const FONT_SIZE_WORD = /^(?:(?:xx?-)?(?:small|large)|xxx-large|medium|smaller|la
 
 /**
  * The family a `font` shorthand names by hand, if it does: what follows its size and line height
- * (`40px/1.2 Arial`). Its size is the part before the slash, or a length, or else the last call
- * before the end, `var(--stage-size-body) Arial`, and only then a size's keyword, which a family's
- * last word may be. With no size, a quoted or a generic family; a system font alone
- * (`font: caption`) is none.
+ * (`40px/1.2 Arial`). A size's keyword is tried last, as a family's last word may be one; a
+ * system font alone (`font: caption`) is none.
  */
 function shorthandFamily(text: string): string | undefined {
   const words = partsOf(text, (c) => /\s/.test(c) || c === '/');
@@ -202,10 +181,7 @@ function shorthandFamily(text: string): string | undefined {
   return family !== '' && stackByHand(family) ? family : undefined;
 }
 
-/**
- * Whether a value is a font stack, a token's: `--stage-font-text: Inter, sans-serif`. Each family
- * quoted, named, or a variable, `var(--brand-text, Arial), sans-serif`, and one not a variable.
- */
+/** Whether a value is a token's font stack: families quoted, named or variables, one not a variable. */
 export function isFamily(value: string): boolean {
   const text = bare(value).trim();
   if (!text || KEYWORDS.has(text.toLowerCase()) || NOT_FAMILY.test(text)) return false;
@@ -216,12 +192,10 @@ export function isFamily(value: string): boolean {
   );
 }
 
-/** One family of a stack: quoted, or its name unquoted, `Hanken Grotesk`, `sans-serif`. */
 const FAMILY = /^(?:"[^"]*"|'[^']*'|[a-z_-][\w -]*)$/i;
 /** The words a font's other properties take, which no stack is. */
 const NOT_FAMILY = /^(?:normal|bold|bolder|lighter|italic|oblique|none|auto)$/i;
 
-/** The properties that space things: margins, paddings, gaps and insets. */
 const SPACING =
   /^(?:(?:margin|padding|inset|scroll-margin|scroll-padding)(?:-[a-z-]+)?|(?:row-|column-|grid-|grid-row-|grid-column-)?gap)$/;
 
@@ -238,7 +212,6 @@ export function lengthsIn(value: string): string[] {
     .map((m) => `${m[1]}${m[2]!.toLowerCase()}`);
 }
 
-/** Whether a value is one length, a token's: `--stage-space-block: 48px`. */
 export function isLength(value: string): boolean {
   return /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem)$/i.test(value.trim());
 }

@@ -1,8 +1,7 @@
 /**
- * `tobos check --types`: TypeScript's view of a deck. Opt-in, because it needs a toolchain
- * (svelte-check, TypeScript, Svelte, GSAP and the deck's npm packages) that the everyday check
- * doesn't. The toolchain is installed once per set of versions into ~/.cache/tobos/types/, and
- * linked into the deck as node_modules (gitignored), so the deck itself stays free of it.
+ * `tobos check --types`: TypeScript's view of a deck. Opt-in, because it needs a toolchain the
+ * everyday check doesn't, installed once per set of versions into ~/.cache/tobos/types/ and
+ * linked into the deck as node_modules.
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -23,7 +22,7 @@ import { parseDeckJson, type Problem } from '@tobos/deck';
 import { CliError } from './out.ts';
 
 declare const TOBOS_PRESENT_TYPES: Record<string, string>;
-/** svelte-check, typescript, svelte and gsap, at the versions the engine is built with (build.ts). */
+/** svelte-check, typescript, svelte and gsap, at the versions the engine is built with. */
 declare const TOBOS_TOOLCHAIN: Record<string, string>;
 
 function run(command: string, args: string[], cwd: string): Promise<{ code: number; out: string }> {
@@ -37,7 +36,6 @@ function run(command: string, args: string[], cwd: string): Promise<{ code: numb
   });
 }
 
-/** The toolchain for these dependencies, installed if it isn't yet. */
 async function toolchain(dependencies: Record<string, string>, note: (m: string) => void) {
   const wanted = { ...TOBOS_TOOLCHAIN, ...dependencies };
   const id = createHash('sha256').update(JSON.stringify(wanted)).digest('hex').slice(0, 16);
@@ -45,8 +43,8 @@ async function toolchain(dependencies: Record<string, string>, note: (m: string)
   const complete = () => existsSync(join(dir, 'node_modules', 'svelte-check'));
   if (complete()) return dir;
   note('installing the type checker (once for these versions)…');
-  // Into a folder of its own, moved into place once complete: a check installing the same
-  // versions at the same time (another agent, another checkout's tests) never sees half of one.
+  // Into a folder of its own, moved into place once complete: another check installing the same
+  // versions at the same time never sees half of one.
   mkdirSync(dirname(dir), { recursive: true });
   const partial = mkdtempSync(`${dir}.`);
   writeFileSync(join(partial, 'package.json'), JSON.stringify({ private: true }) + '\n');
@@ -136,7 +134,6 @@ function writeConfig(root: string): string {
           paths,
         },
         include: [
-          // `$media` imports and `import.meta.glob`, as the build compiles them.
           'present/media.d.ts',
           '../../scenes/**/*',
           '../../master/**/*',
@@ -206,10 +203,7 @@ export async function checkTypes(root: string, note: (m: string) => void): Promi
   return typeProblems(result, root);
 }
 
-/**
- * The problems svelte-check found, and if it didn't finish, or failed without saying why in
- * problems, that: a check that couldn't run hasn't passed.
- */
+/** svelte-check's problems, and that it didn't finish: a check that couldn't run hasn't passed. */
 export function typeProblems(result: { code: number; out: string }, root: string): Problem[] {
   const problems = parseMachineOutput(result.out, root);
   const completed = /^\d+ COMPLETED /m.test(result.out);

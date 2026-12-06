@@ -25,10 +25,8 @@ export interface OutlineChapter {
 }
 
 /**
- * A deck's outline: its title, and its scenes in order. A deck has no chapters, or every scene is
- * in one, never a mix: with chapters, `chapters` and their scenes; with none, its `scenes`. Data,
- * held by Tobos, never a file of the deck; Tobos's own decks keep theirs in `outline.json` in the
- * codebase, in this shape.
+ * A deck's outline: its title, and its scenes in order, all in chapters or none, never a mix. Data
+ * held by Tobos, never a file of the deck; Tobos's own decks keep theirs in `outline.json`.
  */
 export type Outline =
   | { title: string; chapters: OutlineChapter[]; scenes?: never }
@@ -74,10 +72,7 @@ export interface TextActivity {
   fields: TextField[];
 }
 
-/**
- * A poll: what a scene asks the room, who answer on their phones (the format's `activity`). It
- * is open while the deck is presented on its scene, on every beat of it.
- */
+/** A poll: what a scene asks the room, open while the deck is presented on any beat of its scene. */
 export type Activity = ChoiceActivity | TextActivity;
 
 /** A scene as the build has it: what its file is, whether or not the outline places it. */
@@ -91,7 +86,6 @@ export interface BuildScene {
 export interface ManifestScene extends BuildScene {
   id: string;
   title: string;
-  /** Left out of presenting, the share link and its PDF (the outline's `hidden`). */
   hidden?: true;
 }
 
@@ -102,25 +96,19 @@ export interface ManifestChapter {
 }
 
 /**
- * What a build makes of one revision of a deck, which the server stores with it: every scene file
- * by its id, placed or not, and what the viewer loads. The outline isn't part of it: it is joined
- * in when a manifest is read (joinOutline). Format 1's modules call the engine's media(); a later
- * one's import media (`import cow from '$media/cow.jpg'`), compiled into lookups of the same media
- * map. A revision keeps the format it was pushed with.
+ * What a build makes of one revision, stored with it: every scene file by its id, placed or not,
+ * and what the viewer loads. The outline is joined in when a manifest is read (joinOutline). Format
+ * 1's modules call the engine's media(); a later one's import media. A revision keeps its format.
  */
 export interface Build {
   format: 1 | 2;
   /** Each top-level `scenes/<id>.svelte` that exports beats, by its id. */
   scenes: Record<string, BuildScene>;
-  /**
-   * Deck specifiers (`@deck/scenes/a.svelte`) → module paths relative to the viewer (`m/<hash>.js`).
-   * The server adds the package specifiers once it has bundled them (`d3` → `p/<bundle>/d3.js`).
-   */
+  /** Specifier (`@deck/scenes/a.svelte`) → path from the viewer; the server adds the packages'. */
   imports: Record<string, string>;
   /**
-   * The deck's modules import each other by address, not by specifier, so a module's address is
-   * new whenever its code, a file it reaches, or a file of media/ it imports is (emitModules). Not
-   * in a build from before, or of a deck whose files import each other in a cycle.
+   * The deck's modules import each other by address, so a module's address is new whenever its code
+   * or anything it reaches is (emitModules). Not in an older build, or one with an import cycle.
    */
   linked?: true;
   media: MediaJson;
@@ -128,49 +116,30 @@ export interface Build {
   dependencies: Record<string, string>;
   /** The package specifiers the deck imports, by dependency: `{ three: ['three', 'three/addons/…'] }`. */
   packages: Record<string, string[]>;
-  /**
-   * Stylesheets, relative to the viewer: the master's tokens.css (`m/<hash>.css`), then those of
-   * the packages it imports (`p/<bundle>/katex/dist/katex.min.css`), which the server adds.
-   */
+  /** Stylesheets, from the viewer: the master's tokens.css, then the packages', which the server adds. */
   styles?: string[];
-  /**
-   * What the deck's code uses of the deck, so a share gets only what the scenes it shows reach, and
-   * only what is on a slide must be on the server (share.ts). A manifest pushed before the build
-   * recorded it had it written in afterwards, as its build then would have.
-   */
+  /** What the deck's code uses of the deck, so a share gets only what its scenes reach (share.ts). */
   uses: Uses;
 }
 
-/**
- * A build stored before the outline left deck.json: the scenes deck.json listed, in its chapters,
- * and its title, instead of `scenes`. Read as a build (buildScenes), its outline being the deck's
- * now.
- */
+/** A build from before the outline left deck.json: its title and chapters instead of `scenes`. */
 export type LegacyBuild = Omit<Build, 'scenes'> & { title: string; chapters: ManifestChapter[] };
 
-/**
- * A build as the server may have stored it: from now on, or from before the outline left
- * deck.json.
- */
 export type StoredBuild = Build | LegacyBuild;
 
 /**
- * What the viewer needs to show one revision of a deck: its build, with the deck's outline as it
- * is now joined in (joinOutline). Only the scenes both have are in it. A deck with no chapters has
- * its scenes in one chapter with an empty id and title, which nothing names on a slide.
+ * What the viewer needs to show a revision: its build with the deck's outline joined in. Only the
+ * scenes both have are in it; a deck with no chapters has them in one with an empty id and title.
  */
 export type Manifest = Omit<Build, 'scenes'> & { title: string; chapters: ManifestChapter[] };
 
 /** A manifest as a share link has it: what its modules use isn't part of it (share.ts). */
 export type SharedManifest = Omit<Manifest, 'uses'>;
 
-/** What each of a deck's modules uses of the deck itself, and what its stylesheet does. */
 export interface Uses {
   /**
-   * By specifier (`@deck/scenes/a.svelte`): the deck's modules it imports, statically or not; the
-   * media.json names it imports; and its `import.meta.glob` patterns (`frames/*.png`), or in format
-   * 1 its media() calls' (share.ts), which a share matches against media.json, so a pattern is here
-   * once, not as every name it matches. Each is left out when it has none.
+   * By specifier: the deck's modules it imports, statically or not, the media.json names it
+   * imports, and its glob patterns (format 1: its media() calls'), each once, not as every name.
    */
   modules: Record<string, { imports?: string[]; media?: string[]; patterns?: string[] }>;
   /** The media.json names tokens.css links, which every page that shows the deck loads. */

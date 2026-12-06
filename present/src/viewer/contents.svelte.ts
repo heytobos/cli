@@ -1,18 +1,14 @@
-/**
- * What a share link's contents (contents.ts) draw with Svelte: a row's step dots, the deck page's
- * BeatStrip, and the props a preview's scene steps by (previews.ts), as the stage's are.
- */
+/** What a share link's contents draw with Svelte: a row's step dots, and a preview's scene props. */
 import BeatStrip from '@tobos/site/BeatStrip.svelte';
 import { mount, unmount } from 'svelte';
 import type { SceneProps } from '../index.ts';
 
-/** A scene's props, which a preview steps as the stage steps its scenes. */
+/** Reactive, so a preview steps its scene as the stage does. */
 export function sceneProps(beat: string, index: number): SceneProps {
   const props = $state<SceneProps>({ beat, index });
   return props;
 }
 
-/** A row's step dots: the scene on stage at its step, a step shown in a preview. */
 export interface Strip {
   set: (state: { on: boolean; current: number; pointed: number }) => void;
   /** Back on the page of the step on stage, or the first, from one a chevron turned to. */
@@ -20,10 +16,7 @@ export interface Strip {
   destroy: () => void;
 }
 
-/**
- * The dots for `beats` in `target`; `show` is a dot clicked, by its step, and `turned` a long
- * scene's page turned by a chevron, with the first step it brought into sight.
- */
+/** `show`: a dot clicked, by its step. `turned`: a chevron turned a long scene's page, to that first step. */
 export function strip(
   target: HTMLElement,
   beats: string[],

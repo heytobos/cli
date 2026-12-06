@@ -9,9 +9,8 @@ const interactive = (target: EventTarget | null) =>
   Boolean((target as Element | null)?.closest?.(INTERACTIVE));
 
 /**
- * Step by clicking or tapping: the left third goes back, the rest forward.
- * Clicks on links, buttons and anything marked data-interactive are the scene's own, and a pointer
- * that moved on the way is a swipe or a drag, not a tap.
+ * Step by clicking or tapping: the left third goes back, the rest forward. Clicks on links,
+ * buttons and anything marked data-interactive are the scene's own.
  */
 export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void): () => void {
   let down: { x: number; y: number } | null = null;
@@ -35,11 +34,10 @@ export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void): () =
 }
 
 /**
- * Step by swiping one finger sideways: to the left goes forward, to the right back. More up or down
- * than sideways is a scroll, of the page around a preview; two fingers, or one on a slide zoomed
- * in, are the browser's. Touch events, not pointer ones: the browser takes a moving finger to pan
- * (touch-action: manipulation, which keeps the pinch zoom), cancels its pointer and never sends
- * its pointerup, but the touch's end still comes.
+ * Step by swiping one finger sideways: to the left goes forward, to the right back. Touch events,
+ * not pointer ones: the browser takes a moving finger to pan (touch-action: manipulation, which
+ * keeps the pinch zoom), cancels its pointer and never sends its pointerup, but the touch's end
+ * still comes.
  */
 export function onSwipe(element: HTMLElement, step: (delta: 1 | -1) => void): () => void {
   let start: { x: number; y: number } | null = null;

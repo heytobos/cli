@@ -1,42 +1,26 @@
 /**
- * A tooltip: a few words about what the pointer rests on, on the menu's surface (VOICE.md, The
- * look: Tooltips; brand/system shows each kind). One rule sets when it comes: the less its trigger
- * says itself, the sooner. So each tooltip names its kind, never a number:
+ * A tooltip: a few words about what the pointer rests on (VOICE.md, The look: Tooltips). The less
+ * its trigger says itself, the sooner it comes, so each tooltip names its kind, never a number:
  *
  * - `point`   a mark alone, a step's dot or a chart's bar: 100ms.
  * - `name`    an icon alone, whose tooltip is its name: 300ms.
- * - `explain` words, which the tooltip adds to: why, when, who, or a key: 450ms. The default.
+ * - `explain` words, which the tooltip adds to: 450ms. The default.
  * - `reveal`  a title cut short with …: 700ms, and only while it is cut. It lays the whole title
- *             over the cut one, in its own type, so the line reads on; it takes no part in the
- *             handover below, so a pointer sliding down a list doesn't light every row.
+ *             over the cut one, and takes no part in the handover below.
  *
- * Once one is open, or within WARM of one closing, the next shows at once, without motion, so a
- * row of icons is read by sliding along it. It opens as a menu does (grow.ts), from the edge that
- * meets its trigger, from 97%, in --t-state on --ease, and closes by fading in half that; under
- * reduced motion only the fades. Under its trigger, 8px off, above where there's no room, 12px
- * inside the window; or beside it, left or right (placement), as a menu's row says more; on a dark
- * ground (.on-ink) it turns over.
- *
- * It goes when the pointer leaves the trigger and the tooltip both (it may be moved onto: WCAG
- * 1.4.13), on a press, a scroll round the trigger, or Escape. A press takes it at once, unfaded:
- * what the press opens (a menu, Share) grows from under the trigger, where the tooltip is, and the
- * two fading across each other there read as a flicker. A name or an explanation shows at
- * once on keyboard focus (:focus-visible), and goes on blur. Never on a device that is touch alone:
- * what a tooltip says is said elsewhere too (an aria-label, the page, a menu's keys), so it is
- * never the only place. A name becomes the trigger's aria-label where it has none; an explanation
- * its description. A disabled control that explains itself is aria-disabled, as `disabled` takes
- * no focus and, in some browsers, no pointer.
- *
- * Used as an attachment: `{@attach tooltip({ kind: 'name', text: 'Close the search' })}`; with a
- * heading over the words (`heading`, `icon`) it says who sees what, as the scene's texts' tabs do.
+ * Once one is open, or within WARM of one closing, the next shows at once, without motion. It goes
+ * when the pointer leaves the trigger and the tooltip both (it may be moved onto: WCAG 1.4.13), on
+ * a scroll, Escape, or a press, which takes it unfaded: what the press opens grows from where the
+ * tooltip is, and the two fading across each other read as a flicker. Never on a device that is
+ * touch alone, so what it says is said elsewhere too: a name becomes the trigger's aria-label
+ * where it has none, an explanation its description. A disabled control that explains itself is
+ * aria-disabled, as `disabled` takes no focus and, in some browsers, no pointer.
  */
 
 export type TooltipKind = 'point' | 'name' | 'explain' | 'reveal';
 
 export interface TooltipOptions {
-  /** Its words: for `reveal`, the whole title. */
   text: string;
-  /** How much its trigger says itself, which sets how soon it comes. `explain` unless said. */
   kind?: TooltipKind;
   /** A key that does the same, after the words, as a keycap. */
   shortcut?: string;
@@ -44,17 +28,11 @@ export interface TooltipOptions {
   heading?: string;
   /** The heading's icon, as SVG markup (TOOLTIP_ICONS). */
   icon?: string;
-  /**
-   * Above or under the trigger, where there is room: under unless asked. Or beside it, left or
-   * right, level with its middle, as a menu's row says more beside the menu and not over the rows
-   * under it; on the other side where there's no room.
-   */
+  /** Under the trigger unless asked, or beside it; on the other side where there's no room. */
   placement?: 'bottom' | 'top' | 'left' | 'right';
   /**
-   * Beside: an element round the trigger whose edge it sits beyond rather than the trigger's, as
-   * a menu's, for a row inside its padding. A selector, matched by closest(). While the pointer
-   * is anywhere in it (a heading between rows, the gap under one), the tooltip stays, until
-   * another row's takes over: one tooltip that follows the pointer down the list.
+   * Beside: a closest() selector for an element round the trigger whose edge it sits beyond, as a
+   * menu's. While the pointer is anywhere in it, the tooltip stays, until another row's takes over.
    */
   outside?: string;
   /** Centred on the trigger, or starting where it starts (a tab, so it stays in its column). */
@@ -101,10 +79,7 @@ function motion(): { ms: number; ease: string } {
   };
 }
 
-/**
- * The one tooltip open now (`hide(true)` takes it away at once, unfaded; `box` is where it is), and
- * when and of what kind the last one closed.
- */
+/** The one tooltip open now, and when and of what kind the last one closed. */
 let current: {
   hide: (atOnce?: boolean) => void;
   kind: TooltipKind;
@@ -113,7 +88,6 @@ let current: {
 let closed = { at: -Infinity, kind: 'explain' as TooltipKind };
 let ids = 0;
 
-/** Whether a tooltip of this kind shows at once, as one is open or has just closed. */
 function warm(kind: TooltipKind): boolean {
   if (kind === 'reveal') return false;
   if (current) return current.kind !== 'reveal';
@@ -124,18 +98,13 @@ function warm(kind: TooltipKind): boolean {
 const cut = (el: HTMLElement) =>
   el.scrollWidth > el.clientWidth + 0.5 || el.scrollHeight > el.clientHeight + 0.5;
 
-/**
- * The title a reveal shows whole: the trigger, or what in it is marked `data-cut`, where the
- * trigger is the row the pointer rests on and the title only a part of it.
- */
+/** The title a reveal shows whole: the trigger, or what in it is marked `data-cut`. */
 const titleIn = (trigger: HTMLElement) =>
   trigger.querySelector<HTMLElement>('[data-cut]') ?? trigger;
 
 export function tooltip(options: TooltipOptions) {
   const kind = options.kind ?? 'explain';
   return (trigger: HTMLElement) => {
-    // What a screen reader hears: a name as the trigger's label where it has none, anything else
-    // but a whole title (the trigger holds it already) as its description.
     let said: HTMLElement | null = null;
     const described = trigger.getAttribute('aria-describedby');
     // A name is the label only of what has none: no aria-label, and no words of its own.
@@ -197,8 +166,7 @@ export function tooltip(options: TooltipOptions) {
 
     /**
      * Into the page. In a deck's viewer the system's rules hold only below an element marked as
-     * chrome, never on it (chrome-style.ts's @scope): there the tooltip goes inside a host of its
-     * own that carries the marks, and takes up no room.
+     * chrome (chrome-style.ts's @scope): there the tooltip goes inside a host that carries the marks.
      */
     const host = (el: HTMLElement) =>
       el.parentElement?.dataset.tooltipHost === undefined ? el : el.parentElement!;
@@ -268,9 +236,8 @@ export function tooltip(options: TooltipOptions) {
       waiting = 0;
       if (tip || dismissed || !trigger.isConnected) return;
       if (kind === 'reveal' && !cut(titleIn(trigger))) return;
-      // Beside a menu, taking over from one still open as the pointer goes down its rows: that
-      // one goes at once, and this one comes from where it was, so the two read as one tooltip
-      // moving with the pointer, not one fading as the other appears.
+      // Beside a menu, taking over from one still open: that one goes at once, and this one comes
+      // from where it was, so the two read as one tooltip moving with the pointer.
       const beside = options.placement === 'left' || options.placement === 'right';
       const from = beside && current?.kind === kind ? current.box() : undefined;
       current?.hide(Boolean(from));
@@ -299,7 +266,6 @@ export function tooltip(options: TooltipOptions) {
       } else if (!atOnce) {
         const { ms, ease } = motion();
         const grows = !still() && side !== 'over';
-        // From the edge that meets the trigger.
         tip.style.transformOrigin =
           side === 'left'
             ? '100% 50%'
@@ -347,19 +313,16 @@ export function tooltip(options: TooltipOptions) {
         fill: 'forwards',
       });
       fading = el;
-      // Finished, or cancelled by another shown meanwhile, it goes.
       moving.onfinish = moving.oncancel = () => {
         unmount(el);
         if (fading === el) fading = null;
       };
     }
 
-    /** A press anywhere: gone at once, so it doesn't fade across what the press opens. */
     const pressed = () => hide(true);
 
     // The pointer may cross from the trigger onto the tooltip (WCAG 1.4.13): it stays while the
-    // pointer is anywhere in the box round the two, which takes no pointer itself, so a press
-    // still reaches what is under it.
+    // pointer is in the box round the two, which takes no pointer itself.
     const roams = (event: PointerEvent) => {
       if (!tip || event.pointerType === 'touch') return;
       const a = trigger.getBoundingClientRect();

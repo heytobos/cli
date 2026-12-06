@@ -23,16 +23,14 @@ import { onSwipe, onTap } from './taps.ts';
 
 /**
  * The deck on one stage: the plain view, the audience window, and the view render uses. Only the
- * audience shares its beat, with the presenter's view (windows.ts): the plain view, the deck page's
- * preview or a share link's page, keeps its own, so two of them open on one deck don't move
- * together, nor steer a show. A share link's page presents nothing, but still goes fullscreen.
+ * audience shares its beat, with the presenter's view: the plain view keeps its own, so two of
+ * them open on one deck don't move together, nor steer a show.
  */
 export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   const { stage } = letterbox(root);
   const render = view === 'render';
   // A share link shows no poll, nor a hidden scene: of a deck that is only those, nothing. It says
-  // so, and opens afresh once a push brings something to show (Player.update). Only a share link's
-  // page: a deck itself always keeps a scene, and a render has its own way (__tobos).
+  // so, and opens afresh once a push brings something to show.
   if (
     config.shared &&
     !render &&
@@ -53,20 +51,17 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   if (view === 'audience' || render) document.documentElement.classList.add('tobos-no-cursor');
 
   let sync: ReturnType<typeof joinWindows> | null = null;
-  /** A share link's captions, which hear each move. */
   let caption: { moved: () => void } | undefined;
-  /** A share link's bar, which hears each move to mark the scene on stage. */
   let bar: ReturnType<typeof shareBar> | undefined;
   let currentRev = config.rev;
   const embedded = window.parent !== window;
-  // On someone else's page (a deck's preview on the app's) the stage has no black bars:
-  // the box around it is 16:9 already, and the sub-pixel it misses by would show as a black line.
+  // Embedded, the stage has no black bars: the box around it is 16:9 already, and the sub-pixel
+  // it misses by would show as a black line.
   if (embedded) document.documentElement.classList.add('tobos-embedded');
   const player: Player = new Player(stage, config.manifest, {
     presenting: view === 'audience',
     mountAhead: !render,
     skeleton: !render,
-    // A render lands on end states anyway; as a still view, it keeps loops at their start too.
     still: render,
     onMove: (position) => {
       caption?.moved();
@@ -77,8 +72,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       if (embedded)
         window.parent.postMessage({ type: 'tobos:position', hash, rev: currentRev }, '*');
     },
-    // A step on the last beat moves nothing, so publishes nothing: the presenter's Now finishes
-    // what plays as the room does.
+    // A step on the last beat moves nothing, so publishes nothing: it is said by itself.
     onLast: () => sync?.finish(),
   });
 
@@ -89,13 +83,11 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     return { scene: scene.id, beat: scene.beats[p.beat]! };
   };
 
-  // The audience opens on the deck page's beat, maybe a hidden scene's: presenting begins at the
-  // next that shows. Reloaded mid-way, it hears the presenter's beat, hidden or not (windows.ts).
+  // The audience may open on a hidden scene's beat: presenting begins at the next that shows.
   const ready = player.go(player.startOf(location.hash));
 
   if (render) {
-    // The API `tobos render` drives through a headless browser. goto and sample say whether the
-    // frame was fully drawn in time (settled): a render taken anyway says so.
+    // The API `tobos render` drives: goto and sample say whether the frame was drawn in time.
     (window as unknown as { __tobos: unknown }).__tobos = {
       ready: ready.then(async () => void (await settled(stage))),
       outline: () => player.outline,
@@ -132,7 +124,6 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
         } finally {
           applyingRemote = false;
         }
-        // Reloaded mid-talk: what the presenter's view has running goes on here from as far in.
         if (pickUp) void player.stage.resume(pickUp.running, pickUp.since);
       },
       onEnd: () => window.close(),
@@ -148,9 +139,9 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     if (position) player.go(position);
   });
 
-  // An iPhone has no fullscreen for a page, nor the deck's page's preview (its frame allows none):
-  // there, F does nothing. Refused in the projector, as F in the presenter's view is outside
-  // Chromium, the presenter's view hears so (windows.ts).
+  // An iPhone has no fullscreen for a page, nor the deck page's preview: there, F does nothing.
+  // Refused in the projector, as F in the presenter's view is outside Chromium, the presenter's
+  // view hears so.
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
     else
@@ -159,7 +150,6 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       });
   };
 
-  /** One of the slides' actions (keys.ts), from a key pressed here or handed on by its owner. */
   const run = (what: Action) => {
     const move = moveOf(what);
     if (move?.by === 'beat') player.step(move.delta);
@@ -168,19 +158,15 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     else if (what === 'guides') document.documentElement.classList.toggle('tobos-guides');
   };
 
-  /** Whether the deck's page around it arranges its scenes now, so it takes their keys. */
   let arranging = false;
   window.addEventListener('message', (event) => {
     const data = event.data as { type?: string; hash?: string; on?: unknown } | null;
     if (data?.type === 'tobos:goto' && typeof data.hash === 'string')
       player.goHash(data.hash, false);
-    // A key pressed on the deck's page around this preview, or F in the presenter's view for the
-    // projector: the action, if it is the slides'.
+    // A key pressed on the deck's page around this preview, or F in the presenter's view.
     const what = actionIn(data);
     if (what && ownerOf(what) === 'slides') run(what);
-    // The deck's page can turn the preview's animations off, to click through the end states.
     if (data?.type === 'tobos:animate') player.stage.animate(Boolean(data.on));
-    // And say whether its keys arrange the scenes now.
     if (data?.type === 'tobos:arranging') arranging = Boolean(data.on);
   });
 
@@ -195,11 +181,10 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       return run(what);
     }
     // Presenting and arranging are the deck page's: in its preview, the key press is the page's
-    // too, so it may open the projector. A viewer on its own presents nothing. Enter on a slide's
-    // own button presses it.
+    // too, so it may open the projector. A viewer on its own presents nothing.
     if (!page) return;
-    // Arranging's keys only while the page arranges (its Scenes tab, for its editors), so they
-    // stay the slides' otherwise; and Enter on a slide's own control presses it.
+    // Arranging's keys only while the page arranges, so they stay the slides' otherwise; and
+    // Enter on a slide's own control presses it.
     if (ARRANGING.has(what) && !arranging) return;
     if (what === 'rename' && (event.target as Element | null)?.closest?.(PRESSED)) return;
     event.preventDefault();
@@ -207,9 +192,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   });
   if (view === 'audience') {
     // Esc stops presenting. On release, so the same press doesn't also leave fullscreen elsewhere.
-    // Opened in the deck page's own tab, on a phone or in a narrow window (`back`, which that page
-    // adds), it goes back to that page: closing would take the person's tab with it, where a
-    // script opened it, or do nothing.
+    // Opened in the deck page's own tab (`back`), it goes back to that page: closing would take
+    // the person's tab with it, or do nothing.
     (navigator as unknown as { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard
       ?.lock?.(['Escape'])
       .catch(() => undefined);
@@ -225,10 +209,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   // A phone's Safari has no fullscreen for a page: no hint there, its click steps.
   if (view === 'audience' && document.fullscreenEnabled) {
     // Opened by a key press elsewhere, the audience can't go fullscreen by itself: its first
-    // click does that, rather than step. Shown again once out of fullscreen: outside Chromium, or
-    // without the lock above, the browser takes Esc to leave fullscreen, and only the next one
-    // reaches the page. It fades a few seconds after it shows or the pointer last moved, as the
-    // share bar does, so a projector left in a window shows the slide whole.
+    // click does that, rather than step. Shown again once out of fullscreen: without the lock
+    // above, the browser takes Esc to leave fullscreen, and only the next one reaches the page.
     const hint = document.createElement('div');
     hint.className = 'tobos-fullscreen-hint tobos-chrome on-ink';
     hint.textContent = 'Click or press F for fullscreen · Esc to end';
@@ -245,8 +227,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       if (!document.fullscreenElement) show();
     });
   }
-  // A browser lets a window make sound once it has had a click or key press. Until then, a
-  // sound it refuses waits for one (playback.ts), and this says so.
+  // Until the window has had a click or key press, a sound the browser refuses waits for one.
   const soundHint = document.createElement('div');
   soundHint.className = 'tobos-sound-hint tobos-chrome on-ink';
   soundHint.textContent = 'Click for sound';
@@ -263,8 +244,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   // A swipe only steps: the browser may not count the end of a moving finger as the tap that
   // fullscreen, or sound, wants.
   onSwipe(root, (delta) => player.step(delta));
-  // The link's own page has its controls and captions around the slide. Embedded, the stage is
-  // the deck page's slide box, 16:9, and that page has its own: the slide alone.
+  // Embedded, the deck page has its own controls and captions: the slide alone.
   if (config.shared && !embedded)
     bar = shareBar(root, config.shared, (on) => player.stage.animate(on), toggleFullscreen, {
       manifest: () => player.manifest,

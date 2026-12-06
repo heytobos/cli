@@ -5,7 +5,6 @@ import type { Cue } from './position.ts';
 import { SceneTimeline, type Running } from './timeline.ts';
 import { mediaKnowTheirLength } from './playback.ts';
 
-/** A compiled scene file. */
 export interface SceneModule {
   default: Component<SceneProps>;
   beats: readonly Beat[];
@@ -13,25 +12,16 @@ export interface SceneModule {
 }
 
 export interface StageOptions {
-  /**
-   * What scene `index` is: the same key, the same slide, which a push that keeps it keeps mounted
-   * wherever the outline moves it (the viewer's player.ts).
-   */
+  /** The same key, the same slide: a push that keeps it keeps it mounted wherever the outline moves it. */
   key: (index: number) => string;
-  /** Whether a scene of the deck, as it is now, has this key. */
   known: (key: string) => boolean;
-  /** Load scene `index`'s module. */
   load: (index: number) => Promise<SceneModule>;
   /** The scene a step forward from scene `index` goes to: undefined after the last. */
   after: (index: number) => number | undefined;
   /** The deck context for scene `index`, which a scene reads from then on, wherever it moves. */
   context: (index: number) => DeckContext;
-  /** Mount the next scene ahead, out of sight. Off for render and the presenter's current view. */
   mountAhead?: boolean;
-  /**
-   * Never play animations: every cue lands on its end state, and loops stay at their start (a
-   * render, the presenter's preview of what comes next, a deck with its animations turned off).
-   */
+  /** Never play animations: every cue lands on its end state, and loops stay at their start. */
   still?: boolean;
 }
 
@@ -45,13 +35,11 @@ interface Layer {
 }
 
 // Safari has no requestIdleCallback.
-/** Whether GSAP's clock follows real time in this window (followRealTime). */
 let realTime = false;
 
 /**
  * GSAP's clock follows real time in this window from now on: a window the browser stopped drawing
- * (hidden, covered, another tab in front) catches up when it draws again, rather than playing on
- * from where it stopped. Presenting, so the audience's window and the presenter's stay side by side.
+ * catches up when it draws again, so the audience's window and the presenter's stay side by side.
  */
 export function followRealTime() {
   realTime = true;
@@ -59,9 +47,8 @@ export function followRealTime() {
 }
 
 /**
- * Bring GSAP's clock to now, where it follows real time. A window the browser stopped drawing has
- * no frames, so the clock stands at the last one: an animation started or read then would count
- * from it, and jump on by all that time at the next frame. Elsewhere lag smoothing absorbs the gap.
+ * Bring GSAP's clock to now, where it follows real time. In a window the browser stopped drawing
+ * the clock stands at the last frame: an animation started then would jump on by all that time.
  */
 const catchUp = () => {
   if (realTime) gsap.ticker.tick();
@@ -72,17 +59,12 @@ const idle = (fn: () => void) =>
     ? window.requestIdleCallback(fn, { timeout: 2000 })
     : window.setTimeout(fn, 50);
 
-/**
- * The scenes on one 1920×1080 stage, each by its key. What is on screen depends only on the last
- * cue: the current scene's layer, at the cue's beat.
- */
+/** The scenes on one 1920×1080 stage, each by its key. What is on screen depends only on the last cue. */
 export class Stage {
   private layers = new Map<string, Layer>();
   private pending = new Map<string, Promise<Layer | undefined>>();
-  /** Scenes mounted but still waiting for their videos and sounds, by their element. */
   private mounting = new Map<HTMLElement, Record<string, unknown>>();
   private current: Layer | null = null;
-  /** Where the current scene is in the deck. */
   private at = -1;
   private seq = 0;
   /** The last cue's seq, once it is on screen. */
@@ -100,7 +82,6 @@ export class Stage {
     this.options = options;
   }
 
-  /** The layer being shown, for render and tests. */
   get shown(): { index: number; timeline: SceneTimeline; element: HTMLElement } | null {
     return this.current && { ...this.current, index: this.at };
   }
@@ -137,22 +118,17 @@ export class Stage {
     if (animate && entering && cue.beat === 0) layer.timeline.hold();
     layer.timeline.show(cue.beat, animate);
 
-    // Mount the next scene once this one's entrance has had time to finish.
     this.around(
       seq,
       animate ? Math.min(1500, layer.timeline.duration(cue.beat) * 1000 + 100) : 100,
     );
   }
 
-  /** Whether the last cue is still on its way to the screen: its scene loading, say. */
   get busy(): boolean {
     return this.done !== this.seq;
   }
 
-  /**
-   * The current scene, kept by a push, is at `scene` in the deck now: the scenes kept around it,
-   * and the one mounted ahead, are those around it there. What it shows stays as it is.
-   */
+  /** The current scene, kept by a push, is at `scene` in the deck now. What it shows stays as it is. */
   moved(scene: number) {
     this.at = scene;
     if (this.current) this.current.element.dataset.scene = String(scene);
@@ -160,7 +136,6 @@ export class Stage {
     this.around(this.seq, 100);
   }
 
-  /** Keep the current scene and the next, and mount the next `wait` ms from now. */
   private around(seq: number, wait: number) {
     this.prune(this.at);
     const after = this.options.after(this.at);
@@ -168,10 +143,7 @@ export class Stage {
       this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(seq)), wait);
   }
 
-  /**
-   * Play animations from the next cue on, or land every cue on its end state. Loops start or stop
-   * at once.
-   */
+  /** Play animations from the next cue on, or land every cue on its end state. Loops change at once. */
   animate(on: boolean) {
     catchUp();
     this.options.still = !on;
@@ -179,12 +151,11 @@ export class Stage {
     for (const layer of this.layers.values()) layer.timeline.loops(on);
   }
 
-  /** Finish whatever is playing, at once. */
   finish() {
     this.current?.timeline.finish();
   }
 
-  /** What the scene on screen has running (SceneTimeline.running): null while a cue loads. */
+  /** What the scene on screen has running: null while a cue loads. */
   running(): Running | null {
     if (!this.current || this.busy) return null;
     catchUp();
@@ -193,8 +164,7 @@ export class Stage {
 
   /**
    * Pick up what another window showing the same beat has running, as it said at `since`
-   * (performance.now()): once the last cue is on screen, its loading counted, unless another cue
-   * came meanwhile. Not with the animations off.
+   * (performance.now()): once the last cue is on screen, unless another cue came meanwhile.
    */
   async resume(running: Running, since: number) {
     const seq = this.seq;
@@ -217,7 +187,6 @@ export class Stage {
     this.current = null;
   }
 
-  /** Mount the scene after the current one: as the deck is when it runs, a push maybe since. */
   private async ahead(seq: number) {
     if (seq !== this.seq || this.destroyed) return;
     const index = this.options.after(this.at);
@@ -250,10 +219,6 @@ export class Stage {
     return pending;
   }
 
-  /**
-   * Mount a scene, hidden, and build its timeline once its videos and sounds know their length
-   * (a clip that plays to the end needs it).
-   */
   private async mountLayer(
     key: string,
     index: number,
@@ -262,7 +227,7 @@ export class Stage {
   ): Promise<Layer | undefined> {
     const element = document.createElement('div');
     element.className = 'tobos-layer';
-    // Where it is in the deck, for tests: a push that moves the scene on screen says so (moved).
+    // For tests.
     element.dataset.scene = String(index);
     this.hide({ element });
     this.host.append(element);
@@ -301,8 +266,7 @@ export class Stage {
 
   /**
    * Keep the current scene and the next; drop the rest, each once its sound has faded out (it
-   * goes with its elements), unless it is one of those two again by then. A scene a push changed
-   * or took out has a key no scene has now, and goes too.
+   * goes with its elements), unless it is one of those two again by then.
    */
   private prune(scene: number) {
     const kept = (layer: Layer, now: number) => {

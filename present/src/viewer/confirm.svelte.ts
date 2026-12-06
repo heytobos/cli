@@ -1,7 +1,4 @@
-/**
- * A control that asks once more, so a stray click can't do what can't be undone: the first click
- * arms it for a few seconds, and says so, the second within them acts.
- */
+/** A control that asks once more: the first click arms it for a few seconds, the second within them acts. */
 export class Confirm {
   armed = $state(false);
   #timer = 0;

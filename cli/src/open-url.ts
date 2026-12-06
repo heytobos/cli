@@ -18,7 +18,7 @@ export async function openUrl(url: string): Promise<boolean> {
     const child = spawn(command, args, { stdio: 'ignore', detached: true });
     child.unref();
     // A missing opener fails only after spawn returns, and xdg-open with nothing to open exits
-    // non-zero: either way the caller prints the URL. One still running after a moment opened it.
+    // non-zero. One still running after a moment opened it.
     return await new Promise<boolean>((resolve) => {
       let timer: NodeJS.Timeout | undefined;
       const done = (opened: boolean) => {

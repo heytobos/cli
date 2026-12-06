@@ -4,10 +4,8 @@ import type { Activity, Manifest } from './types.ts';
 export const TEXT_MAX = 500;
 
 /**
- * The activity the room may answer while the deck is presented at a position: the scene's, on
- * every beat of it. A poll's `reveals` beat closes nothing: a teacher who goes on to the result
- * before the room has answered loses no answer, and a phone that answered can't change it on
- * seeing the result (its first answer counts). The one rule for what is open.
+ * The activity the room may answer at a position: the scene's, on every beat of it. A poll's
+ * `reveals` beat closes nothing, so going on to the result loses no answer.
  */
 export function openActivity(
   manifest: Manifest,
@@ -21,7 +19,6 @@ export function openActivity(
   return undefined;
 }
 
-/** Every activity in the deck, in the order of its scenes. */
 export function activitiesOf(manifest: Pick<Manifest, 'chapters'>): Activity[] {
   return manifest.chapters.flatMap((c) =>
     c.scenes.flatMap((s) => (s.activity ? [s.activity] : [])),

@@ -1,13 +1,7 @@
 /**
- * A theme's version as people see it. A version is its hash (`rev`) to the CLI, MCP and each deck's
- * record; people see the day it was published, in their own time zone. Where the theme published
- * another version that same day, its time is added, and its seconds where another was published
- * that same minute (and their thousandths, that same second), in every place that version is named,
- * so one version always has one name, and two versions two. The year shows when it isn't the
- * current one.
- *
- * Pure, for the page and the CLI alike. Versions are ordered by their timestamps, never by these
- * names.
+ * A theme's version as people see it: the day it was published, in their own time zone, with its
+ * time (down to the thousandths) where the theme published another that day, so one version always
+ * has one name, and two versions two. Versions are ordered by their timestamps, never these names.
  */
 
 /** A day as a key to compare, in `timeZone`: "2026-11-28". */
@@ -21,9 +15,8 @@ function dayIn(at: Date, timeZone: string): string {
 }
 
 /**
- * The name of the version published at `at`, for a viewer in `timeZone`, among every version of its
- * theme published (`published`, its own among them): "28 November", "28 November, 16:40" where the
- * theme published another that day, "28 November 2025" in another year than `now`'s.
+ * The name of the version published at `at`, among every version of its theme (`published`, its
+ * own among them): "28 November", "28 November, 16:40", "28 November 2025" in another year.
  */
 export function versionName(
   at: Date | string,

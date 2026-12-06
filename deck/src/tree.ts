@@ -21,10 +21,9 @@ export function readText(tree: DeckTree, path: string): string | undefined {
 }
 
 /**
- * Whether a file's path is one a deck can hold: relative, with no empty, `.` or `..` part, nothing
- * inside a `.git` folder, and no NUL, which ends a path where the server hands git its entries.
- * Git stores whatever names a pushed tree gives, and the server writes a tree's files to disk when
- * it starts a deck from it, so every such write needs this.
+ * Whether a path is one a deck can hold: relative, with no empty, `.` or `..` part, nothing inside
+ * `.git`, and no NUL. Git stores whatever names a pushed tree gives, and the server writes a
+ * tree's files to disk, so every such write needs this.
  */
 export function isSafePath(path: string): boolean {
   return (
@@ -50,13 +49,9 @@ export function resolvePath(from: string, spec: string): string | undefined {
   return parts.join('/');
 }
 
-/** Where each line of the last text asked about starts: problems come many to a file. */
 let lines: { text: string; starts: number[] } | undefined;
 
-/**
- * 1-based line and column of an offset in a text. A file can have a problem on every line, so
- * each line's start is found once per text, and each offset's line by a binary search.
- */
+/** 1-based line and column of an offset; line starts are kept per text, as problems come many. */
 export function position(text: string, offset: number): { line: number; column: number } {
   if (lines?.text !== text) {
     const starts = [0];

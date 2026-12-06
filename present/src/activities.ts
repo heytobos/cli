@@ -10,7 +10,6 @@ export type PhoneActivity =
       fields: { id: string; label: string; multiline?: boolean; max: number }[];
     };
 
-/** Nothing live, or the session and its open activity, if any. */
 export type PhoneState =
   { live: false } | { live: true; show: string; activity: PhoneActivity | null };
 

@@ -1,7 +1,4 @@
-/**
- * The presenter's timer: it runs from the first Present, holds while paused, and goes back to
- * 0:00 on reset. A value the view keeps in its state; each change makes a new one.
- */
+/** The presenter's timer: a value the view keeps in its state; each change makes a new one. */
 export interface Timer {
   readonly paused: boolean;
   /** Milliseconds run before `since`. */
@@ -13,7 +10,6 @@ export interface Timer {
 
 export const NEW_TIMER: Timer = { paused: false, base: 0, since: null, started: false };
 
-/** Whole seconds run by `now`. */
 export function seconds(timer: Timer, now: number): number {
   const run = timer.since === null ? 0 : now - timer.since;
   return Math.max(0, Math.floor((timer.base + run) / 1000));

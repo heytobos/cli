@@ -1,7 +1,6 @@
 /**
- * What the room has answered, for the projector: the audience and presenter windows, and the
- * preview on the deck's page, follow it from the server. Print and render, and a link that isn't
- * a presenter's, have zeros. It is live data, which the position can't recreate.
+ * What the room has answered, followed from the server. Print, render and a link that isn't a
+ * presenter's have zeros: it is live data, which the position can't recreate.
  */
 import type { Activity, SharedManifest } from '@tobos/deck/types';
 import type { Results } from './activities.ts';
@@ -9,12 +8,8 @@ import { listen } from './viewer/events.ts';
 
 /** One activity's responses in the current session. */
 export interface Responses {
-  /**
-   * The most phones that had the deck's join link open at once during this session, and never fewer
-   * than answered.
-   */
+  /** The most phones that had the join link open at once this session, never fewer than answered. */
   readonly joined: number;
-  /** People who have answered this activity during this session. */
   readonly answered: number;
   /** Multiple choice's responses per option, in the order the scene declares them; else empty. */
   readonly counts: number[];
@@ -37,10 +32,7 @@ export function liveResults(): Readonly<Results> {
   return results;
 }
 
-/**
- * The room's responses to an activity of this deck in the current session: how many joined, how
- * many answered, and a poll's counts per option. Call during component setup.
- */
+/** The room's responses to an activity of this deck in the current session. Call during component setup. */
 export function useResponses(id: string): Responses {
   return {
     get joined() {

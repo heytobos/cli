@@ -1,11 +1,8 @@
 /**
- * A server-sent events stream that outlasts the server going away. EventSource reconnects by
- * itself only when a connection drops; when a reconnect is answered with an error, as the proxy
- * answers 502 while the app restarts for a release, it gives up for good. This one opens it
- * again, waiting longer each time, up to a minute.
- *
- * `onOpen` runs on every connection, `again` on all but the first: what was sent while the
- * stream was away is missed, so that is the moment to read the state afresh.
+ * A server-sent events stream that outlasts the server going away. EventSource gives up for good
+ * when a reconnect is answered with an error, as the proxy answers 502 while the app restarts:
+ * this one opens it again, waiting longer each time, up to a minute. `onOpen` runs on every
+ * connection, `again` on all but the first: the moment to read afresh what was missed.
  */
 export function stream(
   url: string,

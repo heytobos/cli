@@ -5,11 +5,7 @@ import type { DeckTree } from './types.ts';
 /** Never part of a deck's source: media is uploaded separately, the rest is local. */
 const SKIP = new Set(['.git', 'node_modules', 'media', 'sources', '.tobos']);
 
-/**
- * A deck in a directory on disk. Given `only`, just those of its files: the CLI passes what git
- * would push (`tobos push` commits what git doesn't ignore), so the check reads what the server
- * will.
- */
+/** A deck in a directory. `only` is what git would push, so the check reads what the server will. */
 export function directoryTree(root: string, only?: Iterable<string>): DeckTree {
   const allowed = only === undefined ? undefined : new Set(only);
   const files: string[] = [];

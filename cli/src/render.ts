@@ -1,7 +1,6 @@
 /**
  * `tobos render`: a headless Chromium on this machine, pointed at the hosted viewer, so the agent
- * sees its work as viewers will. Deck code runs here, in viewers' browsers, and on Tobos's
- * renderer, which makes the stills and the PDFs.
+ * sees its work as viewers will.
  */
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -30,8 +29,8 @@ async function launch(): Promise<Browser> {
       'Rendering needs playwright-core. Reinstall the CLI: `npm i -g @tobos/cli`.',
     );
   }
-  // Headless Chromium keeps its shared memory in TMPDIR. Where /tmp is a small tmpfs, a heavy
-  // deck fills it and the tab crashes, so its temporary files go to the disk instead.
+  // Chromium keeps its shared memory in TMPDIR: where /tmp is a small tmpfs, a heavy deck fills
+  // it and the tab crashes, so it goes to the disk.
   const tmp = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tobos', 'chromium');
   mkdirSync(tmp, { recursive: true });
   const env = { ...process.env, TMPDIR: tmp } as Record<string, string>;
@@ -75,9 +74,8 @@ async function firstToLaunch(
 }
 
 /**
- * Download the headless Chromium that this CLI's own playwright-core expects, into Playwright's
- * shared cache. `npx playwright install` would fetch the latest Playwright's revision instead,
- * which needn't be this one, and would remove other projects' browsers.
+ * Download the Chromium this CLI's own playwright-core expects. `npx playwright install` would
+ * fetch the latest Playwright's revision instead, and remove other projects' browsers.
  */
 async function installChromium(): Promise<void> {
   const pkg = createRequire(import.meta.url).resolve('playwright-core/package.json');
@@ -102,8 +100,8 @@ async function installChromium(): Promise<void> {
 }
 
 /**
- * Open the viewer. `errors` collects what the deck throws, and what the viewer logs as failing,
- * such as a scene that didn't load. `ready` is what its start resolved to (TobosApi).
+ * Open the viewer. `errors` collects what the deck throws, and what the viewer logs as failing.
+ * `ready` is what its start resolved to (TobosApi).
  */
 async function openViewer(
   browser: Browser,
@@ -193,7 +191,6 @@ export async function renderBeats(
         rendered = await renderOne(position);
       } catch (error) {
         if (!CRASHED.test((error as Error).message)) throw error;
-        // A crashed tab: start a fresh browser and try this beat once more.
         options.note(`the browser crashed on ${position}; retrying`);
         await browser.close().catch(() => undefined);
         browser = await launch();

@@ -3,11 +3,9 @@ import { contents as contentsOf, type ContentsDeck } from './contents.ts';
 import { icon } from './icon.ts';
 
 /**
- * A share link's own controls, over the stage's corners: the PDF to download and the animations on
- * or off on the right, the contents (contents.ts) and fullscreen on the left (F does that too).
- * They show while the pointer moves or the stage is tapped, and fade a moment after, but stay
- * while the contents are open; they are buttons, so a click on them never steps the deck
- * (taps.ts). `moved` is for each move of the deck, and each push.
+ * A share link's own controls, over the stage's corners. They show while the pointer moves or the
+ * stage is tapped, and fade a moment after, but stay while the contents are open. `moved` is for
+ * each move of the deck, and each push.
  */
 export function shareBar(
   root: HTMLElement,
@@ -16,7 +14,6 @@ export function shareBar(
   toggleFullscreen: () => void,
   deck: ContentsDeck,
 ): { moved: () => void; dispose: () => void } {
-  // Chrome on the dark ground (chrome-style.ts): tobos.ai's buttons, turned over.
   const bar = document.createElement('div');
   bar.className = 'tobos-share-bar tobos-chrome on-ink';
   if (shared.pdf) {
@@ -27,7 +24,7 @@ export function shareBar(
   bar.append(animationToggle(setAnimate));
   const left = document.createElement('div');
   left.className = 'tobos-share-bar tobos-share-left tobos-chrome on-ink';
-  // Left first: the keys go through the bar as it reads, the contents to the animations.
+  // Left first: the keys go through the bar as it reads.
   const bars = [left, bar];
   const contents = contentsOf(deck, (open) => left.classList.toggle('tobos-open', open));
   left.append(contents.button);
@@ -37,7 +34,7 @@ export function shareBar(
     fullscreen = fullscreenButton(toggleFullscreen);
     left.append(fullscreen.element);
   }
-  // Its own, between its buttons too: a tap there never steps the deck (taps.ts).
+  // Between its buttons too, a tap there never steps the deck (taps.ts).
   for (const b of bars) b.dataset.interactive = '';
   root.append(...bars);
 
@@ -53,8 +50,8 @@ export function shareBar(
   root.addEventListener('pointermove', show);
   root.addEventListener('pointerdown', show);
   // A tap on a faded bar, which lets the pointer through to the stage, only wakes it: not the
-  // stage's tap under it, which would step the deck (taps.ts), nor a press of the button it lands on
-  // once shown, whose click the touch's end cancels. A mouse shows the bar on its way there.
+  // stage's tap under it, nor a press of the button it lands on once shown, whose click the
+  // touch's end cancels.
   let waking: number | null = null;
   let hush = false;
   const wake = (e: PointerEvent) => {
@@ -98,8 +95,7 @@ export function shareBar(
   window.addEventListener('pointercancel', unwake, true);
   window.addEventListener('touchend', hushed, { capture: true, passive: false });
   window.addEventListener('touchcancel', hushed, true);
-  // The keys in either half show the whole bar, as a video player's controls do, while the focus is
-  // in it; a click's focus leaves it to fade as before.
+  // The keys in either half show the whole bar while the focus is in it; a click's focus doesn't.
   const focusIn = (e: FocusEvent) => {
     if ((e.target as Element).matches(':focus-visible'))
       for (const b of bars) b.classList.add('tobos-keyed');
@@ -108,10 +104,9 @@ export function shareBar(
     if (!bars.some((b) => b.contains(e.relatedTarget as Node)))
       for (const b of bars) b.classList.remove('tobos-keyed');
   };
-  // Out of the bar by the keys: Esc, or a key that moves the deck (which still moves it), gives the
-  // focus back to the page, and the bar fades as it does after the pointer.
+  // Esc, or a key that moves the deck (which still moves it), gives the focus back to the page.
   const leave = (e: KeyboardEvent) => {
-    // Space or Enter on a button presses it, as from the keys anywhere, not the deck's next beat.
+    // Space or Enter on a button presses it, not the deck's next beat.
     if ((e.key === ' ' || e.key === 'Enter') && (e.target as Element).closest('button')) {
       e.stopPropagation();
       return;
@@ -154,7 +149,7 @@ function button(label: string, onClick: (button: HTMLButtonElement) => void): HT
   element.append(text(label));
   element.addEventListener('click', (event) => {
     // Clicked, the arrow keys and space step the deck again, rather than press this. Pressed from
-    // the keys (no click count), the focus stays, for the next Tab: Esc or an arrow leaves the bar.
+    // the keys (no click count), the focus stays, for the next Tab.
     if (event.detail !== 0) element.blur();
     onClick(element);
   });
@@ -167,10 +162,7 @@ function text(label: string): HTMLSpanElement {
   return span;
 }
 
-/**
- * Animations on or off, as the deck's page has it: as the visitor's system asks (no animation for
- * less motion) until they choose, and then as they chose, which this browser remembers.
- */
+/** Animations on or off: as the visitor's system asks until they choose, which this browser remembers. */
 function animationToggle(setAnimate: (on: boolean) => void): HTMLButtonElement {
   let on = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   try {
@@ -189,7 +181,6 @@ function animationToggle(setAnimate: (on: boolean) => void): HTMLButtonElement {
     update();
   });
   element.classList.add('tobos-animations');
-  // The label stays; the icon says on or off, struck through when off.
   const update = () => {
     element.querySelector('svg')?.remove();
     element.prepend(icon(on ? SPARKLES : SPARKLES_OFF));
@@ -201,10 +192,6 @@ function animationToggle(setAnimate: (on: boolean) => void): HTMLButtonElement {
   return element;
 }
 
-/**
- * Fullscreen, as an icon alone: the corners out, or in while the page is fullscreen, however it got
- * there (this, F, or Esc to leave).
- */
 function fullscreenButton(toggleFullscreen: () => void) {
   const element = button('', () => toggleFullscreen());
   element.classList.add('btn-icon', 'tobos-fullscreen');
@@ -220,7 +207,7 @@ function fullscreenButton(toggleFullscreen: () => void) {
   return { element, dispose: () => document.removeEventListener('fullscreenchange', update) };
 }
 
-// Lucide's icons (ISC), drawn as the app draws them; the off one is struck through.
+// Lucide's icons (ISC).
 const DOWNLOAD =
   '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>';
 const SPARKLES =
@@ -231,16 +218,11 @@ const MAXIMIZE =
 const MINIMIZE =
   '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>';
 
-/**
- * The PDF is made on its first download, which can take a while for a long deck: the button says
- * so meanwhile, and the file saves once it has arrived.
- */
+/** The PDF is made on its first download, which can take a while: the button says so meanwhile. */
 async function download(button: HTMLButtonElement, url: string) {
   if (button.disabled) return;
-  // The label is the button's text; its icon stays.
   const words = button.querySelector('span')!;
   const label = words.textContent;
-  // The bar stays in sight while it has something to say: preparing, or what went wrong.
   const bar = button.closest('.tobos-share-bar');
   bar?.classList.add('tobos-busy');
   const done = () => {
@@ -268,7 +250,6 @@ async function download(button: HTMLButtonElement, url: string) {
     done();
   } catch (error) {
     words.textContent = (error as Error).message || 'The PDF could not be made.';
-    // What went wrong takes the red mark at the button's edge; the words stay ink.
     button.classList.add('tobos-failed');
     window.setTimeout(done, 6000);
   } finally {

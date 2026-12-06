@@ -1,7 +1,4 @@
-/**
- * Node side: where the built runtime is, and the viewer page that loads a deck. The app's
- * server uses it (app/src/lib/server/viewer.ts).
- */
+/** Node side, for the app's server: where the built runtime is, and the viewer page that loads a deck. */
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -10,7 +7,6 @@ import type { ViewerConfig } from './viewer/config.ts';
 
 export interface Runtime {
   id: string;
-  /** Directory with the runtime's files. */
   dir: string;
   /** Specifier → path inside dir. */
   imports: Record<string, string>;
@@ -34,10 +30,7 @@ export function loadRuntime(): Runtime {
 }
 
 let current: { at: number; runtime: Runtime } | undefined;
-/**
- * The runtime as last built, read again when a build replaces runtime.json: a server that runs
- * through a rebuild (a checkout's) serves the new one to the pages it serves from then on.
- */
+/** The runtime as last built, read again when a build replaces runtime.json under a running server. */
 export function currentRuntime(): Runtime {
   let at = 0;
   try {
@@ -57,20 +50,14 @@ export interface ViewerPage {
   title: string;
   /** The full import map: runtime, deck and dependencies, with URLs relative to the page. */
   imports: Record<string, string>;
-  /** Stylesheets, relative to the page. */
   styles: string[];
   config: ViewerConfig;
-  /** The tab's icon, a URL: the app's gives Tobos's, so a deck's tab is ours, a share link's too. */
+  /** The tab's icon, a URL. */
   icon?: string;
-  /**
-   * A page meant to be found and shared, as the tour on tobos.ai is: search engines may list it,
-   * and a link to it shows a preview with this description and image. Every other page, a deck's
-   * or a share link's, stays unlisted.
-   */
+  /** A page meant to be found, as the tour on tobos.ai is: every other page stays unlisted. */
   listed?: { description: string; url: string; image: string };
 }
 
-/** What a listed page says to search engines and to a link's preview. */
 const listing = ({ description, url, image }: NonNullable<ViewerPage['listed']>) =>
   [
     `<meta name="description" content="${escapeHtml(description)}">`,
@@ -84,8 +71,8 @@ const listing = ({ description, url, image }: NonNullable<ViewerPage['listed']>)
   ].join('\n') + '\n';
 
 /**
- * What a browser without import maps shows (Safari before 16.4, Firefox before 108): the deck
- * can't start there, and the page would stay black. A classic script, so it runs where they don't.
+ * What a browser without import maps shows (Safari before 16.4, Firefox before 108), where the
+ * page would stay black. A classic script, so it runs where they don't.
  */
 const TOO_OLD =
   '<p style="position:fixed;top:0;right:0;bottom:0;left:0;margin:0;padding:24px;display:flex;' +
@@ -93,10 +80,7 @@ const TOO_OLD =
   'font:16px/1.5 system-ui,sans-serif">This browser is too old to show the deck. Update it, or ' +
   'open the link in another browser.</p>';
 
-/**
- * The viewer's page. It holds a slide's ghost from its first paint, until the engine draws the
- * deck (skeleton.ts).
- */
+/** The viewer's page, with a slide's ghost from its first paint until the engine draws the deck. */
 export function viewerHtml(page: ViewerPage): string {
   const importMap = { imports: page.imports };
   return `<!doctype html>

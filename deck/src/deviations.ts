@@ -1,15 +1,8 @@
 /**
- * The check's linter for a deck that follows a theme: where the deck's own code writes by hand a
- * value of a kind its theme names in tokens, a colour, a font family, a type size or a spacing, it
- * says so, and never refuses it. Deviating is allowed: a colour or a font is named where it is
- * written, as it changes how the deck looks next to the theme; sizes and spacings, which scenes
- * write by the hundred, are counted once a file. The tokens are the deck's own master/tokens.css,
- * the custom properties of its `:root`.
- *
- * What the deck took from its theme and kept as it was, a master/ file whose bytes theme.json
- * records, is the theme's, and its values are the theme's choice; everything else is the deck's
- * own: its scenes, lib/, and a master/ file it changed or added. A deck without theme.json, a
- * theme or a deck from before themes, is linted for none of this.
+ * The check's linter for a deck that follows a theme: it warns, and never refuses, where the deck's
+ * own code writes by hand a value of a kind its master/tokens.css names in tokens. A colour or a
+ * font is named where written; sizes and spacings are counted once a file. A master/ file kept as
+ * theme.json records it is the theme's, not the deck's own; a deck without theme.json isn't linted.
  */
 import { parse as parseSvelte } from 'svelte/compiler';
 import type { Written } from './analyze.ts';
@@ -32,11 +25,7 @@ const TOKENS = 'master/tokens.css';
 const FONT_TOKEN = /font|family|face/;
 const FONT_OTHER = /size|weight|style|stretch|variant|feature|tracking|height|spacing|smoothing/;
 
-/**
- * The tokens of a tokens.css: the custom properties on its `:root`, by the value each holds, a
- * colour, a font stack, or a length named for a size or a spacing. One that is another's,
- * `--stage-accent: var(--stage-ink)`, holds what that one does.
- */
+/** A tokens.css's tokens: its `:root`'s custom properties, one that is another's `var()` as that one. */
 export function tokensOf(css: string | undefined): Tokens {
   const tokens: Tokens = { colour: [], font: [], size: [], spacing: [] };
   if (!css) return tokens;
@@ -54,7 +43,6 @@ export function tokensOf(css: string | undefined): Tokens {
     start: number;
     block?: { start: number; children: (Rule & { property?: string; value?: string })[] };
   };
-  // The stylesheet's rules, and those of its `@layer` blocks, which apply as they are.
   const rules: Rule[] = [];
   const read = (children: Rule[]) => {
     for (const rule of children)
@@ -105,10 +93,7 @@ function some(items: string[], most: number, more = ''): string {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/**
- * The check's warnings for the values the deck's own files write by hand, from what analyze.ts
- * read of each compiled file (`written`), if the deck follows a theme. Never an error.
- */
+/** Warnings, never errors, for values the deck's own files write by hand, if it follows a theme. */
 export function deviationsOf(tree: DeckTree, written: Map<string, Written[]>): Problem[] {
   const record = lookRecordIn(tree);
   if (!record) return [];
@@ -141,7 +126,6 @@ export function deviationsOf(tree: DeckTree, written: Map<string, Written[]>): P
         severity: 'warning',
       });
 
-    // A colour or a font: each named once a file, where it is first written, as often as it is.
     for (const kind of ['colour', 'font'] as const) {
       const list = tokens[kind];
       if (list.length === 0) continue;
@@ -167,7 +151,6 @@ export function deviationsOf(tree: DeckTree, written: Map<string, Written[]>): P
       }
     }
 
-    // Sizes and spacings: counted, with a few of them, once a file.
     for (const [kind, name, has] of counted) {
       const found = values.filter((v) => v.kind === kind);
       if (found.length === 0 || tokens[kind].length === 0) continue;

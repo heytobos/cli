@@ -1,20 +1,15 @@
 /**
- * Where a deck's look came from: `theme.json`, which Tobos writes, as it writes media.json, and no
- * write may set. It names the deck or theme the design was taken from, that one's version and its
- * name then, and the hash of each design file taken: a `master/` file by the sha256 of its bytes, a
- * file in `media/master/` by its hash in media.json, a package the master imports by its version.
- * The hashes tell the deck's own changes from what it took, without the theme, so the record means
- * the same after the theme is gone.
+ * Where a deck's look came from: `theme.json`, which Tobos writes and no write may set. Its hashes
+ * tell the deck's own changes from what it took, without the theme, so the record means the same
+ * after the theme is gone.
  */
 import { sha256 } from './hash.ts';
 import type { Master } from './master.ts';
 import { readText } from './tree.ts';
 import type { DeckTree } from './types.ts';
 
-/** The file the record is, at a deck's root. */
 export const LOOK_FILE = 'theme.json';
 
-/** Where a deck's look came from, as theme.json has it. */
 export interface LookRecord {
   /** The id of the deck or theme its design came from. */
   theme: string;
@@ -22,16 +17,12 @@ export interface LookRecord {
   name: string;
   /** Its version (`rev`) the design was taken at. */
   version: string;
-  /**
-   * Each design file taken, by its path in the deck: `master/…` by the sha256 of its bytes,
-   * `media/master/…` by its hash in media.json.
-   */
+  /** By path: `master/…` by its bytes' sha256, `media/master/…` by its hash in media.json. */
   files: Record<string, string>;
   /** Each package the master imported, by the version deck.json gave it. */
   packages: Record<string, string>;
 }
 
-/** The record of a design taken from `from` at `version`: its master, its media and packages. */
 export function lookRecordOf(
   master: Master,
   from: { theme: string; name: string; version: string },

@@ -1,14 +1,11 @@
-/** Sound as it was recorded, five to ten times the size of AAC that a room hears no difference from. */
+/** Lossless sound: five to ten times the size of AAC, which a room hears no difference from. */
 const LOSSLESS = /\.(wav|aiff?|flac)$/i;
 
 /** A path as a shell takes it as one word: quoted where it has anything but plain characters. */
 const shellWord = (path: string) =>
   /^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
 
-/**
- * What `tobos push` says about a file in media/ that every viewer would download more of than it
- * needs: lossless sound over 1 MB, with the ffmpeg line that makes it AAC, and any file over 25 MB.
- */
+/** What `tobos push` says of lossless sound over 1 MB, and of any media file over 25 MB. */
 export function sizeNote(name: string, size: number): string | undefined {
   const mb = Math.round(size / 1_000_000);
   if (LOSSLESS.test(name) && size > 1_000_000) {

@@ -1,9 +1,6 @@
 import { stripTypeScriptTypes } from 'node:module';
 
-/**
- * TypeScript → JavaScript by replacing types with whitespace, so positions stay where they were.
- * Node's stripper is marked experimental; its warning is not for our users.
- */
+/** Types replaced with whitespace, so positions stay. Node's experimental warning isn't for users. */
 export function stripTypes(source: string): string {
   const emit = process.emitWarning;
   process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
