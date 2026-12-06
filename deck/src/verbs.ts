@@ -198,7 +198,7 @@ export const VERBS = {
     chat: 'A file is given as its text in full, a patch of part of it, a web address for a file in media/, or null to delete it. All or nothing: a call’s files, its `outline` changes, its `notes` and its `captions` all land, or none does.',
   },
   new: {
-    does: 'Makes a deck in the person’s account, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The person’s default theme, their own Tobos standard, unless `theme` names another. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it.',
+    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos (their Personal until they choose another; looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The person’s default theme, their own Tobos standard, unless `theme` names another. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it.',
     input: {
       properties: {
         title: { type: 'string', description: 'The title of the talk, or of the theme.' },
@@ -217,6 +217,16 @@ export const VERBS = {
           description:
             'Goes in the next release, replaced by `theme`: the id of a deck, whose theme the new deck follows.',
         },
+        workspace: {
+          type: 'string',
+          description:
+            'The workspace to make it in, this once: one of the person’s, by its name or id, or `Personal`. Without it, the one they chose for new decks. Which company a deck is for is the person’s to say, where it isn’t that one: a deck made in a company is the company’s, and only its admins move it out.',
+        },
+        drive: {
+          type: 'string',
+          description:
+            'A shared drive of that workspace the person adds decks to, by its name or id: the deck is made there, and everyone in the drive reaches it, rather than in their My drive, where only they do. Without it, their My drive.',
+        },
         folder: {
           type: 'string',
           description:
@@ -225,11 +235,12 @@ export const VERBS = {
       },
       required: ['title'],
     },
-    chat: 'Gives the deck’s id, its first version, `rev`, its files, its address in Tobos, and its share link, off (`null`) until the person turns it on, on the deck’s page.',
+    chat: 'Gives the deck’s id, its first version, `rev`, its files, its address in Tobos, `where` it landed and who reaches it there (tell the person: “Board in Acme: its 3 other members reach it”), and its share link, off (`null`) until the person turns it on, on the deck’s page.',
     cli: [
       {
-        usage: 'tobos new "Title" [--theme <name>] [--dir dir]',
-        does: 'a deck that follows a theme (your default unless --theme); pulled into ./<id> or dir (--no-pull: only made)',
+        usage:
+          'tobos new "Title" [--theme <name>] [--workspace <name>] [--drive <name>] [--dir dir]',
+        does: 'a deck that follows a theme (your default unless --theme), in the workspace you chose for new decks unless --workspace, in your My drive there unless --drive names a shared drive; pulled into ./<id> or dir (--no-pull: only made)',
       },
       {
         usage: 'tobos new "Title" --folder <id>',

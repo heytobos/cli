@@ -72,6 +72,8 @@ interface DeckInfo {
   theme?: boolean;
   /** What `new` warns of, such as --from going. */
   warning?: string;
+  /** Where a new deck landed, as the person's drive names it: `My drive in Acme`. */
+  where?: string;
   /** Made by `new --theme-from`: the deck that follows the new theme now. */
   followed?: string;
 }
@@ -550,6 +552,8 @@ export async function create(out: Output, args: Args) {
       themeFrom: args.values['theme-from'],
       from: args.values.from,
       folder: args.values.folder,
+      workspace: args.values.workspace,
+      drive: args.values.drive,
     },
   });
   if (info.warning) out.note(info.warning, true);
@@ -562,6 +566,8 @@ export async function create(out: Output, args: Args) {
   out.result({ ...info, dir: dir ?? null }, () =>
     [
       `Created ${info.theme ? 'the theme ' : ''}${info.title}: ${info.url}`,
+      // Where it landed, and who reaches it there: their My drive or the shared drive asked for.
+      info.where ? `In ${info.where}.` : '',
       info.followed ? `${info.followed} follows it now.` : '',
       // Made where the plan kept no more editable: which deck is frozen now, for the person.
       info.madeViewOnly ? info.madeViewOnly.note : '',

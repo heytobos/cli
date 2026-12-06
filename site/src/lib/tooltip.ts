@@ -18,7 +18,9 @@
  * ground (.on-ink) it turns over.
  *
  * It goes when the pointer leaves the trigger and the tooltip both (it may be moved onto: WCAG
- * 1.4.13), on a press, a scroll round the trigger, or Escape. A name or an explanation shows at
+ * 1.4.13), on a press, a scroll round the trigger, or Escape. A press takes it at once, unfaded:
+ * what the press opens (a menu, Share) grows from under the trigger, where the tooltip is, and the
+ * two fading across each other there read as a flicker. A name or an explanation shows at
  * once on keyboard focus (:focus-visible), and goes on blur. Never on a device that is touch alone:
  * what a tooltip says is said elsewhere too (an aria-label, the page, a menu's keys), so it is
  * never the only place. A name becomes the trigger's aria-label where it has none; an explanation
@@ -315,7 +317,7 @@ export function tooltip(options: TooltipOptions) {
       current = { hide, kind, box: () => tip?.getBoundingClientRect() };
       addEventListener('scroll', scrolled, { capture: true, passive: true });
       addEventListener('pointermove', roams, { passive: true });
-      addEventListener('pointerdown', hide, { capture: true });
+      addEventListener('pointerdown', pressed, { capture: true });
       addEventListener('keydown', escaped, { capture: true });
     };
 
@@ -329,10 +331,10 @@ export function tooltip(options: TooltipOptions) {
       closed = { at: performance.now(), kind };
       removeEventListener('scroll', scrolled, { capture: true });
       removeEventListener('pointermove', roams);
-      removeEventListener('pointerdown', hide, { capture: true });
+      removeEventListener('pointerdown', pressed, { capture: true });
       removeEventListener('keydown', escaped, { capture: true });
       moving?.cancel();
-      // Handed over (show's): gone now, the next one moving from where it was.
+      // Handed over (show's), gone now, the next one moving from where it was; or pressed.
       if (atOnce === true) {
         moving = null;
         unmount(el);
@@ -352,6 +354,9 @@ export function tooltip(options: TooltipOptions) {
       };
     }
 
+    /** A press anywhere: gone at once, so it doesn't fade across what the press opens. */
+    const pressed = () => hide(true);
+
     // The pointer may cross from the trigger onto the tooltip (WCAG 1.4.13): it stays while the
     // pointer is anywhere in the box round the two, which takes no pointer itself, so a press
     // still reaches what is under it.
@@ -359,14 +364,21 @@ export function tooltip(options: TooltipOptions) {
       if (!tip || event.pointerType === 'touch') return;
       const a = trigger.getBoundingClientRect();
       const b = tip.getBoundingClientRect();
-      // Anywhere in the menu round its row, it stays, till another row's takes over.
+      // Anywhere in the menu round its row, it stays, till another row's takes over; but over a
+      // row with nothing to say, it goes: it would be read as that row's.
       const menu = options.outside && trigger.closest(options.outside)?.getBoundingClientRect();
       const within = (r: DOMRect) =>
         event.clientX >= r.left &&
         event.clientX <= r.right &&
         event.clientY >= r.top &&
         event.clientY <= r.bottom;
-      if (menu && within(menu)) return;
+      if (menu && within(menu)) {
+        const row = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>('a, button, [role^="menuitem"]');
+        if (!row || row === trigger || row.dataset.tooltip !== undefined) return;
+        return hide();
+      }
       const inside =
         event.clientX >= Math.min(a.left, b.left) &&
         event.clientX <= Math.max(a.right, b.right) &&
@@ -424,6 +436,8 @@ export function tooltip(options: TooltipOptions) {
       show(true);
     };
 
+    // Marked, so a tooltip beside a menu knows a row that has one of its own (roams).
+    trigger.dataset.tooltip = '';
     trigger.addEventListener('pointerenter', entered);
     trigger.addEventListener('pointermove', moved);
     trigger.addEventListener('pointerleave', left);
@@ -431,6 +445,7 @@ export function tooltip(options: TooltipOptions) {
     trigger.addEventListener('blur', hide);
     return () => {
       hide();
+      delete trigger.dataset.tooltip;
       if (fading) unmount(fading);
       said?.remove();
       trigger.removeEventListener('pointerenter', entered);

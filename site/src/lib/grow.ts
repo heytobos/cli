@@ -139,8 +139,10 @@ export function appear(el: HTMLElement) {
 /**
  * A dialog going, which has shut already, so what it asked for happens at once: a copy of it over
  * a copy of its scrim, which takes no pointer, focus or reader, fades in half the time and goes.
+ * `scrim: false` for one that had none (hung under its trigger, the page left as it is behind it),
+ * so the page doesn't flash dim as it goes.
  */
-export function fadeAway(el: HTMLElement) {
+export function fadeAway(el: HTMLElement, { scrim = true }: { scrim?: boolean } = {}) {
   if (!el.animate) return;
   const { ms, ease } = tokens();
   const box = el.getBoundingClientRect();
@@ -152,7 +154,7 @@ export function fadeAway(el: HTMLElement) {
     inset: '0',
     zIndex: '60',
     pointerEvents: 'none',
-    background: 'var(--scrim)',
+    background: scrim ? 'var(--scrim)' : 'transparent',
   });
   const copy = el.cloneNode(true) as HTMLElement;
   for (const node of [copy, ...copy.querySelectorAll('[id]')]) node.removeAttribute('id');

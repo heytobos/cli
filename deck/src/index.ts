@@ -30,6 +30,7 @@ export {
   unplacedScenes,
 } from './outline.ts';
 export { masterOf } from './master.ts';
+export { tokensOf } from './deviations.ts';
 export type { Master } from './master.ts';
 export {
   formatLookRecord,

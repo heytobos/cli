@@ -111,6 +111,8 @@ const TABLE: Record<string, { run: Handler; options?: ParseArgsConfig['options']
       theme: { type: 'string' },
       'theme-from': { type: 'string' },
       folder: { type: 'string' },
+      workspace: { type: 'string' },
+      drive: { type: 'string' },
       from: { type: 'string' },
     },
   },
