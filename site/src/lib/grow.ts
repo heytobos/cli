@@ -238,6 +238,9 @@ const FLICK = 0.4;
 /** A finger still this long, ms, before it lets go made no flick, however fast it moved before. */
 const HELD = 100;
 
+/** Touches a sheet has taken, which a sheet around it (the one its menu opened from) lets be. */
+const taken = new WeakSet<Event>();
+
 /**
  * A sheet that a finger pulls down from its top closes, while it is scrolled to its start. Past
  * PULL of its height, or on a flick, `close` is called with the sheet where the finger left it
@@ -258,10 +261,15 @@ export function pullToClose(sheet: HTMLElement, close: () => void): () => void {
   const start = (e: TouchEvent) => {
     // A second finger ends a pull under way: the sheet goes back.
     if (pull && pull.dy > 0) back();
+    // Scrolled to its start, and so is every list in it the finger is on: a pull there scrolls it.
+    let top = sheet.scrollTop <= 0;
+    for (let el = e.target as Element | null; top && el && el !== sheet; el = el.parentElement)
+      top = el.scrollTop <= 0;
     pull =
-      sheet.scrollTop <= 0 && e.touches.length === 1
+      !taken.has(e) && top && e.touches.length === 1
         ? { y: e.touches[0]!.clientY, at: performance.now(), dy: 0, v: 0 }
         : null;
+    taken.add(e);
   };
   const move = (e: TouchEvent) => {
     if (!pull) return;

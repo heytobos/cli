@@ -976,6 +976,11 @@ html.dividing-along * {
   color: var(--ink-2);
   font: 400 var(--text-ui) / 1.55 var(--sans);
 }
+/* Where it starts its focus on its words and no control (`data-initial` on what Tab passes by): no
+   ring, which would only say it opened. Tab goes on from there to its controls, which ring. */
+.dialog [data-initial][tabindex='-1']:focus-visible {
+  outline: none;
+}
 /* The head, when it has buttons beside the title: from edge to edge, held at the top as what it
    says scrolls under it. */
 .dialog-head {
