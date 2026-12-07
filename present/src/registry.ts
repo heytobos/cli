@@ -50,11 +50,11 @@ export function mediaGlob(patterns: string[], module?: string): Record<string, s
 }
 
 export interface JoinInfo {
-  /** The six digits: `482913`. */
+  /** Six letters and digits, `K7P4XQ`; a deck's from before December 2026, six digits. */
   code: string;
-  /** The link as people type it, without the scheme: `tobosusercontent.com/482913`. */
+  /** The link as people type it, without the scheme: `tobosusercontent.com/K7P4XQ`. */
   link: string;
-  /** The full URL the QR code holds: `https://tobosusercontent.com/482913`. */
+  /** The full URL the QR code holds: `https://tobosusercontent.com/K7P4XQ`. */
   url: string;
   /** The QR code, black on white, as an image's address: `<img src={join.qr} />`. */
   qr: string;
