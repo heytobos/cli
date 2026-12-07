@@ -23,6 +23,7 @@ import {
   type Published,
 } from './copy.ts';
 import { sizeNote } from './media.ts';
+import { toolName } from './tool.ts';
 import { openUrl } from './open-url.ts';
 import { ASK_THE_PERSON, CliError, EXIT, type Output } from './out.ts';
 import { writeFormatGuide } from './format.ts';
@@ -116,7 +117,7 @@ export async function login(out: Output, args: Args) {
     const started = await api<DeviceStart>('/oauth/device', {
       anonymous: true,
       server,
-      body: { label: `the tobos CLI on ${hostname()}` },
+      body: { label: `${toolName()} on ${hostname()}` },
     });
     device = {
       server,
