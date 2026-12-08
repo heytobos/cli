@@ -317,11 +317,45 @@ export async function ls(out: Output, args: Args) {
   );
 }
 
+/** A handover from Personal, as the server answers it. */
+type HandedOver = {
+  to: string;
+  decks: string[];
+  seats: { email: string; seat: 'given' | 'asked' }[];
+  unshared: number;
+  shortcutsDropped: number;
+  themeKept: boolean;
+};
+
 /**
  * Moves decks (by id or title) and folders (by path, which starts with `/`) into the folder named
- * last, made if there is none. With --name, the one folder named is renamed where it is.
+ * last, made if there is none. With --name, the one folder named is renamed where it is. With
+ * --workspace, hands them all over from Personal to that workspace, its shared drive --drive.
  */
 export async function mv(out: Output, args: Args) {
+  const workspace = args.values.workspace;
+  const drive = args.values.drive;
+  const seats = args.values.seat;
+  if (typeof workspace === 'string') {
+    const named = args.positionals;
+    if (!named.length || args.values.name !== undefined)
+      throw new CliError(
+        'What goes to the workspace? `tobos mv <deck or /folder>… --workspace <name> [--drive <name>]`: decks by id or title, folders by path, from Personal.',
+      );
+    const done = await api<HandedOver>('/api/drive/move', {
+      body: {
+        decks: named.filter((name) => !name.startsWith('/')),
+        folders: named.filter((name) => name.startsWith('/')),
+        workspace,
+        drive,
+        seats: Array.isArray(seats) ? seats : [],
+      },
+    });
+    out.result(done, () => handedOverText(named.length, done));
+    return;
+  }
+  if (drive !== undefined || seats !== undefined)
+    throw new CliError('--drive and --seat go with --workspace, to hand decks over from Personal.');
   const name = args.values.name;
   if (typeof name === 'string') {
     const [folder, ...more] = args.positionals;
@@ -349,6 +383,24 @@ export async function mv(out: Output, args: Args) {
     },
   });
   out.result(moved, () => `Moved ${plural(named.length, 'item')} into ${moved.to}.`);
+}
+
+/** What a handover did, in lines: where, who got a seat or has one asked, and what it took. */
+function handedOverText(items: number, done: HandedOver): string {
+  const given = done.seats.filter((s) => s.seat === 'given').map((s) => s.email);
+  const asked = done.seats.filter((s) => s.seat === 'asked').map((s) => s.email);
+  return [
+    `Moved ${plural(items, 'item')} (${plural(done.decks.length, 'deck')}) to ${done.to}. They can't be moved back to Personal.`,
+    given.length && `Given a seat: ${given.join(', ')}.`,
+    asked.length && `A seat asked of the admins, viewing until then: ${asked.join(', ')}.`,
+    done.unshared &&
+      `${plural(done.unshared, 'folder')} that ${done.unshared === 1 ? 'was' : 'were'} shared, by people or by link, ${done.unshared === 1 ? 'is' : 'are'} no longer.`,
+    done.shortcutsDropped &&
+      `${plural(done.shortcutsDropped, 'shortcut')} to decks shared with you taken away: a shared drive holds none. They stay in Shared with me.`,
+    done.themeKept && 'A deck still follows your Personal theme, as it was saved while it moved.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /** Makes an empty folder, with the folders on its path: `move` with nothing to move. */

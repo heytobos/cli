@@ -245,7 +245,7 @@ export const VERBS = {
     ],
   },
   move: {
-    does: 'Moves the person’s decks, a deck by its id or title, and folders, by path, with all that is in them, into a folder, made with the folders on its path if there are none. A deck shared with the person moves as its one shortcut in their folders, made by its first move; the deck stays its owner’s, where they keep it. With `name`, renames one folder where it is instead; with nothing to move, makes the folder at `to`. A folder stays when a move empties it: only the person deletes one, in Tobos Present. Refused, with nothing changed, if one isn’t there, if a title is two decks’ (an id names one of them), if the folder has one of a moved folder’s name already, if a folder would go into itself, or if a folder to make or a new name is there already.',
+    does: 'Moves the person’s decks, a deck by its id or title, and folders, by path, with all that is in them, into a folder, made with the folders on its path if there are none. A deck shared with the person moves as its one shortcut in their folders, made by its first move; the deck stays its owner’s, where they keep it. With `name`, renames one folder where it is instead; with nothing to move, makes the folder at `to`. A folder stays when a move empties it: only the person deletes one, in Tobos Present. Refused, with nothing changed, if one isn’t there, if a title is two decks’ (an id names one of them), if the folder has one of a moved folder’s name already, if a folder would go into itself, or if a folder to make or a new name is there already. With `workspace`, hands decks and folders of the person’s Personal over to that workspace instead, into their My drive there or the shared drive `drive` names, at its root: they are the workspace’s from then on and can’t be moved back to Personal, so the person says which workspace first. Its people stay on each deck, a folder is shared no more, and a shortcut in a folder that goes to a shared drive is taken away. All of it moves, or none: refused while someone from outside the workspace who edits what moves would get a seat there, or have one asked of its admins, that `seats` doesn’t name, the refusal saying who and what it costs, for the person to decide.',
     input: {
       properties: {
         decks: {
@@ -268,6 +268,22 @@ export const VERBS = {
           description:
             'The new name of the one folder in `folders`, renamed where it is, with no decks and no `to`.',
         },
+        workspace: {
+          type: 'string',
+          description:
+            'A workspace of the person’s, by its name or id, to hand the decks and folders over to from Personal, with no `to`.',
+        },
+        drive: {
+          type: 'string',
+          description:
+            'With `workspace`: a shared drive of it the person adds decks to, by its name or id. Without it, their My drive there.',
+        },
+        seats: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'With `workspace`: the addresses whose seats the person said yes to, as a refusal named them.',
+        },
       },
       required: [],
     },
@@ -277,6 +293,10 @@ export const VERBS = {
         does: 'move decks and folders into that folder, made if there is none; a folder a move empties stays',
       },
       { usage: 'tobos mv </folder> --name <name>', does: 'rename a folder where it is' },
+      {
+        usage: 'tobos mv <deck or /folder>… --workspace <name> [--drive <name>] [--seat <email>]…',
+        does: 'hand decks and folders over from Personal to a workspace, into your My drive there unless --drive names a shared drive; for good, so the person names the workspace; --seat for each seat the person said yes to',
+      },
       { usage: 'tobos mkdir </path>', does: 'make an empty folder, and those on its path' },
     ],
   },

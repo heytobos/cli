@@ -116,7 +116,15 @@ const TABLE: Record<string, { run: Handler; options?: ParseArgsConfig['options']
       from: { type: 'string' },
     },
   },
-  mv: { run: commands.mv, options: { name: { type: 'string' } } },
+  mv: {
+    run: commands.mv,
+    options: {
+      name: { type: 'string' },
+      workspace: { type: 'string' },
+      drive: { type: 'string' },
+      seat: { type: 'string', multiple: true },
+    },
+  },
   mkdir: { run: commands.mkdir },
   pull: { run: commands.pull },
   outline: {
