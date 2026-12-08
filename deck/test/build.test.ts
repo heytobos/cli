@@ -345,6 +345,24 @@ describe('beats', () => {
     ]);
   });
 
+  it('play a video’s own sound, which the build records on the scene', async () => {
+    const plays = async (options: string) =>
+      (
+        await buildDeck(
+          variant({
+            'scenes/title.svelte': scene(
+              "import { playVideo } from '@tobos/present';\n" +
+                "export const beats = [{ id: 'a', enter: (tl, q) => " +
+                `playVideo(tl, q('video'), ${options}) }];`,
+            ),
+          }),
+        )
+      ).manifest!.scenes.title!.sound;
+    expect(await plays('{ sound: true }')).toBe(true);
+    expect(await plays('{ sound: false }')).toBeUndefined();
+    expect(await plays('{ to: 4 }')).toBeUndefined();
+  });
+
   it('loop until a later beat of the scene, named by a literal, or are warned', async () => {
     const until = async (beat: string) =>
       (

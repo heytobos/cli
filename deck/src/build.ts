@@ -705,6 +705,7 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
       beats: (analysis?.beats ?? []).map((b) => b.id),
       module: DECK_PREFIX + file,
       ...(analysis?.activity ? { activity: analysis.activity.activity } : {}),
+      ...(analysis?.sound ? { sound: true as const } : {}),
     };
   }
 

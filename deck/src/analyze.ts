@@ -31,6 +31,8 @@ export interface Analysis {
   beats?: BeatInfo[];
   /** The scene's activity, if it declares one without problems, and the line of its id. */
   activity?: { activity: Activity; line: number };
+  /** A scene's: whether its module script plays a video's own sound, `playVideo(…, { sound: true })`. */
+  sound?: true;
   media: MediaRef[];
   takes?: Take[];
   exports?: Exports;
@@ -253,6 +255,28 @@ function readUntil(
       next();
     },
   });
+}
+
+/** Whether `module` calls `playVideo(…, { sound: true })`, or a method of that name, anywhere. */
+function playsVideoSound(module: Node): boolean {
+  let found = false;
+  walk(module, null, {
+    CallExpression(node, { next }) {
+      const callee = node.callee as Node;
+      const named =
+        (callee.type === 'Identifier' && callee.name === 'playVideo') ||
+        (callee.type === 'MemberExpression' &&
+          (callee.property as Node).type === 'Identifier' &&
+          (callee.property as Node).name === 'playVideo');
+      const options = unwrap((node.arguments as Node[])[2]);
+      const sound =
+        named && options?.type === 'ObjectExpression' ? property(options, 'sound') : undefined;
+      const value = unwrap(sound?.value as Node | undefined);
+      if (value?.type === 'Literal' && value.value === true) found = true;
+      next();
+    },
+  });
+  return found;
 }
 
 interface Literal {
@@ -1196,6 +1220,7 @@ export function analyzeSvelte(
     const activity = readActivity(file, source, module, beats.beats);
     result.activity = activity.activity;
     problems.push(...activity.problems);
+    if (module && playsVideoSound(module)) result.sound = true;
     if (rules.layoutRoot) readRoot(file, source, ast as never, problems);
   }
   result.media = readMedia(file, source, ast, problems);

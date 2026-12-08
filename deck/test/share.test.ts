@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mediaInUse, servesModule, sharedManifest, type Manifest } from '../src/index.ts';
+import {
+  mediaInUse,
+  scenePlays,
+  servesModule,
+  sharedManifest,
+  type Manifest,
+} from '../src/index.ts';
 
 const manifest: Manifest = {
   format: 1,
@@ -227,5 +233,44 @@ describe('mediaInUse', () => {
       'quiz/reveal.png',
     ]);
     expect(mediaInUse(recorded)['cover.png']).toEqual(recorded.media['cover.png']);
+  });
+});
+
+describe('scenePlays', () => {
+  const of = (type: string) => ({ hash: 'a'.repeat(64), size: 1000, type });
+  const deck: Manifest = {
+    ...manifest,
+    media: {
+      'clip.mp4': of('video/mp4'),
+      'bell.mp3': of('audio/mpeg'),
+      'sounds/a.wav': of('audio/wav'),
+      'cover.png': of('image/png'),
+      'loop.webm': of('video/webm'),
+    },
+    uses: {
+      modules: {
+        '@deck/scenes/film.svelte': { imports: ['@deck/lib/Film.svelte'] },
+        '@deck/lib/Film.svelte': { media: ['clip.mp4'] },
+        '@deck/scenes/both.svelte': { media: ['clip.mp4'], patterns: ['sounds/*.wav'] },
+        '@deck/scenes/still.svelte': { media: ['cover.png'] },
+      },
+      // What tokens.css links every scene has: no scene's mark.
+      styles: ['loop.webm', 'bell.mp3'],
+    },
+  };
+
+  it('is the video and sound a scene’s modules reach, a pattern’s too, not tokens.css’s', () => {
+    const at = (name: string, sound?: true) => ({ module: `@deck/scenes/${name}.svelte`, sound });
+    expect(scenePlays(deck, at('film'))).toEqual(['video']);
+    expect(scenePlays(deck, at('both'))).toEqual(['video', 'audio']);
+    expect(scenePlays(deck, at('still'))).toEqual([]);
+    expect(scenePlays(deck, at('unknown'))).toEqual([]);
+  });
+
+  it('is a sound too where a video plays its own', () => {
+    expect(scenePlays(deck, { module: '@deck/scenes/film.svelte', sound: true })).toEqual([
+      'video',
+      'audio',
+    ]);
   });
 });

@@ -81,6 +81,8 @@ export interface BuildScene {
   /** The scene's specifier in the import map. */
   module: string;
   activity?: Activity;
+  /** A video in it plays its own sound, `playVideo(…, { sound: true })`: what the outline marks. */
+  sound?: true;
 }
 
 export interface ManifestScene extends BuildScene {

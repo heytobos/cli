@@ -69,18 +69,42 @@ export function mediaInUse(
   );
 }
 
+/** What a scene plays: a video, a sound, both, or neither. */
+export type Plays = ('video' | 'audio')[];
+
 /**
- * The deck's modules `roots` reach through their imports, and the media.json names they and
- * tokens.css name, a pattern as every name it matches. A manifest of format 1 has media()'s
- * patterns, whose `*` matches `/` too; a later one its globs'.
+ * What `scene` plays: a video, a sound, or both, by the type of the media its modules reach, and a
+ * video's own sound as sound. What tokens.css links every scene has, so it marks none. A file
+ * reached is one the scene may show, on a later step or not at all: the build sees imports, not
+ * what renders.
+ */
+export function scenePlays(
+  manifest: Pick<Build, 'format' | 'media' | 'uses'>,
+  scene: Pick<BuildScene, 'module' | 'sound'>,
+): Plays {
+  const { media } = walk(manifest, manifest.uses, [scene.module], false);
+  const types = [...media].map((name) =>
+    Object.hasOwn(manifest.media, name) ? manifest.media[name]!.type : '',
+  );
+  return (['video', 'audio'] as const).filter(
+    (kind) =>
+      types.some((type) => type.startsWith(`${kind}/`)) || (kind === 'audio' && !!scene.sound),
+  );
+}
+
+/**
+ * The deck's modules `roots` reach through their imports, and the media.json names they and,
+ * unless `styles` is false, tokens.css name, a pattern as every name it matches. A manifest of
+ * format 1 has media()'s patterns, whose `*` matches `/` too; a later one its globs'.
  */
 function walk(
   manifest: Pick<Manifest, 'format' | 'media'>,
   uses: Uses,
   roots: string[],
+  styles = true,
 ): { reached: Set<string>; media: Set<string> } {
   const reached = new Set<string>();
-  const media = new Set(uses.styles);
+  const media = new Set(styles ? uses.styles : []);
   const patterns = new Set<string>();
   const queue = [...roots];
   while (queue.length > 0) {
