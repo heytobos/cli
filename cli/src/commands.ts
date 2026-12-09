@@ -444,7 +444,7 @@ export async function pull(out: Output, args: Args) {
     clone: !found.base,
   });
   await writeFormatGuide(found.root, base.server);
-  const page = await pageChanges(out, found.root, base, pulled.rev);
+  const { page } = await pageChanges(out, found.root, base, pulled.rev);
   out.result({ id: base.deck, ...pulled, page }, () =>
     [
       `In step with the server (${pulled.rev?.slice(0, 7) ?? 'no version yet'}): ${plural(pulled.changed.length, 'file')} changed.`,
@@ -468,16 +468,17 @@ interface PageChange {
  * What changed after the copy's base that it didn't make, up to `until`, oldest first: versions
  * made on the deck's page or by Tobos, and changes to the outline since the version the copy last
  * heard of, which is then the copy's. If the server can't say now, a warning and none: the files
- * are what count.
+ * are what count. With them the deck's page, as the server names it (`url`): Present's origin,
+ * which isn't the one the CLI talks to.
  */
 async function pageChanges(
   out: Output,
   root: string,
   base: Pick<Base, 'deck' | 'server' | 'rev' | 'outline'>,
   until: string | null = null,
-): Promise<PageChange[]> {
+): Promise<{ page: PageChange[]; url?: string }> {
   const { deck, server, rev: since } = base;
-  if (!since) return [];
+  if (!since) return { page: [] };
   const range = new URLSearchParams({
     since,
     ...(until ? { until } : {}),
@@ -491,7 +492,7 @@ async function pageChanges(
       }
     >(`/api/decks/${deck}?${range}`, { server });
     if (answer.outline) keepOutlineVersion(root, answer.outline.version);
-    return [
+    const page = [
       ...answer.pushes
         .filter((p) => p.door === 'browser' || p.door === 'tobos')
         .map((p) => ({ message: p.message ?? 'Changed', author: p.author ?? p.door })),
@@ -500,12 +501,13 @@ async function pageChanges(
         author: c.author ?? c.door,
       })),
     ];
+    return { page, ...(answer.url ? { url: answer.url } : {}) };
   } catch (error) {
     out.note(
       `Couldn't ask what changed on the deck's page since ${since.slice(0, 7)}: its versions say. (${(error as Error).message})`,
       true,
     );
-    return [];
+    return { page: [] };
   }
 }
 
@@ -709,7 +711,7 @@ async function pushCopy(
     ...(written.published ? { published: written.published } : {}),
     ...(written.followed ? { followed: written.followed } : {}),
     ...(written.update ? { update: written.update } : {}),
-    page: await pageChanges(out, copy.root, copy.base, written.rev),
+    ...(await pageChanges(out, copy.root, copy.base, written.rev)),
   };
 }
 
@@ -727,8 +729,9 @@ export async function push(out: Output, args: Args) {
   // Nothing to push, the page may still have changed since the copy's version: pull takes it.
   const result = pushed.pushed
     ? pushed
-    : { ...pushed, page: await pageChanges(out, copy.root, copy.base) };
-  const url = `${copy.base.server}/${copy.base.deck}`;
+    : { ...pushed, ...(await pageChanges(out, copy.root, copy.base)) };
+  // The page the server names, on Present's origin; the one the CLI talks to while it doesn't say.
+  const url = ('url' in result && result.url) || `${copy.base.server}/${copy.base.deck}`;
   const published = 'published' in result ? result.published : undefined;
   const followed = 'followed' in result ? result.followed : undefined;
   if (followed) rmSync(join(copy.root, COMPARED), { force: true });
@@ -1099,9 +1102,11 @@ export async function open(out: Output, args: Args) {
   if (!position && typeof args.values.deck !== 'string' && !findCopy()?.base) return openApp(out);
   const id = await deckId(args);
   const { pushed, problems } = await pushIfChanged(out, id);
-  const url = `${settings().server}/${id}`;
+  const info = await infoOf(id);
+  // The page the server names, on Present's origin; the one the CLI talks to while it doesn't say.
+  const url = info?.url || `${settings().server}/${id}`;
   const full = position ? `${url}#${position}` : url;
-  const shareLink = await shareLinkOf(id);
+  const shareLink = info?.shareLink;
   const opened = !args.values.print && (await openUrl(full));
   // The URL alone on stdout, for whoever reads it from there; the link beside it.
   if (shareLink !== undefined) out.note(linkLine(shareLink).trim());
@@ -1111,12 +1116,12 @@ export async function open(out: Output, args: Args) {
   );
 }
 
-const SHARE_LINK_WAIT_MS = 2_000;
+const INFO_WAIT_MS = 2_000;
 
-/** Undefined where the deck's info doesn't say, or doesn't within SHARE_LINK_WAIT_MS. */
-async function shareLinkOf(id: string): Promise<string | null | undefined> {
+/** The deck's info, its page and share link; undefined where it doesn't come within INFO_WAIT_MS. */
+async function infoOf(id: string): Promise<DeckInfo | undefined> {
   try {
-    return (await api<DeckInfo>(`/api/decks/${id}`, { timeoutMs: SHARE_LINK_WAIT_MS })).shareLink;
+    return await api<DeckInfo>(`/api/decks/${id}`, { timeoutMs: INFO_WAIT_MS });
   } catch {
     return undefined;
   }

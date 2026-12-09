@@ -30,7 +30,7 @@ Exit code 3 means this machine isn't connected to the person's account. Run `tob
 
 They decide what to make and how much of it you build: one scene at a time, or the whole deck at once. Build what they ask, at the size they ask, from what they have told you about the talk. When they ask how Tobos works or where to start, give them the tour, https://tobos.ai/tour, and nothing of your own: no explanation, no deck to try.
 
-A reply after you changed slides ends with one link, on a line of its own: the deck's page at the first scene you changed, its address with `#<scene>` after it, where that slide opens. One link however many scenes or pushes it took; none when no slide changed.
+A reply after you changed slides ends with one link, on a line of its own: the deck's page at the first scene you changed, its address with `#<scene>` after it, where that slide opens. The address is the one `tobos push` printed (`Live at …`), or `tobos open <scene> --print` prints whole: copy it as printed, never from memory, as the deck's page isn't on the host the CLI talks to. One link however many scenes or pushes it took; none when no slide changed.
 
 ## Folders
 

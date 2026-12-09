@@ -91,6 +91,39 @@ describe('tobos', () => {
     }
   }, 20_000);
 
+  it('prints the deck’s page where the server says it is, on Present’s origin, not the one the CLI talks to', async () => {
+    const id = '0d4b7a62-8f5e-4c1b-9a3e-2f6c8d1e5b70';
+    const server = createServer((_, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({ id, url: `https://present.example/${id}`, shareLink: null, scenes: [] }),
+      );
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const { stdout } = await promisify(execFile)(
+        'node',
+        [main, 'open', 'intro', '--deck', id, '--print', '--json'],
+        {
+          env: {
+            ...process.env,
+            HOME: config,
+            CLAUDE_CONFIG_DIR: '',
+            XDG_CONFIG_HOME: config,
+            TOBOS_SERVER: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+            TOBOS_TOKEN: 'tobos_test',
+          },
+        },
+      );
+      expect(JSON.parse(stdout)).toMatchObject({
+        url: `https://present.example/${id}#intro`,
+        shareLink: null,
+      });
+    } finally {
+      server.close();
+    }
+  });
+
   it('says when the server names a newer CLI: once on stderr, or in the --json result', async () => {
     const server = createServer((_, response) => {
       response.writeHead(200, { 'content-type': 'application/json', 'tobos-latest-cli': '0.2.0' });
