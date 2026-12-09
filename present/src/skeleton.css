@@ -73,3 +73,17 @@
     opacity: 0;
   }
 }
+/* A slide that didn't load (player.svelte.ts): its ghost holds still, and says so. */
+.tobos-skeleton.tobos-failed i {
+  animation: none;
+}
+.tobos-failed-note {
+  position: absolute;
+  inset: auto 0 10% 0;
+  margin: 0;
+  text-align: center;
+  font:
+    500 1.6cqw/1.4 system-ui,
+    sans-serif;
+  color: color-mix(in srgb, var(--stage-ink, #121a2c) 70%, var(--stage-paper, #fff));
+}
