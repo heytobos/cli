@@ -394,7 +394,7 @@ function handedOverText(items: number, done: HandedOver): string {
     given.length && `Given a seat: ${given.join(', ')}.`,
     asked.length && `A seat asked of the admins, viewing until then: ${asked.join(', ')}.`,
     done.unshared &&
-      `${plural(done.unshared, 'folder')} that ${done.unshared === 1 ? 'was' : 'were'} shared, by people or by link, ${done.unshared === 1 ? 'is' : 'are'} no longer.`,
+      `${plural(done.unshared, 'folder')} that ${done.unshared === 1 ? 'was' : 'were'} shared with people ${done.unshared === 1 ? 'is' : 'are'} no longer; folder links stay on.`,
     done.shortcutsDropped &&
       `${plural(done.shortcutsDropped, 'shortcut')} to decks shared with you taken away: a shared drive holds none. They stay in Shared with me.`,
     done.themeKept && 'A deck still follows your Personal theme, as it was saved while it moved.',
