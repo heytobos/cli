@@ -32,8 +32,23 @@ export interface PlayVideoOptions extends ClipOptions {
   sound?: boolean;
 }
 
-/** How far a playing clip may drift from the timeline before it is put back, in seconds. */
+/**
+ * How far a playing clip may drift from the timeline before it is brought back, in seconds: by
+ * its speed (keepUp()), not by a seek. In Safari a seek takes a quarter second and more, the
+ * timeline moves on as far meanwhile, and a clip sought whenever it drifted came out of each seek
+ * behind again, its sound stuttering four times a second and its picture standing still (TOB-654).
+ */
 const DRIFT = 0.25;
+/** How much faster or slower a drifted clip plays until it is back: a tenth of its rate. */
+const NUDGE = 0.1;
+/** How near the timeline a drifted clip is back, in seconds; a clip starting this near isn't sought. */
+const SETTLED = 0.03;
+/** How far off a playing clip is put back by a seek instead, in seconds (a stall). */
+const JUMP = 1;
+/** How long after such a seek has landed the clip isn't sought again, in ms. */
+const JUMP_AGAIN = 3000;
+/** When each clip last landed from a seek that put it back, by performance.now(); NaN while it lands. */
+const lastJump = new WeakMap<HTMLMediaElement, number>();
 
 const opened = new WeakSet<HTMLVideoElement>();
 /** Videos whose play() the browser refused even muted: they follow the timeline by seeking. */
@@ -194,8 +209,8 @@ function prepare(element: HTMLMediaElement, sound: boolean) {
 }
 
 /**
- * Bring the video to `time`. While the timeline plays forward, the video plays itself and is
- * only put back if it drifts; otherwise it is paused on the frame for `time`. Not a seek on every
+ * Bring the video to `time`. While the timeline plays forward, the video plays itself and only
+ * catches up if it drifts (`keepUp()`); otherwise it is paused on the frame for `time`. Not a seek on every
  * frame: a seek decodes from the keyframe before it, and a new seek abandons the one in flight,
  * so a 1080p clip with a keyframe every 4 s drew no frame at all.
  */
@@ -208,13 +223,11 @@ function follow(
 ) {
   if (playing && !unplayable.has(video) && !video.ended) {
     if (video.paused) {
-      seek(video, time);
+      seek(video, time, SETTLED);
       video.playbackRate = rate;
       video.muted = !heard || refused.has(video);
       start(video);
-    } else if (!video.seeking && Math.abs(video.currentTime - time) > DRIFT) {
-      seek(video, time);
-    }
+    } else if (!video.seeking) keepUp(video, time, rate);
     return;
   }
   stopped(video);
@@ -236,12 +249,30 @@ function followSound(audio: HTMLMediaElement, time: number, heard: boolean, rate
   if (audio.paused) {
     // Played to its end a moment before the timeline got there: nothing of the clip is left.
     if (audio.ended && time > audio.duration - DRIFT) return;
-    seek(audio, time);
+    seek(audio, time, SETTLED);
     audio.playbackRate = rate;
     start(audio);
-  } else if (!audio.seeking && Math.abs(audio.currentTime - time) > DRIFT) {
-    seek(audio, time);
+  } else if (!audio.seeking) keepUp(audio, time, rate);
+}
+
+/** A playing clip drifted from `time`: far, a seek puts it back; near, its speed brings it back. */
+function keepUp(element: HTMLMediaElement, time: number, rate: number) {
+  const now = performance.now();
+  // Not called while it seeks: the seek that put it back has landed, however long it took.
+  if (Number.isNaN(lastJump.get(element))) lastJump.set(element, now);
+  const behind = time - element.currentTime;
+  if (Math.abs(behind) > JUMP) {
+    if (now - (lastJump.get(element) ?? -Infinity) < JUMP_AGAIN) return;
+    lastJump.set(element, NaN);
+    element.playbackRate = rate;
+    seek(element, time);
+    return;
   }
+  let speed = element.playbackRate;
+  if (Math.abs(behind) > DRIFT) speed = rate * (1 + Math.sign(behind) * NUDGE);
+  else if (Math.abs(behind) < SETTLED) speed = rate;
+  // Between the two, a clip catching up plays on at its speed until it is back.
+  if (element.playbackRate !== speed) element.playbackRate = speed;
 }
 
 /** Play: a sound the browser refuses waits for a click, a video falls back to muted, then to seeking. */

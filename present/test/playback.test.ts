@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Beat } from '../src/index.ts';
 import { SceneTimeline } from '../src/timeline.ts';
 import {
@@ -22,6 +22,7 @@ function fakeVideo(duration = 2, tag: 'video' | 'audio' = 'video') {
     paused: true,
     seeking: false,
     readyState: 4,
+    rate: 1,
     refuse: false,
     /** Refuse to play with sound, as a browser does before a click or key press in the window. */
     refuseSound: false,
@@ -35,7 +36,13 @@ function fakeVideo(duration = 2, tag: 'video' | 'audio' = 'video') {
     seeking: { get: () => state.seeking },
     ended: { get: () => false },
     paused: { get: () => state.paused },
-    playbackRate: { value: 1, writable: true },
+    playbackRate: {
+      get: () => state.rate,
+      set: (rate: number) => {
+        if (rate !== state.rate) log.push(`speed ×${+rate.toFixed(3)}`);
+        state.rate = rate;
+      },
+    },
     currentTime: {
       get: () => state.time,
       set: (t: number) => {
@@ -137,13 +144,58 @@ describe('playVideo', () => {
       playTo(scene, progress);
     }
     expect(fake.take()).toEqual([]);
-    // Fallen behind (a stall): put back where the timeline is.
+    // Fallen behind (a late start, a stall): it plays faster until it is back, never sought.
     playTo(scene, 0.9);
-    expect(fake.take()).toEqual(['seek 0.9']);
+    expect(fake.take()).toEqual(['speed ×1.1']);
+    fake.advance(0.45);
+    playTo(scene, 0.91);
+    expect(fake.take()).toEqual(['speed ×1']);
     // The end of the beat: paused on the clip's last frame.
     playTo(scene, 1);
     expect(fake.take()).toEqual(['pause', 'seek 1']);
     expect(scene.playing).toBe(false);
+  });
+
+  it('puts a clip far behind back by a seek, but not again while it catches up from it', () => {
+    // A seek in Safari takes a quarter second and more, the timeline moving on meanwhile: a clip
+    // sought each time it was behind came out of every seek behind again, four times a second.
+    const long = fakeVideo(10);
+    root.replaceChildren(long.video);
+    const scene = new SceneTimeline(root, [
+      { id: 'start' },
+      { id: 'all', enter: (tl, q) => playVideo(tl, q('video')) },
+    ]);
+    let now = 10_000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    scene.show(0, false);
+    scene.show(1, true);
+    // Started within 30 ms of its time: played from where it stands, not sought.
+    playTo(scene, 0.002);
+    expect(long.take()).toEqual(['play at 0 ×1']);
+    // Stood still 1.2 s (a stall): far behind, sought.
+    now += 1200;
+    playTo(scene, 0.12);
+    expect(long.take()).toEqual(['seek 1.2']);
+    // The seek took 0.3 s, the clip still meanwhile: it catches up by its speed.
+    now += 300;
+    playTo(scene, 0.15);
+    expect(long.take()).toEqual(['speed ×1.1']);
+    // Stood still again, far behind, within 3 s of the seek: not sought again yet.
+    now += 1100;
+    playTo(scene, 0.26);
+    expect(long.take()).toEqual([]);
+    // Three seconds after the seek landed, sought once more, at its own speed.
+    now += 2000;
+    playTo(scene, 0.36);
+    expect(long.take()).toEqual(['speed ×1', 'seek 3.6']);
+    // A seek that takes longer than that (a slow link) isn't followed by another as it lands.
+    long.state.seeking = true;
+    now += 3500;
+    playTo(scene, 0.71);
+    long.state.seeking = false;
+    playTo(scene, 0.72);
+    expect(long.take()).toEqual([]);
+    clock.mockRestore();
   });
 
   it('seeks frame by frame where the browser refuses to play', async () => {
@@ -225,12 +277,12 @@ describe('playAudio', () => {
     playTo(scene, 0.2);
     playTo(scene, 0.3);
     expect(sound.take()).toEqual([]);
-    // A click lets it: it starts at once, and the timeline puts it where it should be.
+    // A click lets it: it starts at once, and the timeline brings it where it should be.
     sound.state.refuseSound = false;
     window.dispatchEvent(new Event('pointerdown'));
     expect(plays(sound.take())).toEqual([expect.stringMatching(/aloud$/)]);
     playTo(scene, 0.8);
-    expect(sound.take()).toEqual(['seek 0.8']);
+    expect(sound.take()).toEqual(['speed ×1.1']);
     stop();
   });
 });
