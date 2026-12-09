@@ -991,17 +991,18 @@ html.dividing-along * {
   padding: var(--pad) var(--pad) var(--s4);
   background: #fff;
 }
-/* A sheet's head close over what follows it, which says when and who. */
-.dialog-sheet .dialog-head {
+/* A sheet's head close over what follows it, which says when and who. Its own (>): not that of a
+   question it opens over itself, such as Leave from Share. */
+.dialog-sheet > .dialog-head {
   padding-bottom: var(--s2);
 }
 /* One whose body lays itself out from edge to edge, with insets and a foot of its own (Share). */
-.dialog-flush .dialog-body {
+.dialog-flush > .dialog-body {
   margin: 0 calc(-1 * var(--pad));
   padding-bottom: 0;
 }
 /* Its title names what is shared, on one line, cut with … */
-.dialog-flush .dialog-head h2 {
+.dialog-flush > .dialog-head h2 {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
