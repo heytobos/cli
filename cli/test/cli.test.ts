@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { parseId } from '../src/copy.ts';
+import { commandHelp, HELP } from '../src/help.ts';
 
 const main = join(import.meta.dirname, '../src/main.ts');
 const config = mkdtempSync(join(tmpdir(), 'tobos-cli-'));
@@ -395,8 +396,7 @@ describe('tobos', () => {
     }
   });
 
-  // A node started per command, all at once: on a two-core runner that takes more than 5 s (TOB-658).
-  it('gives each command its own help, which names every option the command takes', async () => {
+  it('gives each command its own help, which names every option the command takes', () => {
     const cli = readFileSync(main, 'utf8');
     const table = cli.slice(
       cli.indexOf('const TABLE'),
@@ -411,48 +411,57 @@ describe('tobos', () => {
         // An option with a short name may go by it alone: `-m "what changed"`.
         options: [...entry.matchAll(/^\s+'?([\w-]+)'?: \{ (type[^}]*)\}/gm)].map((o) => ({
           long: o[1]!,
-          short: /short: '(\w)'/.exec(o[2]!)?.[1],
+          short: /short: '([^']*)'/.exec(o[2]!)?.[1],
         })),
       }));
     expect(commands.length).toBeGreaterThan(10);
-    const full = run(['--help']).stdout;
-    expect(run(['help']).stdout).toBe(full);
-    const helps = await Promise.all(
-      commands.map(({ name }) =>
-        promisify(execFile)('node', [main, name, '--help']).then((r) => r.stdout),
-      ),
-    );
     // Refused, naming what to use instead; or going in the next release.
     const unsaid = new Set(['mail --trash', 'mail --untrash', 'new --from']);
-    commands.forEach(({ name, options }, i) => {
-      const help = helps[i]!;
-      expect(help, name).not.toBe(full);
+    for (const { name, options } of commands) {
+      const help = commandHelp(name);
+      expect(help, name).toBeDefined();
+      expect(help, name).not.toBe(HELP);
       expect(help, name).toContain(`tobos ${name}`);
       expect(help, name).toContain('`tobos --help` has every command');
+      // Command options must not shadow COMMON (--help / -h / --json) or duplicate a short flag.
+      const shorts = new Set(['h']);
+      for (const { long, short } of options) {
+        expect(['help', 'json'], `${name} --${long}`).not.toContain(long);
+        if (short !== undefined) {
+          expect(short, `${name} -${short}`).toMatch(/^\w$/);
+          expect(shorts.has(short), `${name} -${short}`).toBe(false);
+          shorts.add(short);
+        }
+      }
       const missing = options
         .filter(
           ({ long, short }) =>
             !unsaid.has(`${name} --${long}`) &&
-            !help.includes(`--${long}`) &&
-            !(short && help.includes(`-${short} `)),
+            !help!.includes(`--${long}`) &&
+            !(short && help!.includes(`-${short} `)),
         )
         .map(({ long }) => long);
       expect(missing, name).toEqual([]);
-    });
+    }
     // Not another command's rows; a sub-command's alone where it names one.
-    expect(helps[commands.findIndex((c) => c.name === 'ls')]).not.toContain('tobos pull');
-    const search = run(['mail', 'search', '--help']).stdout;
-    expect(search).toContain('tobos mail search');
-    expect(search).not.toContain('tobos mail send');
-    expect(run(['help', 'open']).stdout).toBe(helps[commands.findIndex((c) => c.name === 'open')]);
+    expect(commandHelp('ls')).not.toContain('tobos pull');
     // Narrowed, a sub-command keeps the command's general rows: what --deck is, for one.
-    const move = run(['outline', 'move', '--help']).stdout;
+    const move = commandHelp('outline', 'move');
     expect(move).toContain('tobos outline <op> … [--deck <id>]');
     expect(move).not.toContain('tobos outline place');
+    // CLI entry point wiring: full help, per-command help, sub-command help, and unknown command.
+    expect(run(['--help']).stdout).toBe(HELP);
+    expect(run(['help']).stdout).toBe(HELP);
+    expect(run(['open', '--help']).stdout).toBe(commandHelp('open'));
+    expect(run(['help', 'open']).stdout).toBe(commandHelp('open'));
+    const search = run(['mail', 'search', '--help']).stdout;
+    expect(search).toBe(commandHelp('mail', 'search'));
+    expect(search).toContain('tobos mail search');
+    expect(search).not.toContain('tobos mail send');
     const unknown = run(['help', 'bogus']);
     expect(unknown.status).toBe(1);
     expect(unknown.stderr).toContain('Unknown command "bogus"');
-  }, 30_000);
+  });
 
   it('lists each drive with its folders, empty ones and their links too, then its decks; decks of no drive of theirs apart', async () => {
     const deck = (id: string, title: string, more: Record<string, unknown>) => ({
