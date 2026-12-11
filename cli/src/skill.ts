@@ -93,19 +93,48 @@ const ours = (dir: string) =>
  * of two CLIs updating at once, the second finds the folder replaced and drops its copy.
  */
 function write(dir: string, files: Files, version: string) {
-  const next = `${dir}.next-${process.pid}`;
+  const stamp = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  const next = `${dir}.next-${stamp}`;
+  const old = `${dir}.old-${stamp}`;
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(next, path)), { recursive: true });
     writeFileSync(join(next, path), text);
   }
   writeFileSync(join(next, 'VERSION'), `${version}\n`);
-  rmSync(dir, { recursive: true, force: true });
+  // Move the old copy aside before deleting it: rmSync on `dir` itself hits ENOTEMPTY when
+  // another CLI swaps its copy into `dir` meanwhile (TOB-622).
+  let moved = false;
+  try {
+    renameSync(dir, old);
+    moved = true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      rmSync(next, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  let replaced = false;
   try {
     renameSync(next, dir);
+    replaced = true;
   } catch (error) {
     rmSync(next, { recursive: true, force: true });
-    // Only another CLI's finished copy excuses a failed swap.
-    if (!existsSync(join(dir, 'VERSION'))) throw error;
+    // ENOTEMPTY / EEXIST means another CLI placed its finished copy at `dir` first; accept the
+    // lost race without probing `dir` (which a third writer could be swapping concurrently).
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOTEMPTY' || code === 'EEXIST' || existsSync(join(dir, 'VERSION'))) {
+      replaced = true;
+    } else {
+      if (moved) {
+        try {
+          renameSync(old, dir);
+          moved = false;
+        } catch {}
+      }
+      throw error;
+    }
+  } finally {
+    if (moved && replaced) rmSync(old, { recursive: true, force: true });
   }
 }
 

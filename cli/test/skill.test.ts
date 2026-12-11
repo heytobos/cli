@@ -1,9 +1,10 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
 } from 'node:fs';
@@ -161,6 +162,27 @@ describe('tobos skill', () => {
       expect(written).toMatchObject({ dir: join(agents, 'tobos-present'), action: 'installed' });
     } finally {
       chmodSync(claude, 0o700);
+    }
+  });
+
+  it('survives concurrent installs replacing an existing copy', async () => {
+    install({ skills: v1, version: '0.1.0' });
+    const run = () =>
+      new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+        const child = spawn('node', [main, 'skill', 'install', '--json'], {
+          env: { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, '.config') },
+        });
+        let stderr = '';
+        child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+        child.on('error', reject);
+        child.on('close', (code) => resolve({ code, stderr }));
+      });
+    const results = await Promise.all(Array.from({ length: 6 }, run));
+    for (const result of results) expect(result.code, result.stderr).toBe(0);
+    for (const root of [claude, agents]) {
+      expect(readdirSync(root).sort()).toEqual(['tobos-mail', 'tobos-present']);
+      for (const skill of ['tobos-present', 'tobos-mail'])
+        expect(read(join(root, skill), 'VERSION')).toBe('dev\n');
     }
   });
 
