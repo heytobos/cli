@@ -1,13 +1,13 @@
 /**
  * The window's one stream from the server (`config.events`): every link's pushes, to a show's
- * windows the room's `results` too, and to the presenter's view the speaker's `notes` and the
+ * windows the room's `results` too, and to the presenter's view the speaker's notes (`note-texts`) and the
  * `session` the room's answers go into. It opens with the first listener and closes with the last.
  */
 import { stream } from './stream.ts';
 
 type Listener = (data: string) => void;
 
-const TYPES = ['push', 'results', 'notes', 'session'] as const;
+const TYPES = ['push', 'results', 'note-texts', 'session'] as const;
 export type EventType = (typeof TYPES)[number];
 
 const listeners = new Map<EventType, Set<Listener>>(TYPES.map((type) => [type, new Set()]));

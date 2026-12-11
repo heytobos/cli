@@ -25,6 +25,11 @@ export interface ViewerConfig {
   live?: string;
   /** The projector's link, which the presenter's view opens it with. */
   projector?: string;
+  /**
+   * For someone who may edit the deck: where the presenter's view saves a scene's notes, and how
+   * long they may be.
+   */
+  notes?: { url: string; limit: number };
   /** A share link's page, for people outside the deck's account: never presented, never in sync. */
   shared?: {
     pdf?: string;

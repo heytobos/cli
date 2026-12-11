@@ -3,6 +3,7 @@
   import { divider } from '@tobos/site/divider';
   import AArrowDown from '@lucide/svelte/icons/a-arrow-down';
   import AArrowUp from '@lucide/svelte/icons/a-arrow-up';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import Keyboard from '@lucide/svelte/icons/keyboard';
   import Pause from '@lucide/svelte/icons/pause';
@@ -64,6 +65,7 @@
   import { audienceIn, openAudience } from './screens.ts';
   import SparklesOff from './SparklesOff.svelte';
   import { joinWindows, type BeatRef } from './windows.ts';
+  import { NotesWriter, paragraphs } from './notes.svelte.ts';
 
   let { config }: { config: ViewerConfig } = $props();
 
@@ -98,11 +100,21 @@
     return chapters.findIndex((c) => position.scene < (n += c.scenes.length));
   });
   const digits = $derived(String(scenes.length).length);
-  let notes = $state<Record<string, string[]>>({});
-  const notesHere = $derived.by(() => {
+  /** Each scene's notes, by its id, as the server has them. */
+  let notes = $state<Record<string, string>>({});
+  /** For someone who may edit the deck: what they type in the notes is saved. */
+  const writesTo = untrack(() => config.notes);
+  const writer = writesTo
+    ? new NotesWriter(writesTo.url, (scene, text) => {
+        notes = { ...notes, [scene]: text };
+      })
+    : undefined;
+  /** The scene's notes, as typed here before the server has them. */
+  const textHere = $derived.by(() => {
     const id = scenes[position.scene]?.id ?? '';
-    return Object.hasOwn(notes, id) ? notes[id]! : [];
+    return writer?.typed(id) ?? (Object.hasOwn(notes, id) ? notes[id]! : '');
   });
+  const notesHere = $derived(paragraphs(textHere));
   const activityHere = $derived(scenes[position.scene]?.activity);
   /** Answers in the session, to every poll: before Present, what is left from the last one. */
   const answeredAll = $derived(
@@ -297,6 +309,75 @@
   let notesAbove = $state(false);
   const sceneId = $derived(scenes[position.scene]?.id);
 
+  /** The notes being written, in a box in their place: the scene's they were opened on. */
+  let writing = $state<{ scene: string; text: string; limit: number } | null>(null);
+  let notesBox = $state<HTMLTextAreaElement>();
+  const writes = $derived(!!writer && !!sceneId);
+
+  /** The notes as a box, the caret at `caret` (where they were clicked), else at their end. */
+  async function write(caret?: number) {
+    if (!writer || !sceneId || writing) return;
+    // Up to the limit, or as long as they are already: a story made into notes may have been.
+    writing = { scene: sceneId, text: textHere, limit: Math.max(writesTo!.limit, textHere.length) };
+    await tick();
+    const at = caret ?? textHere.length;
+    notesBox?.focus();
+    notesBox?.setSelectionRange(at, at);
+  }
+
+  /** The box closes, what it holds saved. */
+  function written() {
+    if (!writing) return;
+    writing = null;
+    writer?.flush();
+  }
+
+  /**
+   * The box loses the focus: to the page, which closes it; to another window, as the audience's,
+   * which only saves it, and it has the focus again on coming back.
+   */
+  function boxLeft() {
+    if (document.hasFocus()) written();
+    else writer?.flush();
+  }
+
+  /** A click on the notes opens them to write, at the place clicked; not one that selected words. */
+  function clickedNotes(event: MouseEvent) {
+    if (!writes || event.button !== 0 || !getSelection()?.isCollapsed) return;
+    const point = caretAt(event.clientX, event.clientY);
+    const p = point?.node.parentElement?.closest<HTMLElement>('p[data-at]');
+    void write(p && point ? Number(p.dataset.at) + point.offset : undefined);
+  }
+
+  /** The text and offset under a point, in every browser. */
+  function caretAt(x: number, y: number): { node: Node; offset: number } | undefined {
+    if (document.caretPositionFromPoint) {
+      const at = document.caretPositionFromPoint(x, y);
+      return at ? { node: at.offsetNode, offset: at.offset } : undefined;
+    }
+    const range = document.caretRangeFromPoint?.(x, y);
+    return range ? { node: range.startContainer, offset: range.startOffset } : undefined;
+  }
+
+  /** In the box: Esc closes it; a clicker's PageDown and PageUp close it and step on as ever. */
+  function boxKey(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      notesBox?.blur();
+    } else if (event.key === 'PageDown' || event.key === 'PageUp') {
+      event.preventDefault();
+      notesBox?.blur();
+      // The speaker moving on: the list follows again, as for the same keys anywhere else.
+      heldUntil = 0;
+      move(moveOf(event.key === 'PageDown' ? 'next' : 'prev')!);
+    }
+  }
+
+  // Another scene closes the box, saving what it holds for the scene it was opened on.
+  $effect(() => {
+    if (sceneId !== untrack(() => writing?.scene)) untrack(written);
+  });
+
   function measureNotes() {
     const n = notesEl;
     if (!n) return;
@@ -326,6 +407,10 @@
     untrack(() => {
       if (notesEl) notesEl.scrollTop = 0;
     });
+  });
+  // Closed, the notes read as they were written.
+  $effect(() => {
+    if (!writing) void tick().then(measureNotes);
   });
   $effect(() => {
     void [notesHere, layout.notes, sized];
@@ -745,6 +830,8 @@
       else if (what === 'fullscreen') fullscreen();
     };
     window.addEventListener('keydown', onKey);
+    const leave = () => writer?.leave();
+    window.addEventListener('pagehide', leave);
     const closed = window.setInterval(() => {
       if (audience?.closed) audience = null;
       now = Date.now();
@@ -754,7 +841,7 @@
       config.live && config.events
         ? listen(
             config.events,
-            'notes',
+            'note-texts',
             (data) => (notes = JSON.parse(data)),
             () => {
               if (showing) report(refOf(position));
@@ -783,6 +870,7 @@
     );
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pagehide', leave);
       window.removeEventListener('message', onMessage);
       window.clearInterval(closed);
       window.clearTimeout(peekTimer);
@@ -1086,7 +1174,14 @@
           <div class="notes-head">
             <span class="cap">Notes</span>
             <span class="spacer"></span>
-            {#if notesBelow}
+            {#if writer?.problem}
+              <span class="problem" role="alert"
+                ><CircleAlert size={14} strokeWidth={2} aria-hidden="true" /><span
+                  {@attach tooltip({ kind: 'reveal', text: writer.problem })}>{writer.problem}</span
+                ></span
+              >
+            {/if}
+            {#if notesBelow && !writing}
               <span class="more-cue"
                 >▼ {notesBelow > 1 ? `${notesBelow} more` : 'more'} · Shift ↓</span
               >
@@ -1112,19 +1207,45 @@
               }}><AArrowUp size={16} strokeWidth={1.5} aria-hidden="true" /></button
             >
           </div>
-          <div
-            class="notes"
-            class:more={notesBelow > 0}
-            class:above={notesAbove}
-            style:font-size="{layout.notes}px"
-            aria-label="Speaker notes"
-            bind:this={notesEl}
-            onscroll={measureNotes}
-          >
-            {#each notesHere as note, i (i)}<p>{note}</p>{:else}<p class="none">
-                No notes for this scene.
-              </p>{/each}
-          </div>
+          {#if writing}
+            <textarea
+              class="notes"
+              style:font-size="{layout.notes}px"
+              aria-label="Speaker notes"
+              placeholder="Add notes"
+              bind:this={notesBox}
+              bind:value={writing.text}
+              maxlength={writing.limit}
+              oninput={() => writing && writer?.type(writing.scene, writing.text)}
+              onblur={boxLeft}
+              onkeydown={boxKey}></textarea>
+          {:else}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+            <div
+              class="notes"
+              class:writes
+              class:more={notesBelow > 0}
+              class:above={notesAbove}
+              style:font-size="{layout.notes}px"
+              aria-label={writes ? 'Speaker notes: click, or Enter, to write' : 'Speaker notes'}
+              tabindex={writes ? 0 : undefined}
+              bind:this={notesEl}
+              onscroll={measureNotes}
+              onclick={clickedNotes}
+              onkeydown={(event) => {
+                if (event.key === 'Enter' && event.target === event.currentTarget) {
+                  event.preventDefault();
+                  void write();
+                }
+              }}
+            >
+              {#each notesHere as note (note.at)}<p data-at={note.at}>{note.text}</p>{:else}<p
+                  class="none"
+                >
+                  {writes ? 'Add notes' : 'No notes for this scene.'}
+                </p>{/each}
+            </div>
+          {/if}
         </div>
       {/if}
     </section>
@@ -1486,6 +1607,56 @@
   }
   .notes p.none {
     color: var(--ink-2);
+  }
+  /* To whoever writes them, a blank line apart, as in the box they are written in. */
+  .notes.writes {
+    cursor: text;
+  }
+  .notes.writes p {
+    margin-bottom: 1lh;
+  }
+  /* One --s1 short of the column's end, for its ring, half that out and as wide, to show whole. */
+  textarea.notes {
+    display: block;
+    width: calc(100% - var(--s1));
+    margin-bottom: var(--s1);
+    padding: 0 0 1.2em;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: inherit;
+    line-height: 1.5;
+    resize: none;
+  }
+  /* The one ring, a little outside the words: while it shows, the keys type rather than step. */
+  textarea.notes:focus-visible,
+  textarea.notes:focus {
+    outline: var(--focus);
+    outline-offset: calc(var(--s1) / 2);
+  }
+  textarea.notes::placeholder {
+    color: var(--ink-2);
+  }
+  /* What went wrong, in the head, as the box under it fills the column: a mark in the danger red;
+     the words stay white, on one line, cut short where the column is narrow. */
+  .problem {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink);
+    font: 500 var(--text-label) / 1.3 var(--sans);
+    white-space: nowrap;
+  }
+  .problem :global(svg) {
+    flex: none;
+    color: var(--danger);
+  }
+  .problem span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .notes.more {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
