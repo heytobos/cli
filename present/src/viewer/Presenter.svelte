@@ -1304,7 +1304,9 @@
   .acts {
     justify-content: flex-end;
   }
+  /* The title gives way first: the presenter knows it, and not the room's count beside it. */
   header strong {
+    flex-shrink: 1000;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
