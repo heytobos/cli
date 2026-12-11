@@ -108,12 +108,12 @@ const CHANGESET_SCHEMA = {
 
 export const VERBS = {
   list: {
-    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow. Each with its title, the person’s level on it and whose it is, whether it is frozen (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for the person’s own, its folder. With a path, what that folder holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
+    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow. Each with its title, the person’s level on it and whose it is, whether it is frozen (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for one in a drive the person is in, that drive (`where`: `My drive in Personal`, `Sales in Acme`; `driveId`, its `id` in `drives`) and its folder there. And `drives`, those drives, each with every folder in it, empty ones too, and the folder’s share link (`shareLink`, or null while it is off). With a path, what that folder of the person’s My drive in Personal holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
     input: { properties: { path: { type: 'string', description: FOLDER_PATH } }, required: [] },
     cli: [
       {
         usage: 'tobos ls [/path]',
-        does: 'your decks, by id, with your level on each, whose it is and its folder; with a path, what that folder holds',
+        does: 'each of your drives: its folders, then its decks by id, with your level on each and whose it is; then decks shared with you; with a path, what that folder of your My drive in Personal holds',
       },
     ],
   },
@@ -141,12 +141,12 @@ export const VERBS = {
         does: 'the latest version into the copy, merged with your changes; a conflict is left between <<<<<<< and >>>>>>> to resolve',
       },
       {
-        usage: 'tobos outline',
-        does: 'the deck’s outline: its chapters and scenes in order, and the scene files it doesn’t place',
+        usage: 'tobos outline [--deck <id>]',
+        does: 'the deck’s outline: its chapters and scenes in order, and the scene files it doesn’t place; --deck: a deck’s by its id, from anywhere',
       },
       {
-        usage: 'tobos notes [scene]',
-        does: 'each scene’s speaker notes and caption, in the outline’s order, or one scene’s',
+        usage: 'tobos notes [scene] [--deck <id>]',
+        does: 'each scene’s speaker notes and caption, in the outline’s order, or one scene’s; --deck: a deck’s by its id, from anywhere',
       },
     ],
     chat: 'Without `paths`, lists its files with their sizes; with them, gives each file’s text, many in one call (a path ending in `/` reads every file under it). Reading media/ (`paths: ["media/"]`) shows its pictures, video and sound instead: each file’s name, type and size, when it was added and by whom, and contact sheets to see what they show, with the address of the deck’s page where the person drops files. With `since`, only the files added since that version. Paths of files in media/ show just those, one alone as large as the sheet.',
@@ -168,7 +168,7 @@ export const VERBS = {
       },
       {
         usage: 'tobos check [--types]',
-        does: 'the same, dry: the server’s check, nothing saved; --types adds TypeScript’s view, here',
+        does: 'the copy’s changes checked by the server, nothing saved; --types adds TypeScript’s view, here',
       },
       {
         usage: 'tobos check --follow <theme> [--version <rev>]',
@@ -179,11 +179,11 @@ export const VERBS = {
         does: 'the deck follows it, with the copy’s changes on top; an earlier --version goes back',
       },
       {
-        usage: 'tobos outline <op> …',
-        does: 'the outline changed at once, no push: place, move, hide, show, rename, remove, title, chapter (tobos help says each)',
+        usage: 'tobos outline <op> … [--deck <id>]',
+        does: 'the outline changed at once, no push: place, move, hide, show, rename, remove, title, chapter',
       },
       {
-        usage: 'tobos notes <scene> [--notes T] [--caption T]',
+        usage: 'tobos notes <scene> [--notes T] [--caption T] [--deck <id>]',
         does: 'a scene’s speaker notes or caption replaced at once, no push; - reads it from stdin, "" takes it out',
       },
     ],
@@ -231,7 +231,7 @@ export const VERBS = {
     cli: [
       {
         usage:
-          'tobos new "Title" [--theme <name>] [--workspace <name>] [--drive <name>] [--dir dir]',
+          'tobos new "Title" [--theme <name>] [--workspace <name>] [--drive <name>] [--dir dir] [--no-pull]',
         does: 'a deck that follows a theme (your default unless --theme), in the workspace you chose for new decks unless --workspace, in your My drive there unless --drive names a shared drive; pulled into ./<id> or dir (--no-pull: only made)',
       },
       {

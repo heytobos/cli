@@ -11,7 +11,7 @@ Tobos Present hosts the presentations you make for the person: a deck is a folde
 
 ## Get to the deck
 
-- `tobos ls` lists the decks the person can work on, by id. `tobos pull <id>` gets one; `tobos new "Title"` starts one and pulls it.
+- `tobos ls` lists each of the person's drives (`My drive in Personal`, `Sales in Acme`) with its folders and its decks, by id, each with its share link; then the decks shared with them. A folder's path (`tobos ls /path`, `mv`, `mkdir`) reaches only their My drive in Personal. `tobos pull <id>` gets one; `tobos new "Title"` starts one and pulls it.
 - A new deck follows a theme, which gives it its look: the person's default, their own Tobos standard, unless `--theme <name>` names another. `tobos ls` lists their themes apart from their decks; ask which when there are several. To start from a deck's own design, make a theme of it first: `tobos new "Name" --theme-from <id>`.
 - `tobos ls` also lists the folders shared with the person, by id. In one they may edit, `tobos new "Title" --folder <id>` makes the deck there: it is the folder's owner's, as everything in it is.
 - In a theme's copy, once a round of changes is done, ask the person once whether to publish it, with a one-line note of what changed ("New logo, and a warmer accent"): the owner of each deck that follows it is offered it, and updates when they choose. Their yes is the publish: `tobos push --publish "New logo, and a warmer accent"`. A version publishes once: a mistake is fixed by changing it and publishing that, the first note staying in what's offered.

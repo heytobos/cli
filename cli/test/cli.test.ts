@@ -271,6 +271,180 @@ describe('tobos', () => {
     }
   });
 
+  it('gives each command its own help, which names every option the command takes', async () => {
+    const cli = readFileSync(main, 'utf8');
+    const table = cli.slice(
+      cli.indexOf('const TABLE'),
+      cli.indexOf('\n};', cli.indexOf('const TABLE')),
+    );
+    // Each command's entry, from its name to the next's.
+    const commands = table
+      .split(/^(?=  \w+: \{)/m)
+      .slice(1)
+      .map((entry) => ({
+        name: /^  (\w+)/.exec(entry)![1]!,
+        // An option with a short name may go by it alone: `-m "what changed"`.
+        options: [...entry.matchAll(/^\s+'?([\w-]+)'?: \{ (type[^}]*)\}/gm)].map((o) => ({
+          long: o[1]!,
+          short: /short: '(\w)'/.exec(o[2]!)?.[1],
+        })),
+      }));
+    expect(commands.length).toBeGreaterThan(10);
+    const full = run(['--help']).stdout;
+    expect(run(['help']).stdout).toBe(full);
+    const helps = await Promise.all(
+      commands.map(({ name }) =>
+        promisify(execFile)('node', [main, name, '--help']).then((r) => r.stdout),
+      ),
+    );
+    // Refused, naming what to use instead; or going in the next release.
+    const unsaid = new Set(['mail --trash', 'mail --untrash', 'new --from']);
+    commands.forEach(({ name, options }, i) => {
+      const help = helps[i]!;
+      expect(help, name).not.toBe(full);
+      expect(help, name).toContain(`tobos ${name}`);
+      expect(help, name).toContain('`tobos --help` has every command');
+      const missing = options
+        .filter(
+          ({ long, short }) =>
+            !unsaid.has(`${name} --${long}`) &&
+            !help.includes(`--${long}`) &&
+            !(short && help.includes(`-${short} `)),
+        )
+        .map(({ long }) => long);
+      expect(missing, name).toEqual([]);
+    });
+    // Not another command's rows; a sub-command's alone where it names one.
+    expect(helps[commands.findIndex((c) => c.name === 'ls')]).not.toContain('tobos pull');
+    const search = run(['mail', 'search', '--help']).stdout;
+    expect(search).toContain('tobos mail search');
+    expect(search).not.toContain('tobos mail send');
+    expect(run(['help', 'open']).stdout).toBe(helps[commands.findIndex((c) => c.name === 'open')]);
+    // Narrowed, a sub-command keeps the command's general rows: what --deck is, for one.
+    const move = run(['outline', 'move', '--help']).stdout;
+    expect(move).toContain('tobos outline <op> … [--deck <id>]');
+    expect(move).not.toContain('tobos outline place');
+    const unknown = run(['help', 'bogus']);
+    expect(unknown.status).toBe(1);
+    expect(unknown.stderr).toContain('Unknown command "bogus"');
+  });
+
+  it('lists each drive with its folders, empty ones and their links too, then its decks; decks of no drive of theirs apart', async () => {
+    const deck = (id: string, title: string, more: Record<string, unknown>) => ({
+      id,
+      title,
+      role: 'owner',
+      rev: null,
+      url: `https://present.example/${id}`,
+      shareLink: null,
+      scenes: [],
+      ...more,
+    });
+    const listed = {
+      decks: [
+        deck('d1', 'Acme pitch', {
+          where: 'My drive in Personal',
+          driveId: 'p',
+          folder: '/Customers',
+        }),
+        deck('d2', 'Roadmap', {
+          where: 'Sales in Acme',
+          driveId: 's1',
+          folder: '/',
+          shareLink: 'https://present.example/s/abc',
+        }),
+        // In another workspace of the same name: its own drive, by its id.
+        deck('d4', 'Budget', { where: 'Sales in Acme', driveId: 's2', folder: '/' }),
+        deck('d3', 'Their talk', { role: 'editor', owner: 'bo@example.com' }),
+      ],
+      themes: [],
+      drives: [
+        {
+          id: 'p',
+          where: 'My drive in Personal',
+          workspace: 'Personal',
+          drive: 'My drive',
+          folders: [
+            { path: '/Customers', shareLink: 'https://present.example/f/xyz' },
+            { path: '/Talks', shareLink: null },
+          ],
+        },
+        { id: 'a', where: 'My drive in Acme', workspace: 'Acme', drive: 'My drive', folders: [] },
+        { id: 's1', where: 'Sales in Acme', workspace: 'Acme', drive: 'Sales', folders: [] },
+        { id: 's2', where: 'Sales in Acme', workspace: 'Acme', drive: 'Sales', folders: [] },
+      ],
+      sharedFolders: [],
+    };
+    let answer: unknown = listed;
+    const server = createServer((_, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(answer));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const ls = (...args: string[]) =>
+      promisify(execFile)('node', [main, 'ls', ...args], {
+        env: {
+          ...process.env,
+          HOME: config,
+          CLAUDE_CONFIG_DIR: '',
+          XDG_CONFIG_HOME: config,
+          TOBOS_SERVER: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+          TOBOS_TOKEN: 'tobos_test',
+        },
+      }).then((r) => r.stdout);
+    try {
+      expect(await ls()).toBe(
+        [
+          'My drive in Personal',
+          '/Customers/',
+          '      share link, for people without an account: https://present.example/f/xyz',
+          '/Talks/',
+          '      share link: off (the person turns it on under the folder’s Share, in Tobos)',
+          'd1  /Customers/Acme pitch',
+          '      share link: off (the person turns it on under Share, on the deck’s page)',
+          '',
+          'My drive in Acme',
+          'No decks or folders yet.',
+          '',
+          'Sales in Acme',
+          'd2  Roadmap',
+          '      share link, for people without an account: https://present.example/s/abc',
+          '',
+          'Sales in Acme',
+          'd4  Budget',
+          '      share link: off (the person turns it on under Share, on the deck’s page)',
+          '',
+          'Decks shared with you',
+          'd3  Their talk  (bo@example.com’s, you edit)',
+          '      share link: off (the person turns it on under Share, on the deck’s page)',
+          '',
+        ].join('\n'),
+      );
+      expect(JSON.parse(await ls('--json'))).toEqual(listed);
+      // No decks: said, and the folders still listed.
+      answer = { ...listed, decks: [], drives: listed.drives.slice(0, 1) };
+      expect(await ls()).toBe(
+        [
+          'No decks yet. `tobos new "Title"` starts one.',
+          '',
+          'My drive in Personal',
+          '/Customers/',
+          '      share link, for people without an account: https://present.example/f/xyz',
+          '/Talks/',
+          '      share link: off (the person turns it on under the folder’s Share, in Tobos)',
+          '',
+        ].join('\n'),
+      );
+      // An older server, with no drives: the decks as before.
+      answer = { decks: [deck('d1', 'Acme pitch', { folder: '/Customers' })] };
+      expect(await ls()).toBe(
+        'd1  /Customers/Acme pitch\n      share link: off (the person turns it on under Share, on the deck’s page)\n',
+      );
+    } finally {
+      server.close();
+    }
+  });
+
   it("does without a config file it can't read when the environment names the server and token", () => {
     const broken = mkdtempSync(join(tmpdir(), 'tobos-cli-'));
     mkdirSync(join(broken, 'tobos', 'config.json'), { recursive: true });

@@ -57,7 +57,7 @@ interface DeckInfo {
   viewOnly?: boolean;
   /** Made by `new` where the plan kept no more editable: the deck that is frozen now. */
   madeViewOnly?: { id: string; title: string; note: string };
-  /** Its folder's path from the root: of the person's own decks only. */
+  /** Its folder's path from the root, in the drive `where` names: of decks in the person's drives. */
   folder?: string;
   rev: string | null;
   url: string;
@@ -67,8 +67,13 @@ interface DeckInfo {
   outline?: Outline;
   theme?: boolean;
   warning?: string;
-  /** Where a new deck landed, as the person's drive names it: `My drive in Acme`. */
+  /**
+   * The drive it is in, of the person's: `My drive in Acme`, `Sales in Acme`; for `new`, with who
+   * reaches it there.
+   */
   where?: string;
+  /** In `ls`, the id of the drive `where` names, of `drives`. */
+  driveId?: string;
   /** Made by `new --theme-from`: the deck that follows the new theme now. */
   followed?: string;
 }
@@ -260,6 +265,22 @@ function linkLine(shareLink: string | null | undefined): string {
 
 const inFolder = (path: string) => (path === '/' ? '' : `${path}/`);
 
+/** A drive the person is in, with every folder in it, as `ls` lists it. */
+interface ListedDrive {
+  /** Not from a server before it: there, decks go by `where`. */
+  id?: string;
+  where: string;
+  workspace: string;
+  drive: string;
+  folders: { path: string; shareLink: string | null }[];
+}
+
+/** A folder's link as `ls` says it, in a deck's words, or that it is off. */
+const folderLinkLine = (shareLink: string | null) =>
+  shareLink
+    ? linkLine(shareLink)
+    : '\n      share link: off (the person turns it on under the folder’s Share, in Tobos)';
+
 type Entry =
   | { kind: 'folder'; name: string; path: string }
   | { kind: 'deck'; id: string; title: string; shortcut?: true; owner?: string };
@@ -287,17 +308,41 @@ export async function ls(out: Output, args: Args) {
   const {
     decks,
     themes = [],
+    drives,
     sharedFolders = [],
-  } = await api<{ decks: DeckInfo[]; themes?: DeckInfo[]; sharedFolders?: SharedFolder[] }>(
-    '/api/decks',
-  );
+  } = await api<{
+    decks: DeckInfo[];
+    themes?: DeckInfo[];
+    /** Not from an older server, whose decks have no `where`: listed as before, then. */
+    drives?: ListedDrive[];
+    sharedFolders?: SharedFolder[];
+  }>('/api/decks');
   const line = (d: DeckInfo) =>
     `${d.id}  ${inFolder(d.folder ?? '/')}${d.title}${aboutDeck(d)}${linkLine(d.shareLink)}`;
-  out.result({ decks, themes, sharedFolders }, () =>
+  // Each drive with its folders, then its decks, an empty one said; decks of no drive of the
+  // person's apart, under a heading only when there are some.
+  // By the drive's id, as two workspaces may share a name.
+  const inDrive = (d: DeckInfo, drive: ListedDrive) =>
+    drive.id ? d.driveId === drive.id : d.where === drive.where;
+  const shared = decks.filter((d) => !drives?.some((drive) => inDrive(d, drive)));
+  const grouped = drives
+    ? [
+        ...drives.map((drive) => {
+          const lines = [
+            ...drive.folders.map((f) => `${f.path}/${folderLinkLine(f.shareLink)}`),
+            ...decks.filter((d) => inDrive(d, drive)).map(line),
+          ];
+          return `${drive.where}\n${lines.length ? lines.join('\n') : 'No decks or folders yet.'}`;
+        }),
+        ...(shared.length ? [`Decks shared with you\n${shared.map(line).join('\n')}`] : []),
+      ].join('\n\n')
+    : decks.map(line).join('\n');
+  out.result({ decks, themes, ...(drives && { drives }), sharedFolders }, () =>
     [
       decks.length === 0
-        ? 'No decks yet. `tobos new "Title"` starts one.'
-        : decks.map(line).join('\n'),
+        ? `No decks yet. \`tobos new "Title"\` starts one.${grouped ? '\n' : ''}`
+        : '',
+      grouped,
       themes.length
         ? `\nThemes (\`tobos new "Title" --theme <name>\` starts a deck that follows one)\n${themes.map((d) => `${d.id}  ${d.title}${aboutDeck({ ...d, theme: true })}`).join('\n')}`
         : '',
