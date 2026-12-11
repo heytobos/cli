@@ -201,7 +201,7 @@ describe('the skills', () => {
     help = spawnSync('node', [main, '--help'], { encoding: 'utf8' }).stdout;
   });
 
-  it('leave the commands to `tobos --help`, which names every one the CLI takes', () => {
+  it('name only commands the CLI takes, and leave every option to `tobos --help`', () => {
     const cli = readFileSync(main, 'utf8');
     const table = cli.slice(
       cli.indexOf('const TABLE'),
@@ -210,7 +210,12 @@ describe('the skills', () => {
     const commands = [...table.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]!);
     expect(commands.length).toBeGreaterThan(10);
     expect(commands.filter((command) => !help.includes(`tobos ${command}`))).toEqual([]);
-    expect(read(join(pack, 'tobos-present'))).toContain('`tobos --help` lists every command');
+    const present = read(join(pack, 'tobos-present'));
+    expect(present).toContain('`tobos <command> --help` has every option');
+    // The commands it lists in brief are the CLI's.
+    const named = [...present.matchAll(/^tobos (\w+)/gm)].map((m) => m[1]!);
+    expect(named.length).toBeGreaterThan(10);
+    expect(named.filter((command) => !commands.includes(command))).toEqual([]);
     expect(read(join(pack, 'tobos-mail'))).toContain('`tobos --help` lists its commands');
   });
 

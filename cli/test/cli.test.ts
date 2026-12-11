@@ -124,6 +124,130 @@ describe('tobos', () => {
     }
   });
 
+  it('asks a move to another drive with --dry, printing the question the web asks, and moves between a workspace’s drives with --from', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const paths: string[] = [];
+    const server = createServer((request, response) => {
+      let text = '';
+      request.on('data', (chunk) => (text += chunk));
+      request.on('end', () => {
+        const body = JSON.parse(text) as Record<string, unknown>;
+        bodies.push(body);
+        paths.push(request.url!);
+        // A server from before --dry and --from: its page for an address it hasn't.
+        if (body.workspace === 'Old') {
+          response.writeHead(404, { 'content-type': 'text/html' });
+          response.end('<!doctype html><title>Not Found</title>');
+          return;
+        }
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify(
+            body.dry
+              ? {
+                  dry: true,
+                  to: 'General in Acme: its 3 other members reach it',
+                  decks: ['d1'],
+                  seats: [{ email: 'kit@example.com', seat: 'given' }],
+                  question: {
+                    title: 'Move “Pitch” to Acme / General?',
+                    lines: ['It stays in Acme: it can’t be moved back to Personal.'],
+                    action: 'Hand over to Acme',
+                  },
+                  drives: ['Sales'],
+                }
+              : {
+                  to: 'General in Acme: its 3 other members reach it',
+                  decks: ['d1'],
+                  seats: [],
+                  unshared: 0,
+                  shortcutsDropped: 0,
+                  themeKept: false,
+                },
+          ),
+        );
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const tobos = (args: string[]) =>
+      promisify(execFile)('node', [main, ...args], {
+        env: {
+          ...process.env,
+          HOME: config,
+          CLAUDE_CONFIG_DIR: '',
+          XDG_CONFIG_HOME: config,
+          TOBOS_SERVER: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+          TOBOS_TOKEN: 'tobos_test',
+        },
+      });
+    try {
+      const dry = await tobos([
+        'mv',
+        'Pitch',
+        '--workspace',
+        'Acme',
+        '--drive',
+        'General',
+        '--dry',
+      ]);
+      expect(dry.stdout).toBe(
+        [
+          'Move “Pitch” to Acme / General?',
+          '- It stays in Acme: it can’t be moved back to Personal.',
+          'Its other shared drives you add decks to (--drive <name>): Sales.',
+          'Nothing moved. Once the person says yes, run it again without --dry, with --seat kit@example.com.',
+          '',
+        ].join('\n'),
+      );
+      expect(bodies.at(-1)).toMatchObject({ decks: ['Pitch'], workspace: 'Acme', dry: true });
+
+      const between = await tobos([
+        'mv',
+        'Pitch',
+        '/Clients',
+        '--workspace',
+        'Acme',
+        '--from',
+        'My drive',
+        '--drive',
+        'General',
+      ]);
+      expect(bodies.at(-1)).toEqual({
+        decks: ['Pitch'],
+        folders: ['/Clients'],
+        workspace: 'Acme',
+        drive: 'General',
+        from: 'My drive',
+        seats: [],
+      });
+      expect(between.stdout).toBe(
+        'Moved 2 items (1 deck) to General in Acme: its 3 other members reach it.\n',
+      );
+      // Both go where a server from before them has no address; a handover alone, as before.
+      await tobos(['mv', 'Pitch', '--workspace', 'Acme']);
+      expect(paths).toEqual(['/api/drive/move/drive', '/api/drive/move/drive', '/api/drive/move']);
+      const old = await tobos(['mv', 'Pitch', '--workspace', 'Old', '--dry', '--json']).catch(
+        (error: { code: number; stdout: string }) => error,
+      );
+      expect('code' in old && old.code).toBe(1);
+      expect(JSON.parse(old.stdout).error).toBe(
+        "This Tobos server can't do --from or --dry yet: nothing moved. Try again once it updates.",
+      );
+    } finally {
+      server.close();
+    }
+    // Neither goes without --workspace, nor --seat with --from, and nothing is sent.
+    for (const args of [
+      ['mv', 'Pitch', '/Elsewhere', '--dry'],
+      ['mv', 'Pitch', '/Elsewhere', '--from', 'General'],
+      ['mv', 'Pitch', '--workspace', 'Acme', '--from', 'General', '--seat', 'kit@example.com'],
+    ]) {
+      const refused = run([...args, '--json']);
+      expect(refused.status, args.join(' ')).toBe(1);
+      expect(JSON.parse(refused.stdout).error, args.join(' ')).toMatch(/--workspace|--seat goes/);
+    }
+  });
+
   it('says when the server names a newer CLI: once on stderr, or in the --json result', async () => {
     const server = createServer((_, response) => {
       response.writeHead(200, { 'content-type': 'application/json', 'tobos-latest-cli': '0.2.0' });
@@ -271,6 +395,7 @@ describe('tobos', () => {
     }
   });
 
+  // A node started per command, all at once: on a two-core runner that takes more than 5 s (TOB-658).
   it('gives each command its own help, which names every option the command takes', async () => {
     const cli = readFileSync(main, 'utf8');
     const table = cli.slice(
@@ -327,7 +452,7 @@ describe('tobos', () => {
     const unknown = run(['help', 'bogus']);
     expect(unknown.status).toBe(1);
     expect(unknown.stderr).toContain('Unknown command "bogus"');
-  });
+  }, 30_000);
 
   it('lists each drive with its folders, empty ones and their links too, then its decks; decks of no drive of theirs apart', async () => {
     const deck = (id: string, title: string, more: Record<string, unknown>) => ({
