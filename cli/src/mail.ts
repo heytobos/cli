@@ -79,12 +79,18 @@ function draftText(args: Args): string {
 const COMMANDS: Record<string, (out: Output, args: Args, rest: string[]) => Promise<void>> = {
   async inboxes(out) {
     const answer = await call<{
-      inboxes: { address: string; paused?: boolean }[];
+      inboxes: { address: string; paused?: boolean; reconnect?: boolean }[];
       connect: string;
     }>('inboxes', {});
+    const said = (i: (typeof answer.inboxes)[number]) =>
+      `${i.paused ? '  (paused)' : ''}${
+        i.reconnect
+          ? `  (Google ended Tobos’s access: the person connects it again at ${answer.connect})`
+          : ''
+      }`;
     out.result(answer, () =>
       answer.inboxes.length
-        ? answer.inboxes.map((i) => `${i.address}${i.paused ? '  (paused)' : ''}`).join('\n')
+        ? answer.inboxes.map((i) => `${i.address}${said(i)}`).join('\n')
         : `No inbox is connected: the person connects one at ${answer.connect}`,
     );
   },
