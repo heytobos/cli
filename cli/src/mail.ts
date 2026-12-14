@@ -76,6 +76,14 @@ function draftText(args: Args): string {
   return readFileSync(0, 'utf8');
 }
 
+/** An IMAP inbox's messages moved to another folder have new ids there: each, old to new. */
+const movedTo = (ids: Record<string, string> | undefined) =>
+  ids && Object.keys(ids).length
+    ? `\nTheir ids now: ${Object.entries(ids)
+        .map(([was, now]) => `${was} → ${now}`)
+        .join(', ')}`
+    : '';
+
 const COMMANDS: Record<string, (out: Output, args: Args, rest: string[]) => Promise<void>> = {
   async inboxes(out) {
     const answer = await call<{
@@ -167,26 +175,31 @@ const COMMANDS: Record<string, (out: Output, args: Args, rest: string[]) => Prom
       throw new CliError(
         `The trash is a command of its own: tobos mail trash ${rest.join(' ')}${values.untrash ? ' --restore' : ''}`,
       );
-    const answer = await call('sort', {
+    const answer = await call<{ ids?: Record<string, string> }>('sort', {
       messages: rest,
       ...(add.length ? { add } : {}),
       ...(remove.length ? { remove } : {}),
       ...inboxOf(args),
     });
-    out.result(answer, () => `Sorted ${rest.length} message${rest.length === 1 ? '' : 's'}.`);
+    out.result(
+      answer,
+      () => `Sorted ${rest.length} message${rest.length === 1 ? '' : 's'}.${movedTo(answer.ids)}`,
+    );
   },
 
   async trash(out, args, rest) {
     if (rest.length === 0) throw new CliError('Name the messages to move, by their ids.');
     const restore = args.values.restore === true;
-    const answer = await call('trash', {
+    const answer = await call<{ ids?: Record<string, string> }>('trash', {
       messages: rest,
       ...(restore ? { restore } : {}),
       ...inboxOf(args),
     });
     const n = `${rest.length} message${rest.length === 1 ? '' : 's'}`;
-    out.result(answer, () =>
-      restore ? `Brought ${n} out of the trash.` : `Moved ${n} to the trash.`,
+    out.result(
+      answer,
+      () =>
+        `${restore ? `Brought ${n} out of the trash.` : `Moved ${n} to the trash.`}${movedTo(answer.ids)}`,
     );
   },
 

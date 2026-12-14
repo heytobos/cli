@@ -90,7 +90,7 @@ never kept; a message by its id as search gives it; --inbox <address> where they
       row('tobos mail inboxes', 'the inboxes the person connected, on Mail’s page'),
       row(
         'tobos mail search [query] [--label L] [--max 25] [--page P]',
-        'messages, newest first: headers and a preview; query is Gmail’s search, from:ada is:unread, which an Outlook inbox takes as near as it can; --page: the next page, as the last one named it',
+        'messages, newest first: headers and a preview; query is Gmail’s search, from:ada is:unread, which an Outlook or IMAP inbox takes as near as it can; --page: the next page, as the last one named it',
       ),
       row(
         'tobos mail read <id> | --thread <id> | --draft <id>',
@@ -99,11 +99,11 @@ never kept; a message by its id as search gives it; --inbox <address> where they
       row('tobos mail labels', 'the labels sort adds and removes'),
       row(
         'tobos mail sort <id>… [--archive] [--read] [--unread] [--star] [--add L] [--remove L]',
-        'label, archive, mark read',
+        'label, archive, mark read; an IMAP inbox’s message moved to a folder has a new id, which it prints',
       ),
       row(
         'tobos mail trash <id>… [--restore]',
-        'to the trash, where Gmail deletes it after 30 days (Outlook: Deleted Items); --restore: back out of it',
+        'to the trash, where Gmail deletes it after 30 days (Outlook: Deleted Items); --restore: back out of it, by the id it printed for an IMAP inbox',
       ),
       row('tobos mail drafts', 'the drafts, with their ids'),
       row(
