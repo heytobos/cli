@@ -396,6 +396,95 @@ describe('tobos', () => {
     }
   });
 
+  it('keeps a login that works, asking for no other; one that replaces a token ends it, on this server and on the last (TOB-662)', async () => {
+    /** The tokens the server takes, and what it is asked. */
+    const live = new Set(['tobos_old']);
+    const asked: string[] = [];
+    const server = createServer((request, response) => {
+      const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+      asked.push(`${request.method} ${request.url} ${token}`.trim());
+      response.setHeader('content-type', 'application/json');
+      const answer = (status: number, body: unknown) => {
+        response.statusCode = status;
+        response.end(JSON.stringify(body));
+      };
+      if (request.url === '/oauth/device')
+        return answer(200, {
+          device_code: 'tobos_device_y',
+          user_code: 'BCDF-GHJK',
+          verification_uri_complete: `${origin}/connect?code=BCDF-GHJK`,
+          expires_in: 600,
+          interval: 0,
+        });
+      if (request.url === '/oauth/token') {
+        live.add('tobos_new');
+        return answer(200, { access_token: 'tobos_new', token_type: 'Bearer' });
+      }
+      if (!live.has(token)) return answer(401, { error: 'Log in again.' });
+      if (request.url === '/api/logout') {
+        live.delete(token);
+        return answer(200, { revoked: true });
+      }
+      return answer(200, { email: 'ada@example.com' });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const home = mkdtempSync(join(tmpdir(), 'tobos-cli-'));
+    mkdirSync(join(home, 'tobos'));
+    writeFileSync(
+      join(home, 'tobos/config.json'),
+      JSON.stringify({ server: origin, token: 'tobos_old', email: 'ada@example.com' }),
+    );
+    const login = (...args: string[]) =>
+      new Promise<{ status: number; json: Record<string, unknown> }>((done) =>
+        execFile(
+          'node',
+          [main, 'login', ...args, '--json'],
+          {
+            env: {
+              ...process.env,
+              XDG_CONFIG_HOME: home,
+              TOBOS_SERVER: args.includes('--server') ? '' : origin,
+              TOBOS_TOKEN: '',
+              TOBOS_NO_BROWSER: '1',
+            },
+          },
+          (error, stdout) =>
+            done({ status: error ? Number(error.code) : 0, json: JSON.parse(stdout) }),
+        ),
+      );
+    const stored = () => JSON.parse(readFileSync(join(home, 'tobos/config.json'), 'utf8'));
+    try {
+      // Its token works: it says so, and asks the person nothing.
+      expect(await login()).toEqual({
+        status: 0,
+        json: { email: 'ada@example.com', server: origin, already: true },
+      });
+      expect(asked).toEqual([`GET /api/me tobos_old`]);
+      // Its token doesn't work there: an address to approve, then, approved, the new token. The
+      // old one is ended there too, in case only the asking failed.
+      live.delete('tobos_old');
+      expect((await login()).status).toBe(3);
+      expect(stored()).toMatchObject({ token: 'tobos_old' });
+      asked.length = 0;
+      expect((await login()).status).toBe(0);
+      expect(stored()).toMatchObject({ token: 'tobos_new' });
+      expect(asked.slice(-2)).toEqual(['POST /api/logout tobos_old', 'GET /api/me tobos_new']);
+      expect(live).toEqual(new Set(['tobos_new']));
+      // A server that can't be reached changes nothing: the token stays, and works.
+      expect((await login('--server', 'http://127.0.0.1:9')).status).toBe(1);
+      expect(stored()).toMatchObject({ server: origin, token: 'tobos_new' });
+      expect(live).toEqual(new Set(['tobos_new']));
+      // A login to another server drops this one's token, and ends it here.
+      const other = origin.replace('127.0.0.1', 'localhost');
+      expect((await login('--server', other)).status).toBe(3);
+      expect(stored()).not.toHaveProperty('token');
+      expect(live).toEqual(new Set());
+    } finally {
+      server.close();
+    }
+  });
+
   it('gives each command its own help, which names every option the command takes', () => {
     const cli = readFileSync(main, 'utf8');
     const table = cli.slice(

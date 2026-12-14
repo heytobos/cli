@@ -5,7 +5,7 @@ import type { Problem } from '@tobos/deck';
 import { formatProblems } from '@tobos/deck/format-problems';
 import { versionName } from '@tobos/deck/version-name';
 import { api, failure, request, VERSION } from './api.ts';
-import { forget, save, settings } from './config.ts';
+import { forget, save, settings, storedLogin } from './config.ts';
 import {
   baseOfClone,
   changesOf,
@@ -113,6 +113,21 @@ export async function login(out: Output, args: Args) {
   const server = ((args.values.server as string) || settings().server).replace(/\/$/, '');
   const kept = settings().device;
   const ref = typeof args.values.ref === 'string' && args.values.ref ? args.values.ref : undefined;
+  // A login to this server that still works stays: another approval would be another grant, and
+  // Connections would list this machine twice (TOB-662).
+  const held = storedLogin();
+  const before = held.server === server ? held.token : undefined;
+  const working = before && (await emailOf(server, before));
+  if (working) {
+    if (kept) save({ device: undefined });
+    out.result({ email: working, server, already: true }, () =>
+      [
+        `Logged in as ${working} already.`,
+        'To log in as someone else, run `tobos logout` first.',
+      ].join(' '),
+    );
+    return;
+  }
   let device =
     kept && kept.server === server && Date.parse(kept.expires) > Date.now() ? kept : undefined;
   // A ref given only to the login that waits goes with its polls too.
@@ -134,6 +149,9 @@ export async function login(out: Output, args: Args) {
       ...(ref ? { ref } : {}),
     };
     save({ server, device });
+    // A login to another server dropped the token held for the last, once this one answered: no
+    // one can use it now, so it ends on its server too.
+    if (held.token && held.server !== server) await revoke(held.server, held.token);
     opened = await openUrl(device.url);
     if (!opened) {
       out.result(
@@ -158,9 +176,30 @@ export async function login(out: Output, args: Args) {
     return;
   }
   save({ server, token, device: undefined });
-  const me = await api<{ email: string }>('/api/me', { server });
+  // The token this one replaces, which nothing here holds any more, ends on the server.
+  if (before && before !== token) await revoke(server, before);
+  const me = await api<{ email: string }>('/api/me', { server, token });
   save({ email: me.email });
   out.result({ email: me.email, server }, () => `Logged in as ${me.email}.`);
+}
+
+/** Whose `token` is at `server`, or undefined where it doesn't work there, or can't be asked. */
+async function emailOf(server: string, token: string): Promise<string | undefined> {
+  try {
+    const me = await api<{ email?: string }>('/api/me', { server, token, timeoutMs: 10_000 });
+    return me.email || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** End `token` at `server`, as `tobos logout` does: best effort, as it may have ended already. */
+async function revoke(server: string, token: string) {
+  try {
+    await api('/api/logout', { method: 'POST', body: {}, server, token, timeoutMs: 10_000 });
+  } catch {
+    // Ended already, or the server out of reach: it ends by itself once long unused.
+  }
 }
 
 /**

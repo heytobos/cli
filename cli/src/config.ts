@@ -73,6 +73,12 @@ export function save(update: Stored) {
   write({ ...kept, ...update });
 }
 
+/** The server and token the file holds: a login's own, which TOBOS_SERVER and TOBOS_TOKEN aren't. */
+export function storedLogin(): { server: string; token?: string } {
+  const stored = read();
+  return { server: (stored.server || DEFAULT_SERVER).replace(/\/$/, ''), token: stored.token };
+}
+
 export function forget() {
   write({ server: read().server });
 }

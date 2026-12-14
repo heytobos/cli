@@ -27,6 +27,8 @@ export interface ApiOptions {
   mail?: boolean;
   /** Past this, the request fails as an unreachable server does. */
   timeoutMs?: number;
+  /** This token, sent to `server` only, rather than the one logged in: a login's old or new one. */
+  token?: string;
 }
 
 export async function api<T = Record<string, unknown>>(
@@ -62,8 +64,11 @@ export function failure(response: Response, data: unknown, prefix = ''): CliErro
 }
 
 export async function request(path: string, options: ApiOptions = {}): Promise<Response> {
-  const { server, token } = settings();
-  const target = options.server ?? server;
+  const logged = settings();
+  const target = options.server ?? logged.server;
+  // A token given goes to the server it was given with, and is checked against no other.
+  const server = options.token ? target : logged.server;
+  const token = options.token ?? logged.token;
   const headers: Record<string, string> = {
     'user-agent': `tobos/${VERSION}`,
     accept: 'application/json',
