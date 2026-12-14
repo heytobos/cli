@@ -17,14 +17,15 @@ Tobos Mail opens the inboxes the person connected to it to you, read live from t
 
 ## Sorting
 
-- `sort` labels, archives and marks read, and all of it can be undone the same way. The trash is `trash`'s: a message stays there 30 days, and `trash --restore` brings it back.
+- `sort` labels, archives and marks read, and all of it can be undone the same way. The trash is `trash`'s: in Gmail a message stays there 30 days, and `trash --restore` brings it back.
 - It adds the labels the inbox has, as `labels` lists them. A new label is the person's to make, in their mail app.
+- An Outlook inbox (`inboxes` says `microsoft`) has folders where Gmail has labels: `labels` lists them with `UNREAD` and `STARRED` (Outlook's flag). A message is in one folder, so adding a folder's label moves it there, and `trash --restore` brings it back to the Inbox. Its search takes Gmail's words as near as Outlook can: words, `from:`, `to:`, `subject:`, `is:unread`, `is:starred`, `has:attachment`, `in:`, dates.
 - Before you sort more than a handful of messages, show the person what you mean to do, and do it once they say yes. Note the ids you moved, so it can be taken back.
 
 ## Drafts and sending
 
 - A draft is plain text in the inbox's Drafts, where the person sees it in their own mail app too. `discard` deletes the drafts you wrote, and others when the person asks.
-- **Sending is the person's click.** `tobos mail send <draft>` asks: the draft waits in their Outbox on Tobos Mail's page, and goes from their address when they press Send there, as the draft is then, with whatever they changed. Give them the link it answers with, in a line, and say it waits for their Send. It counts as sent once they say they sent it.
+- **Sending is the person's click.** `tobos mail send <draft>` asks: the draft waits in their Outbox on Tobos Mail's page, and goes from their address when they press Send there, as the draft is then, with whatever they changed. Give them the link it answers with, in a line, and say it waits for their Send. It counts as sent once they say they sent it. From a personal Outlook address (outlook.com, hotmail, live; `send` answers `sendsIn: Outlook`), they read it there and send it from Outlook, as Microsoft doesn't deliver what apps send for those: say so.
 - A draft that waits 7 days lapses, unsent, and one deleted from their Drafts waits no more. Ask to send it again only when the person says it should still go.
 
 ## What stays the person's

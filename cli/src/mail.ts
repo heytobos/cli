@@ -234,11 +234,14 @@ const COMMANDS: Record<string, (out: Output, args: Args, rest: string[]) => Prom
 
   async send(out, args, rest) {
     if (!rest[0]) throw new CliError('Name the draft to send.');
-    const answer = await call<{ approve: string }>('send', { draft: rest[0], ...inboxOf(args) });
-    out.result(
-      answer,
-      () =>
-        `Asked to send ${rest[0]}: it waits for the person’s Send at ${answer.approve}. Tell them.`,
+    const answer = await call<{ approve: string; sendsIn?: string }>('send', {
+      draft: rest[0],
+      ...inboxOf(args),
+    });
+    out.result(answer, () =>
+      answer.sendsIn
+        ? `Asked to send ${rest[0]}: the person reads it at ${answer.approve} and sends it from ${answer.sendsIn}, as Microsoft doesn’t deliver what apps send for a personal address. Tell them.`
+        : `Asked to send ${rest[0]}: it waits for the person’s Send at ${answer.approve}. Tell them.`,
     );
   },
 };
