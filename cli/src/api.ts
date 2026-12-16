@@ -1,4 +1,5 @@
 import { settings } from './config.ts';
+import { ready, retry, unreachable } from './network.ts';
 import { ASK_THE_PERSON, CliError, EXIT, offerUpdate } from './out.ts';
 
 declare const TOBOS_VERSION: string;
@@ -99,19 +100,29 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
     body = JSON.stringify(options.body);
   }
   const url = `${target}${path}`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
+  // One deadline for the request, a second try included.
+  const signal = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;
+  const send = () =>
+    fetch(url, {
       method: options.method ?? (body ? 'POST' : 'GET'),
       headers,
       body,
       duplex: 'half',
-      ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
+      ...(signal ? { signal } : {}),
     } as RequestInit);
+  let response: Response;
+  try {
+    await ready();
+    response = await send();
   } catch (error) {
-    throw new CliError(
-      `Can't reach ${target}: ${(error as Error).cause ?? (error as Error).message}`,
-    );
+    // A certificate Node doesn't know, the computer may: once more, trusting it. A stream sent
+    // once can't be sent again; the next request goes so.
+    try {
+      if (!(body instanceof ReadableStream) && (await retry(error))) response = await send();
+      else throw error;
+    } catch (again) {
+      throw new CliError(unreachable(target, again));
+    }
   }
   // The server names the latest CLI on every response: the one place people learn of a new one.
   const latest = response.headers.get('tobos-latest-cli');
