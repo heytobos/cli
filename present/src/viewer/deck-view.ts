@@ -17,8 +17,6 @@ import { Player } from './player.svelte.ts';
 import { settled } from './ready.ts';
 import { introduceAudience } from './screens.ts';
 import { joinWindows, type BeatRef } from './windows.ts';
-import { shareBar } from './share-bar.ts';
-import { captions } from './captions.ts';
 import { onSwipe, onTap } from './taps.ts';
 
 /**
@@ -52,7 +50,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
 
   let sync: ReturnType<typeof joinWindows> | null = null;
   let caption: { moved: () => void } | undefined;
-  let bar: ReturnType<typeof shareBar> | undefined;
+  let bar: { moved: () => void } | undefined;
   let currentRev = config.rev;
   const embedded = window.parent !== window;
   // Embedded, the stage has no black bars: the box around it is 16:9 already, and the sub-pixel
@@ -63,6 +61,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     mountAhead: !render,
     skeleton: !render,
     still: render,
+    bundle: config.bundle,
     onMove: (position) => {
       caption?.moved();
       bar?.moved();
@@ -168,6 +167,11 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     if (what && ownerOf(what) === 'slides') run(what);
     if (data?.type === 'tobos:animate') player.stage.animate(Boolean(data.on));
     if (data?.type === 'tobos:arranging') arranging = Boolean(data.on);
+    if (data?.type === 'tobos:hello' && embedded && player.hash)
+      window.parent.postMessage(
+        { type: 'tobos:position', hash: player.hash, rev: currentRev },
+        '*',
+      );
   });
 
   window.addEventListener('keydown', (event) => {
@@ -245,21 +249,28 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   // fullscreen, or sound, wants.
   onSwipe(root, (delta) => player.step(delta));
   // Embedded, the deck page has its own controls and captions: the slide alone.
-  if (config.shared && !embedded)
-    bar = shareBar(root, config.shared, (on) => player.stage.animate(on), toggleFullscreen, {
-      manifest: () => player.manifest,
-      scene: () => player.position?.scene,
-      beat: () => player.position?.beat,
-      go: (scene) => void player.go({ scene, beat: 0 }),
-      goTo: (scene, beat) => void player.go({ scene, beat }),
-      load: (scene) => player.load(scene),
+  if (config.shared && !embedded) {
+    const sharedConfig = config.shared;
+    void import('./share-bar.ts').then(({ shareBar }) => {
+      bar = shareBar(root, sharedConfig, (on) => player.stage.animate(on), toggleFullscreen, {
+        manifest: () => player.manifest,
+        scene: () => player.position?.scene,
+        beat: () => player.position?.beat,
+        go: (scene) => void player.go({ scene, beat: 0 }),
+        goTo: (scene, beat) => void player.go({ scene, beat }),
+        load: (scene) => player.load(scene),
+      });
+      bar.moved();
     });
-  if (config.shared && !embedded)
-    caption = captions(root, config.shared.captions ?? {}, {
-      scenes: () => player.manifest.chapters.flatMap((c) => c.scenes),
-      scene: () => player.position?.scene,
-      step: (delta) => player.step(delta),
+    void import('./captions.ts').then(({ captions }) => {
+      caption = captions(root, sharedConfig.captions ?? {}, {
+        scenes: () => player.manifest.chapters.flatMap((c) => c.scenes),
+        scene: () => player.position?.scene,
+        step: (delta) => player.step(delta),
+      });
+      caption.moved();
     });
+  }
   follow(
     config,
     () => [player],

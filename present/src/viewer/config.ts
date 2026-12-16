@@ -11,10 +11,14 @@ export interface ViewerConfig {
   /** The version of the deck's outline joined into the manifest, which changes with no new `rev`. */
   outline?: number;
   manifest: SharedManifest;
+  /** A pre-bundled module exporting all initial scenes of `rev` in one request. */
+  bundle?: string;
   /** The window's server-sent events (events.ts); absent in a static folder (the e2e suite's fixture). */
   events?: string;
   /** Where the latest manifest is, for live follow. */
   manifestUrl?: string;
+  /** The server pushes the current `{ rev, outline }` on SSE open, skipping the initial manifest fetch. */
+  pushOnOpen?: boolean;
   /** The deck's page in the app, where the presenter goes back to when presenting stops. */
   home?: string;
   /** Once the deck has a poll. */

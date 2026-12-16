@@ -46,14 +46,13 @@ export function follow(
     // later push would be skipped.
     busy = busy.catch((error) => console.warn('[tobos] live update failed', error));
   };
-  const stop = listen(
-    config.events,
-    'push',
-    (data) => {
-      if (!current(JSON.parse(data) as { rev: string; outline?: number })) catchUp();
-    },
-    catchUp,
-    true,
-  );
-  return stop;
+  const onHead = (data: string) => {
+    if (!current(JSON.parse(data) as { rev: string; outline?: number })) catchUp();
+  };
+  const stopPush = listen(config.events, 'push', onHead, catchUp, !config.pushOnOpen);
+  const stopHead = config.pushOnOpen ? listen(config.events, 'head', onHead) : undefined;
+  return () => {
+    stopPush();
+    stopHead?.();
+  };
 }

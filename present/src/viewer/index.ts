@@ -3,15 +3,17 @@ import { setJoin, setMedia, setShared } from '../registry.ts';
 import { followResponses, setActivities } from '../responses.svelte.ts';
 import { viewFromUrl, type ViewerConfig } from './config.ts';
 import { showDeck } from './deck-view.ts';
-import Presenter from './Presenter.svelte';
-import { showPrint } from './print.ts';
-import { showSheet } from './sheet.ts';
 
 export type { ViewerConfig, View } from './config.ts';
 
 /** Start the viewer page: one of the deck views, the presenter, print, or a sheet of its media. */
 export function start(config: ViewerConfig) {
-  setMedia(config.manifest.media, config.manifest.imports);
+  setMedia(
+    config.manifest.media,
+    config.bundle
+      ? { ...config.manifest.imports, __bundle__: config.bundle }
+      : config.manifest.imports,
+  );
   setActivities(config.manifest);
   setJoin(config.join);
   setShared(Boolean(config.shared));
@@ -31,13 +33,22 @@ export function start(config: ViewerConfig) {
     root.querySelector('.tobos-skeleton')?.remove();
   document.title = config.manifest.title;
   if (view === 'presenter') {
-    mount(Presenter, { target: root, props: { config } });
+    void import('./Presenter.svelte')
+      .then(({ default: Presenter }) => {
+        mount(Presenter, { target: root, props: { config } });
+      })
+      .catch((error: unknown) => {
+        console.error('[tobos] the presenter view failed to load', error);
+        root.querySelector('.tobos-skeleton')?.remove();
+        root.textContent = 'The presenter view didn’t load. Reload the page to try again.';
+      });
   } else if (view === 'print') {
     // Whether every page was drawn in time (settled): the renderer waits for it.
-    const ready = showPrint(root, config);
+    const ready = import('./print.ts').then(({ showPrint }) => showPrint(root, config));
     (window as unknown as { __tobos: unknown }).__tobos = { ready };
   } else if (view === 'sheet') {
-    (window as unknown as { __tobos: unknown }).__tobos = { ready: showSheet(root, config) };
+    const ready = import('./sheet.ts').then(({ showSheet }) => showSheet(root, config));
+    (window as unknown as { __tobos: unknown }).__tobos = { ready };
   } else {
     showDeck(root, config, view);
   }

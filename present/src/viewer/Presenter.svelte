@@ -769,12 +769,14 @@
       still: !animate,
       mountAhead: false,
       skeleton: true,
+      bundle: config.bundle,
     });
     next = new Player(b.stage, config.manifest, {
       presenting: true,
       still: true,
       mountAhead: true,
       skeleton: true,
+      bundle: config.bundle,
     });
     outline = current.outline;
     chapters = current.manifest.chapters;

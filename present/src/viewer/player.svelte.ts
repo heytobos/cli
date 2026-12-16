@@ -39,6 +39,8 @@ export interface PlayerOptions {
   presenting?: boolean;
   still?: boolean;
   mountAhead?: boolean;
+  /** Optional single-request bundle URL containing all initial scene modules. */
+  bundle?: string;
   /**
    * A slide's ghost on the stage until its first scene is drawn, for a page someone watches; and
    * again over the slide stepped away from, while one asked for takes its time (WAIT_MS).
@@ -50,6 +52,7 @@ export interface PlayerOptions {
 }
 
 const scenesOf = (manifest: SharedManifest) => manifest.chapters.flatMap((c) => c.scenes);
+const bundleCache = new Map<string, Promise<{ scenes?: Record<string, SceneModule> }>>();
 
 /**
  * How long a slide asked for may take before a ghost takes the stage, rather than the slide
@@ -101,6 +104,7 @@ export class Player {
       hold: !options.presenting && !options.still,
       slow,
     });
+    if (options.skeleton) this.stage.holdAhead();
   }
 
   /** Its id and its module's address, which a build makes new whenever what the scene shows changes. */
@@ -111,11 +115,35 @@ export class Player {
 
   load(index: number): Promise<SceneModule> {
     const specifier = scenesOf(this.manifest)[index]!.module;
+    const failed = this.failures.get(specifier) ?? 0;
+    if (!this.base && !failed && this.options.bundle) {
+      const bundleUrl = new URL(this.options.bundle, document.baseURI).href;
+      let pending = bundleCache.get(bundleUrl);
+      if (!pending) {
+        pending = (
+          import(/* @vite-ignore */ bundleUrl) as Promise<{ scenes?: Record<string, SceneModule> }>
+        ).catch((err) => {
+          bundleCache.delete(bundleUrl);
+          throw err;
+        });
+        bundleCache.set(bundleUrl, pending);
+      }
+      return pending
+        .then((mod) => {
+          const found = mod.scenes?.[specifier];
+          if (found) return found;
+          return this.loadDirect(specifier, failed);
+        })
+        .catch(() => this.loadDirect(specifier, failed));
+    }
+    return this.loadDirect(specifier, failed);
+  }
+
+  private loadDirect(specifier: string, failed: number): Promise<SceneModule> {
     // After a push, at its address: the page's import map has the addresses it was opened with.
     let url = this.base ? new URL(this.manifest.imports[specifier]!, this.base).href : specifier;
     // The browser keeps a scene's code that didn't come as failed for good: asked for again, at an
     // address of its own.
-    const failed = this.failures.get(specifier) ?? 0;
     if (failed) {
       const address = new URL(this.manifest.imports[specifier]!, this.base ?? document.baseURI);
       address.searchParams.set('again', String(failed));
@@ -175,6 +203,7 @@ export class Player {
       // The first slide didn't load: its ghost says so, as a step's does, until the next step.
       this.waiting = this.ghost;
       this.ghost = undefined;
+      this.stage.releaseAhead();
       this.failed(to);
     });
   }
@@ -187,7 +216,10 @@ export class Player {
     const ghost = this.ghost;
     if (!ghost) return;
     this.ghost = undefined;
-    void settled(this.host, 3000).then(() => unveil(ghost));
+    void settled(this.host, 3000).then(() => {
+      unveil(ghost);
+      this.stage.releaseAhead();
+    });
   }
 
   /**

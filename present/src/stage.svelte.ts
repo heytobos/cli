@@ -153,6 +153,8 @@ export class Stage {
   /** The last cue's seq, once it is on screen. */
   private done = 0;
   private aheadTimer = 0;
+  private aheadHeld = false;
+  private aheadPending: { seq: number; wait: number } | null = null;
   private dwellTimer = 0;
   /** The cue the person has stayed on DWELL_MS. */
   private dwelt = 0;
@@ -239,11 +241,39 @@ export class Stage {
     this.around(this.seq, 100);
   }
 
+  /** Hold mountAhead until the initial slide settles, so the next slide's fonts/media don't delay unveiling it. */
+  holdAhead() {
+    this.aheadHeld = true;
+  }
+
+  /** Resume mountAhead once the initial slide has settled without restarting the dwell timer. */
+  releaseAhead() {
+    if (!this.aheadHeld) return;
+    this.aheadHeld = false;
+    const pending = this.aheadPending;
+    this.aheadPending = null;
+    if (
+      pending &&
+      pending.seq === this.seq &&
+      !this.destroyed &&
+      this.options.mountAhead !== false &&
+      this.options.after(this.at) !== undefined
+    ) {
+      window.clearTimeout(this.aheadTimer);
+      this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(pending.seq)), pending.wait);
+    }
+  }
+
   private around(seq: number, wait: number) {
     this.prune(this.at);
     const after = this.options.after(this.at);
-    if (this.options.mountAhead !== false && after !== undefined)
-      this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(seq)), wait);
+    if (this.options.mountAhead !== false && after !== undefined) {
+      if (this.aheadHeld) {
+        this.aheadPending = { seq, wait };
+      } else {
+        this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(seq)), wait);
+      }
+    }
     window.clearTimeout(this.dwellTimer);
     if (this.options.hold && this.options.slow)
       this.dwellTimer = window.setTimeout(() => {
