@@ -17,8 +17,11 @@ interface ScreenDetails {
  * Open the audience window, on another screen if the Window Management API (Chrome, secure
  * context, allowed once) says where one is; else beside this one. Null if the browser blocked it.
  * A click may open a window for five seconds, so Chrome's question to the person gets three.
+ * Never while the key press that asked (⌘-Enter) is still being handled: Chromium takes its ⌘
+ * for "a tab", over the window asked for.
  */
 export async function openAudience(url: string): Promise<Window | null> {
+  await new Promise((resolve) => setTimeout(resolve));
   const name = 'tobos-audience';
   const beside = 'width=1280,height=720';
   const getScreenDetails = (
