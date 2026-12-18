@@ -1086,15 +1086,18 @@ html.dividing-along * {
   border-bottom: 1px solid var(--line);
   color: var(--ink);
   font: 400 var(--text-ui) / 1.4 var(--sans);
-  transition: background-color var(--t-state) var(--ease);
 }
+/* Only the pointer's tint eases in: a row picked, and the row it leaves, change at once, in the
+   frame its menu or its page answers in. */
 @media (hover: hover) {
   .row:hover {
     background: color-mix(in srgb, var(--ink-soft) 55%, transparent);
+    transition: background-color var(--t-state) var(--ease);
   }
 }
 .row:is([aria-selected='true'], [aria-current]:not([aria-current='false'])) {
   background: var(--selected);
+  transition: none;
 }
 
 /* A row just changed (renamed, moved, made): the tint, held a moment, then fading, so it reads as
