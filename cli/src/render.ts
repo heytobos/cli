@@ -233,3 +233,97 @@ async function stripOf(browser: Browser, frames: string[], target: string) {
   await page.screenshot({ path: target });
   await page.close();
 }
+
+/** A comment's mark, as the viewer's render view draws it (present's comment-marks.ts). */
+export interface CommentMark {
+  n: number;
+  at: string;
+  kind: 'area' | 'point';
+  box: { x: number; y: number; w: number; h: number };
+  target?: { x: number; y: number; w: number; h: number };
+}
+
+/** The pictures of a comment: its mark cropped round, and its slide's step whole with its marks. */
+export interface CommentPictures {
+  n: number;
+  path: string;
+  slide: string;
+  late?: true;
+}
+
+/**
+ * Draw comments made on one version of the deck: each its mark on the slide, cropped round it with
+ * room to see what it is in, and each step whole with all of its marks. `url` is a render link at
+ * that version. 1280 × 720: a crop is drawn at that size, not enlarged from a smaller picture.
+ */
+export async function drawComments(
+  url: string,
+  comments: CommentMark[],
+  options: { dir: string; tag: string; note: (m: string) => void },
+): Promise<{ pictures: CommentPictures[]; errors: string[] }> {
+  mkdirSync(options.dir, { recursive: true });
+  const errors: string[] = [];
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 720 },
+      deviceScaleFactor: 1,
+    });
+    page.setDefaultTimeout(30_000);
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    try {
+      await page.waitForFunction(() => '__tobos' in window, null, { timeout: 30_000 });
+      await page.evaluate(() => (window as unknown as { __tobos: TobosApi }).__tobos.ready);
+    } catch (error) {
+      throw new CliError(`The viewer didn't start: ${errors[0] ?? (error as Error).message}`);
+    }
+    const hasMarks = await page.evaluate(
+      () =>
+        typeof (window as unknown as { __tobos: { mark?: unknown } }).__tobos.mark === 'function',
+    );
+    if (!hasMarks)
+      throw new CliError('This server draws no comments yet: its viewer is older than this CLI.');
+    const marks = (list: CommentMark[]) =>
+      list.map((c) => ({
+        kind: c.kind,
+        ...c.box,
+        n: c.n,
+        ...(c.target ? { target: c.target } : {}),
+      }));
+    const pictures: CommentPictures[] = [];
+    const steps = new Map<string, CommentMark[]>();
+    for (const c of comments) steps.set(c.at, [...(steps.get(c.at) ?? []), c]);
+    for (const [at, here] of steps) {
+      const drawn = await page.evaluate(
+        (h) => (window as unknown as { __tobos: TobosApi }).__tobos.goto(h),
+        `#${at}`,
+      );
+      const slide = join(options.dir, `${at.replace('/', '--')}${options.tag}.png`);
+      await page.evaluate(
+        ([m]) =>
+          (
+            window as unknown as { __tobos: { mark(m: unknown, crop: boolean): void } }
+          ).__tobos.mark(m, false),
+        [marks(here)] as const,
+      );
+      await page.screenshot({ path: slide });
+      for (const comment of here) {
+        await page.evaluate(
+          ([m]) =>
+            (
+              window as unknown as { __tobos: { mark(m: unknown, crop: boolean): void } }
+            ).__tobos.mark(m, true),
+          [marks([comment])] as const,
+        );
+        const path = join(options.dir, `${comment.n}.png`);
+        await page.screenshot({ path });
+        pictures.push({ n: comment.n, path, slide, ...(drawn ? {} : { late: true }) });
+      }
+      options.note(`drew ${here.length === 1 ? 'a comment' : `${here.length} comments`} on ${at}`);
+    }
+    return { pictures, errors };
+  } finally {
+    await browser.close();
+  }
+}

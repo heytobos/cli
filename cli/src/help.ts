@@ -84,6 +84,16 @@ from anywhere)`,
     ],
   },
   {
+    heading: `Comments (the person's own comments, each attached to a spot or an area on a slide of the deck,
+made on its page; n is a comment's number, as the page shows it. If you carry one out, delete it afterwards)`,
+    rows: [
+      `  tobos comments [n…] [--deck <id>]          read them all, or those numbered: each with its slide
+         [--out dir] [--no-pictures]          and step, what they wrote, the words under it, and
+                                              pictures of it (.tobos/comments/)`,
+      `  tobos comments delete <n…> [--deck <id>]    delete those numbered`,
+    ],
+  },
+  {
     heading: `Mail (Tobos Mail, where the person gave the account access: their connected inboxes, read live,
 never kept; a message by its id as search gives it; --inbox <address> where they connected several)`,
     rows: [

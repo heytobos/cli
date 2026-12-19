@@ -93,6 +93,14 @@ const TABLE: Record<string, { run: Handler; options?: ParseArgsConfig['options']
     },
   },
   skill: { run: commands.skill },
+  comments: {
+    run: commands.comments,
+    options: {
+      deck: { type: 'string' },
+      out: { type: 'string' },
+      'no-pictures': { type: 'boolean' },
+    },
+  },
   mail: {
     run: mail,
     options: {

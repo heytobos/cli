@@ -76,6 +76,8 @@ interface DeckInfo {
   driveId?: string;
   /** Made by `new --theme-from`: the deck that follows the new theme now. */
   followed?: string;
+  /** What the person marked on its slides for their AI, still open. */
+  commentCount?: number;
 }
 
 /** A scene of the outline: its id is its file's name. */
@@ -556,6 +558,9 @@ export async function mkdir(out: Output, args: Args) {
 // ─── Working copies ─────────────────────────────────────────────────────────
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The comments a deck has, for its AI to read. */
+const saidComments = (n: number) =>
+  `${n === 1 ? 'A comment' : `${n} comments`} the person made on its slides: \`tobos comments\` reads them.`;
 
 /**
  * `tobos pull`: the working copy into step with the deck's latest version, merging what both
@@ -573,7 +578,9 @@ export async function pull(out: Output, args: Args) {
     out.result(
       { ...info, dir },
       () =>
-        `Pulled ${info.title} into ${relative(process.cwd(), dir) || '.'}.\nRead AGENTS.md there first. Preview: ${info.url}`,
+        `Pulled ${info.title} into ${relative(process.cwd(), dir) || '.'}.\nRead AGENTS.md there first. Preview: ${info.url}${
+          info.commentCount ? `\n${saidComments(info.commentCount)}` : ''
+        }`,
     );
     return;
   }
@@ -585,11 +592,12 @@ export async function pull(out: Output, args: Args) {
     clone: !found.base,
   });
   await writeFormatGuide(found.root, base.server);
-  const { page } = await pageChanges(out, found.root, base, pulled.rev);
-  out.result({ id: base.deck, ...pulled, page }, () =>
+  const { page, commentCount } = await pageChanges(out, found.root, base, pulled.rev);
+  out.result({ id: base.deck, ...pulled, page, ...(commentCount ? { commentCount } : {}) }, () =>
     [
       `In step with the server (${pulled.rev?.slice(0, 7) ?? 'no version yet'}): ${plural(pulled.changed.length, 'file')} changed.`,
       saidPage(page),
+      commentCount ? saidComments(commentCount) : '',
       pulled.conflicts.length
         ? `${plural(pulled.conflicts.length, 'conflict')}, between <<<<<<< and >>>>>>> in each: resolve them, then push.\n${pulled.conflicts.join('\n')}`
         : '',
@@ -617,7 +625,7 @@ async function pageChanges(
   root: string,
   base: Pick<Base, 'deck' | 'server' | 'rev' | 'outline'>,
   until: string | null = null,
-): Promise<{ page: PageChange[]; url?: string }> {
+): Promise<{ page: PageChange[]; url?: string; commentCount?: number }> {
   const { deck, server, rev: since } = base;
   if (!since) return { page: [] };
   const range = new URLSearchParams({
@@ -642,7 +650,11 @@ async function pageChanges(
         author: c.author ?? c.door,
       })),
     ];
-    return { page, ...(answer.url ? { url: answer.url } : {}) };
+    return {
+      page,
+      ...(answer.url ? { url: answer.url } : {}),
+      ...(answer.commentCount ? { commentCount: answer.commentCount } : {}),
+    };
   } catch (error) {
     out.note(
       `Couldn't ask what changed on the deck's page since ${since.slice(0, 7)}: its versions say. (${(error as Error).message})`,
@@ -1224,12 +1236,16 @@ export async function notes(out: Output, args: Args) {
 
 // ─── Viewing ────────────────────────────────────────────────────────────────
 
-async function renderView(id: string, rev?: string) {
+/** The deck's render view, on `server` if given (a copy's), else the one logged in to. */
+async function renderView(id: string, rev?: string, server?: string) {
   return api<{
     url: string;
     rev: string | null;
     scenes: DeckInfo['scenes'];
-  }>(`/api/decks/${id}/view`, { body: { view: 'render', ...(rev ? { rev } : {}) } });
+  }>(`/api/decks/${id}/view`, {
+    body: { view: 'render', ...(rev ? { rev } : {}) },
+    ...(server ? { server } : {}),
+  });
 }
 
 async function deckId(args: Args): Promise<string> {
@@ -1330,6 +1346,172 @@ export async function render(out: Output, args: Args) {
       )
       .join('\n'),
   );
+}
+
+// ─── Comments ───────────────────────────────────────────────────────────────
+
+interface CommentAnswer {
+  n: number;
+  at: string;
+  scene: string;
+  beat: string;
+  slide: { number: number; title: string; step: number; steps: number } | null;
+  kind: 'area' | 'point';
+  box: { x: number; y: number; w: number; h: number };
+  text: string;
+  inside: string[];
+  edge: string[];
+  target?: { x: number; y: number; w: number; h: number };
+  rev: string | null;
+  changedSince: boolean;
+  by: string | null;
+  made: string;
+}
+
+interface CommentsAnswer {
+  deck: string;
+  title: string;
+  url: string;
+  rev: string | null;
+  comments: CommentAnswer[];
+  missing?: number[];
+}
+
+const quoted = (list: string[]) => list.map((t) => `“${t}”`).join(', ');
+
+function saidComment(c: CommentAnswer, picture?: { path: string; slide: string }): string {
+  const where = c.slide
+    ? `slide ${c.slide.number} “${c.slide.title}”${c.slide.steps > 1 ? `, step ${c.slide.step} of ${c.slide.steps}` : ''} (${c.at})`
+    : `${c.at}, which the outline no longer has`;
+  const what =
+    c.kind === 'point'
+      ? 'a pin'
+      : c.box.w >= 1918 && c.box.h >= 1078
+        ? 'the whole slide'
+        : `an area of ${Math.round(c.box.w)}×${Math.round(c.box.h)} at ${Math.round(c.box.x)},${Math.round(c.box.y)}`;
+  const lines = [
+    `${c.n} · ${where}, ${what}${c.kind === 'point' ? ` at ${Math.round(c.box.x)},${Math.round(c.box.y)}` : ''}`,
+    ...c.text.split('\n').map((line) => `    ${line}`),
+  ];
+  if (c.inside.length) lines.push(`  ${c.kind === 'point' ? 'On' : 'Inside'}: ${quoted(c.inside)}`);
+  if (c.edge.length)
+    lines.push(`  ${c.kind === 'point' ? 'Near it' : 'Cut by its edge'}: ${quoted(c.edge)}`);
+  if (picture)
+    lines.push(
+      `  Picture: ${relative(process.cwd(), picture.path)} · the step whole: ${relative(process.cwd(), picture.slide)}`,
+    );
+  if (c.changedSince)
+    lines.push(
+      `  Marked on version ${c.rev?.slice(0, 7) ?? '?'}; the deck has changed since: render ${c.at} to see it now before you change it.`,
+    );
+  return lines.join('\n');
+}
+
+/**
+ * `tobos comments`: what the person marked on the deck's slides, on its page: all of them, or
+ * those numbered, each with its slide and step, the words under it, and pictures:
+ * the mark cropped round with room to see what it is in, and the step whole with its marks.
+ * `tobos comments delete <n…>`: those numbered deleted, as on the deck's page.
+ */
+export async function comments(out: Output, args: Args) {
+  const id = await deckId(args);
+  const server = findCopy()?.base?.server ?? settings().server;
+  const deleting = args.positionals[0] === 'delete';
+  const numbers = args.positionals.slice(deleting ? 1 : 0).map((p) => Number(p.replace(/^#/, '')));
+  if (numbers.some((n) => !Number.isInteger(n) || n < 1))
+    throw new CliError(
+      deleting
+        ? 'Delete comments by their numbers: `tobos comments delete 1 3`.'
+        : 'Comments go by their numbers: `tobos comments 1 3`.',
+    );
+  if (deleting) {
+    if (!numbers.length)
+      throw new CliError(
+        'Which ones? Delete comments by their numbers: `tobos comments delete 1 3`.',
+      );
+    const answer = await api<{ title: string; deleted: number[]; missing: number[] }>(
+      `/api/decks/${id}/comments?n=${numbers.join(',')}`,
+      { method: 'DELETE', server },
+    );
+    out.result(answer, () =>
+      [
+        answer.deleted.length
+          ? `Deleted ${answer.deleted.length === 1 ? 'comment' : 'comments'} ${answer.deleted.join(', ')} from ${answer.title}.`
+          : '',
+        answer.missing.length
+          ? `No comment ${answer.missing.join(', ')} on it: deleted, or never made.`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+    return;
+  }
+  const query = new URLSearchParams();
+  if (numbers.length) query.set('n', numbers.join(','));
+  const answer = await api<CommentsAnswer>(
+    `/api/decks/${id}/comments${query.size ? `?${query}` : ''}`,
+    { server },
+  );
+  const list = answer.comments;
+  const pictures = new Map<number, { path: string; slide: string }>();
+  const errors: string[] = [];
+  if (list.length && !args.values['no-pictures']) {
+    const { drawComments } = await import('./render.ts');
+    const copy = findCopy();
+    const root = copy?.base?.deck === id ? copy.root : '.';
+    const dir = resolve((args.values.out as string) ?? join(root, '.tobos', 'comments'));
+    // Each on the version it was marked on: the slide as the person saw it. Not one whose slide
+    // the outline no longer has, which the view would draw on another.
+    const byRev = new Map<string, CommentAnswer[]>();
+    for (const c of list.filter((c) => c.slide)) {
+      const rev = c.rev ?? answer.rev ?? '';
+      byRev.set(rev, [...(byRev.get(rev) ?? []), c]);
+    }
+    for (const [rev, ones] of byRev) {
+      if (!rev) continue;
+      // Not drawn (no Chromium, say): said, and their words read all the same.
+      try {
+        const { url } = await renderView(id, rev, server);
+        const drawn = await drawComments(url, ones, {
+          dir,
+          tag: byRev.size > 1 || rev !== answer.rev ? `@${rev.slice(0, 7)}` : '',
+          note: (m) => out.note(m),
+        });
+        for (const p of drawn.pictures) pictures.set(p.n, p);
+        errors.push(...drawn.errors);
+      } catch (error) {
+        const why = error instanceof Error ? error.message : String(error);
+        errors.push(`No picture of ${ones.map((c) => c.n).join(', ')}: ${why}`);
+      }
+    }
+  }
+  const shown = list.map((c) => ({
+    ...c,
+    ...(pictures.has(c.n) ? { picture: pictures.get(c.n) } : {}),
+  }));
+  out.result({ ...answer, comments: shown, ...(errors.length ? { errors } : {}) }, () => {
+    const missing = answer.missing?.length
+      ? `No comment ${answer.missing.join(', ')} on this deck: deleted, or never made.`
+      : '';
+    if (!list.length)
+      return [
+        missing,
+        `No comments on ${answer.title}. The person makes them on its page, ${answer.url}, with C.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    const head = `${list.length === 1 ? 'A comment' : `${list.length} comments`} the person marked on ${answer.title} (version ${answer.rev?.slice(0, 7) ?? 'none'} now):`;
+    return [
+      missing,
+      head,
+      ...list.map((c) => saidComment(c, pictures.get(c.n))),
+      'Coordinates are the stage’s, 1920×1080. In each picture the orange mark is theirs. If you carry one out, delete it afterwards: `tobos comments delete <n…>`.',
+      errors.length ? `The deck threw while drawing: ${errors[0]}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  });
 }
 
 // ─── The skill ──────────────────────────────────────────────────────────────

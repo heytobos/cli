@@ -26,6 +26,8 @@ const ACTIONS = [
   'end',
   'present',
   'guides',
+  'comment',
+  'comment-lock',
   ...ARRANGE,
 ] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -50,9 +52,14 @@ export function moveOf(what: Action): Move | null {
 /** What Enter presses where it has the focus, rather than rename a scene. */
 export const PRESSED = 'button, a[href], summary, [role=button], [role=tab]';
 
-/** Who carries an action out: the deck's page presents and arranges; the slides do the rest. */
+/**
+ * Who carries an action out: the deck's page presents, arranges and comments; the slides do the
+ * rest.
+ */
 export function ownerOf(what: Action): 'page' | 'slides' {
-  return what === 'present' || ARRANGING.has(what) ? 'page' : 'slides';
+  return what === 'present' || what === 'comment' || what === 'comment-lock' || ARRANGING.has(what)
+    ? 'page'
+    : 'slides';
 }
 
 export const actionMessage = (what: Action) => ({ type: 'tobos:action', action: what });
@@ -135,6 +142,11 @@ export function action(event: KeyboardEvent, arranging = false): Action | null {
     case 'r':
     case 'R':
       return 'retitle';
+    // Comment mode on the deck's page, as C is in Figma: each click a pin, each drag an area.
+    case 'c':
+    case 'C':
+      // ⇧C keeps it on, comment after comment, until Esc.
+      return event.shiftKey ? 'comment-lock' : 'comment';
     default:
       return null;
   }

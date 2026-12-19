@@ -1,4 +1,12 @@
 import { letterbox } from '../letterbox.ts';
+import {
+  cropOf,
+  markFromQuery,
+  showMarks,
+  wordsUnder,
+  type Box,
+  type Mark,
+} from './comment-marks.ts';
 import { onSoundRefused } from '../playback.ts';
 import { formatHash, parseHash, same, START } from '../position.ts';
 import { showHash } from './address.ts';
@@ -83,13 +91,27 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     return { scene: scene.id, beat: scene.beats[p.beat]! };
   };
 
+  // A comment's picture, for its AI: the render link's mark drawn, the slide cropped round it.
+  const asked = render ? markFromQuery(new URLSearchParams(location.search).get('mark')) : null;
   // The audience may open on a hidden scene's beat: presenting begins at the next that shows.
   const ready = player.go(player.startOf(location.hash));
 
   if (render) {
     // The API `tobos render` drives: goto and sample say whether the frame was drawn in time.
+    const mark = (marks: Mark[], crop: Box | boolean = false) => {
+      document.documentElement.style.overflow = 'hidden';
+      showMarks(root, stage, marks, crop === true ? cropOf(marks[0]!) : crop || null);
+    };
     (window as unknown as { __tobos: unknown }).__tobos = {
-      ready: ready.then(async () => void (await settled(stage))),
+      ready: ready.then(async () => {
+        await settled(stage);
+        if (asked) mark([asked], true);
+      }),
+      /** Draw marks on the slide, and crop it: round the first (`true`), to a box, or not. */
+      mark(marks: Mark[], crop: Box | boolean = false) {
+        mark(marks, crop);
+      },
+      cropOf,
       outline: () => player.outline,
       async goto(hash: string) {
         await player.goHash(hash, false);
@@ -159,6 +181,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   };
 
   let arranging = false;
+  let commenting = false;
   window.addEventListener('message', (event) => {
     const data = event.data as { type?: string; hash?: string; on?: unknown } | null;
     if (data?.type === 'tobos:goto' && typeof data.hash === 'string')
@@ -168,6 +191,25 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     if (what && ownerOf(what) === 'slides') run(what);
     if (data?.type === 'tobos:animate') player.stage.animate(Boolean(data.on));
     if (data?.type === 'tobos:arranging') arranging = Boolean(data.on);
+    if (data?.type === 'tobos:commenting') commenting = Boolean(data.on);
+    // The deck's page asks what is under a comment's mark, as the person makes it.
+    if (
+      data?.type === 'tobos:words' &&
+      embedded &&
+      event.source === window.parent &&
+      view === 'deck' &&
+      !shared
+    ) {
+      const { id, mark } = data as unknown as { id: unknown; mark: Mark };
+      let words = null;
+      try {
+        // Not while a scene is on its way: the stage shows the one before still.
+        if (!player.stage.busy) words = wordsUnder(stage, mark);
+      } catch {
+        // Nothing read: the comment goes without them.
+      }
+      window.parent.postMessage({ type: 'tobos:words', id, words }, event.origin);
+    }
     if (data?.type === 'tobos:hello' && embedded && player.hash)
       window.parent.postMessage(
         { type: 'tobos:position', hash: player.hash, rev: currentRev },
@@ -175,22 +217,43 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       );
   });
 
+  // In the deck page's preview, a right click on the slide is the page's: "Comment here", there,
+  // only while the page takes comments (not for a viewer, a presenter, a frozen deck or a theme).
+  if (view === 'deck' && embedded && !shared)
+    window.addEventListener('contextmenu', (event) => {
+      if (!commenting) return;
+      const frame = stage.getBoundingClientRect();
+      const scale = frame.width / 1920 || 1;
+      event.preventDefault();
+      window.parent.postMessage(
+        {
+          type: 'tobos:context',
+          x: Math.max(0, Math.min(1920, (event.clientX - frame.left) / scale)),
+          y: Math.max(0, Math.min(1080, (event.clientY - frame.top) / scale)),
+        },
+        '*',
+      );
+    });
+
   window.addEventListener('keydown', (event) => {
     const page = view === 'deck' && embedded && !shared;
     const what = action(event, page && arranging);
     if (!what) return;
     if (moveOf(what)) event.preventDefault();
     if (ownerOf(what) === 'slides') {
-      // Esc lets go of the scenes selected on the page around it too, as it does there.
-      if (what === 'end' && page && arranging) window.parent.postMessage(actionMessage(what), '*');
+      // Esc lets go of the scenes selected or a comment's menu on the page around it too.
+      if (what === 'end' && page && (arranging || commenting))
+        window.parent.postMessage(actionMessage(what), '*');
       return run(what);
     }
     // Presenting and arranging are the deck page's: in its preview, the key press is the page's
     // too, so it may open the projector. A viewer on its own presents nothing.
     if (!page) return;
-    // Arranging's keys only while the page arranges, so they stay the slides' otherwise, but ⌘Z and
-    // ⇧⌘Z, which the page's other changes have too; and Enter on a slide's own control presses it.
+    // Arranging's and commenting's keys only while the page takes them, so they stay the slides'
+    // otherwise, but ⌘Z and ⇧⌘Z, which the page's other changes have too; and Enter on a slide's own
+    // control presses it.
     if (ARRANGING.has(what) && !arranging && what !== 'undo' && what !== 'redo') return;
+    if ((what === 'comment' || what === 'comment-lock') && !commenting) return;
     if (what === 'rename' && (event.target as Element | null)?.closest?.(PRESSED)) return;
     event.preventDefault();
     window.parent.postMessage(actionMessage(what), '*');
