@@ -188,9 +188,9 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     // Presenting and arranging are the deck page's: in its preview, the key press is the page's
     // too, so it may open the projector. A viewer on its own presents nothing.
     if (!page) return;
-    // Arranging's keys only while the page arranges, so they stay the slides' otherwise; and
-    // Enter on a slide's own control presses it.
-    if (ARRANGING.has(what) && !arranging) return;
+    // Arranging's keys only while the page arranges, so they stay the slides' otherwise, but ⌘Z and
+    // ⇧⌘Z, which the page's other changes have too; and Enter on a slide's own control presses it.
+    if (ARRANGING.has(what) && !arranging && what !== 'undo' && what !== 'redo') return;
     if (what === 'rename' && (event.target as Element | null)?.closest?.(PRESSED)) return;
     event.preventDefault();
     window.parent.postMessage(actionMessage(what), '*');

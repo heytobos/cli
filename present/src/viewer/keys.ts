@@ -65,6 +65,20 @@ export function actionIn(data: unknown): Action | null {
 /** A field someone types in, whose keys are its own. */
 const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 
+/** A menu or dialog open over the page, whose keys are its own. */
+const OVER = '[role=menu], dialog[open], [role=dialog]:not(dialog)';
+
+/**
+ * ⌘Z or ⇧⌘Z (Ctrl on Windows and Linux): not in a field, whose own text it is there, nor in a menu
+ * or dialog over the page.
+ */
+export function undoKey(event: KeyboardEvent): 'undo' | 'redo' | null {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.key.toLowerCase() !== 'z')
+    return null;
+  if ((event.target as Element | null)?.closest?.(`${EDITABLE}, ${OVER}`)) return null;
+  return event.shiftKey ? 'redo' : 'undo';
+}
+
 /**
  * What a key press means on stage. While the deck's page is `arranging` its scenes, ⇧↓ ⇧↑ select
  * them; elsewhere they step a scene, as ↓ ↑ do.
@@ -74,8 +88,9 @@ export function action(event: KeyboardEvent, arranging = false): Action | null {
   if (target?.closest?.(EDITABLE)) return null;
   const command = event.metaKey || event.ctrlKey;
   if (command && event.key === 'Enter') return 'present';
+  const undo = undoKey(event);
+  if (undo) return undo;
   if (command && !event.altKey) {
-    if (event.key.toLowerCase() === 'z') return event.shiftKey ? 'redo' : 'undo';
     if (event.key === 'ArrowUp') return event.shiftKey ? 'first' : 'up';
     if (event.key === 'ArrowDown') return event.shiftKey ? 'last' : 'down';
     if (event.key === 'Backspace') return 'remove';
