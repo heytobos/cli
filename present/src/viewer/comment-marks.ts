@@ -116,8 +116,10 @@ export function wordsUnder(stage: HTMLElement, mark: Mark): Words {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement;
     if (!parent || !isShown(parent)) continue;
+    // Empty, as an interpolation of nothing leaves it: nothing between the words either side.
+    if (!node.textContent) continue;
     // Only a space: one between the words either side of it, in the block that has them.
-    if (!node.textContent?.trim()) {
+    if (!node.textContent.trim()) {
       const entry = blocks.get(blockFor(parent));
       if (entry && !entry.text.endsWith(' ')) entry.text += ' ';
       continue;
