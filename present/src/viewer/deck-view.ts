@@ -1,7 +1,8 @@
 import { letterbox } from '../letterbox.ts';
 import { onSoundRefused } from '../playback.ts';
 import { formatHash, parseHash, same, START } from '../position.ts';
-import { showHash, type View, type ViewerConfig } from './config.ts';
+import { showHash } from './address.ts';
+import type { View, ViewerConfig } from './config.ts';
 import {
   action,
   actionIn,

@@ -55,41 +55,6 @@ export function viewFromUrl(shared = false): View {
     : 'deck';
 }
 
-const WINDOW_MS = 10_000;
-const MOST = 90;
-const writtenAt: number[] = [];
-let waiting: string | undefined;
-let retry: ReturnType<typeof setTimeout> | undefined;
-
-/**
- * The position in the address bar. Safari throws past 100 changes to it in 10 seconds, which an
- * arrow key held down reaches in three: past 90, a move waits for room, and of those waiting only
- * the last is written.
- */
-export function showHash(hash: string) {
-  waiting = hash;
-  const now = Date.now();
-  while (writtenAt.length > 0 && now - writtenAt[0]! >= WINDOW_MS) writtenAt.shift();
-  if (writtenAt.length >= MOST) {
-    retry ??= setTimeout(
-      () => {
-        retry = undefined;
-        if (waiting !== undefined) showHash(waiting);
-      },
-      writtenAt[0]! + WINDOW_MS - now,
-    );
-    return;
-  }
-  waiting = undefined;
-  if (location.hash === hash) return;
-  writtenAt.push(now);
-  try {
-    history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
-  } catch {
-    // A limit of the browser's own: the next move writes it.
-  }
-}
-
 /** The projector's window at `hash`: at its own link, or, in a static folder, this page's audience view. */
 export function projectorUrl(config: ViewerConfig, hash: string): string {
   if (config.projector) return `${config.projector}${hash}`;

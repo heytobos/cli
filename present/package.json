@@ -8,6 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./viewer": "./src/viewer/index.ts",
+    "./address": "./src/viewer/address.ts",
+    "./position": "./src/position.ts",
     "./screens": "./src/viewer/screens.ts",
     "./keys": "./src/viewer/keys.ts",
     "./SparklesOff.svelte": "./src/viewer/SparklesOff.svelte",

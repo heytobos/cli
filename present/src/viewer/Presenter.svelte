@@ -32,7 +32,8 @@
   import { liveResults } from '../responses.svelte.ts';
   import type { PresenterSession } from '../activities.ts';
   import SessionChip from './SessionChip.svelte';
-  import { projectorUrl, showHash, type ViewerConfig } from './config.ts';
+  import { showHash } from './address.ts';
+  import { projectorUrl, type ViewerConfig } from './config.ts';
   import { Confirm } from './confirm.svelte.ts';
   import { duration, NEW_TIMER, reset, seconds, started, toggled } from './timer.ts';
   import {
