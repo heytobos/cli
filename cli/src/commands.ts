@@ -66,6 +66,8 @@ interface DeckInfo {
   scenes: { id: string; beats: string[] }[];
   outline?: Outline;
   theme?: boolean;
+  /** A theme new decks in its workspace follow unless they name another. */
+  default?: boolean;
   warning?: string;
   /**
    * The drive it is in, of the person's: `My drive in Acme`, `Sales in Acme`; for `new`, with who
@@ -290,6 +292,7 @@ function aboutDeck(d: DeckInfo): string {
   const notes = [
     d.role && d.role !== 'owner' && `${d.owner ?? 'someone else'}’s, ${can[d.role]}`,
     (d.viewOnly ?? d.archived) && 'Frozen: no pushes',
+    d.default && 'the default: new decks in its workspace follow it',
   ].filter(Boolean);
   return notes.length ? `  (${notes.join('; ')})` : '';
 }

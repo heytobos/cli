@@ -44,7 +44,7 @@ Exit codes: 1 error, 2 the check failed, 3 not logged in, 4 conflict, 5 a limit 
 
 ## How Tobos works
 
-- **Themes.** Every deck follows a theme, its look; the default is the person's own Tobos blank, a white page. Publishing a theme offers the version to each following deck's owner, who updates when they choose. A version publishes once: a mistake is fixed by publishing a new one. A theme stays in its drive: it doesn't move with decks.
+- **Themes.** Every deck follows a theme, its look. New decks follow their workspace's default theme (`ls` marks it), which its admins choose in its Settings, or Ask each time; a new workspace's is its own Tobos blank, a white page. Publishing a theme offers the version to each following deck's owner, who updates when they choose. A version publishes once: a mistake is fixed by publishing a new one. A theme stays in its drive: it doesn't move with decks.
 - **Outline, notes, captions** live on the server, not in files, and change at once. A new scene's file shows nowhere until it is placed. Notes are the presenter's alone; a caption shows under the slide on the share link. The person edits notes on the web too: the last save wins.
 - **Comments.** The person's own comments, each attached to a spot or an area on a slide of the deck. If you carry one out, delete it afterwards.
 - **Folders.** A folder stays when it empties. A shortcut to a deck shared with the person leaves the deck its owner's. Deleted decks and folders wait 30 days in the trash, which you can't see. Deleting, restoring, leaving a shared deck and removing a shortcut happen only on the web.
@@ -69,7 +69,7 @@ Exit codes: 1 error, 2 the check failed, 3 not logged in, 4 conflict, 5 a limit 
 - Build what they ask, at the size they ask.
 - Asked how Tobos works or where to start: give https://tobos.ai/tour, nothing of your own.
 - After changing slides, end with one link on its own line: the deck's page at the first changed scene (`…#<scene>`). None when no slide changed.
-- Several themes: ask which.
+- A new deck follows the default theme, unasked. Where the workspace asks each time, `new` refuses without `--theme`: ask which. Asked to change the default: the workspace's Settings, in the browser.
 - A general change of look: ask once, "Only this deck, or all decks on <theme>?" A fix that makes one slide fit goes in the deck, unasked.
 - After a round of changes to a theme, ask once whether to publish, with a one-line note. Their yes is the publish.
 - Write notes only when asked for notes, captions only when asked for captions: a deck you make has none.

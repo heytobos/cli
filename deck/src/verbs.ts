@@ -108,7 +108,7 @@ const CHANGESET_SCHEMA = {
 
 export const VERBS = {
   list: {
-    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow. Each with its title, the person’s level on it and whose it is, whether it is frozen (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for one in a drive the person is in, that drive (`where`: `My drive in Personal`, `Sales in Acme`; `driveId`, its `id` in `drives`) and its folder there. And `drives`, those drives, each with every folder in it, empty ones too, and the folder’s share link (`shareLink`, or null while it is off). With a path, what that folder of the person’s My drive in Personal holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
+    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow, `default` on the one new decks in its workspace follow unless they name another (none while that workspace asks which theme). Each with its title, the person’s level on it and whose it is, whether it is frozen (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for one in a drive the person is in, that drive (`where`: `My drive in Personal`, `Sales in Acme`; `driveId`, its `id` in `drives`) and its folder there. And `drives`, those drives, each with every folder in it, empty ones too, and the folder’s share link (`shareLink`, or null while it is off). With a path, what that folder of the person’s My drive in Personal holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
     input: { properties: { path: { type: 'string', description: FOLDER_PATH } }, required: [] },
     cli: [
       {
@@ -190,7 +190,7 @@ export const VERBS = {
     chat: 'A file is given as its text in full, a patch of part of it, a web address for a file in media/, or null to delete it. All or nothing: a call’s files, its `outline` changes, its `notes` and its `captions` all land, or none does.',
   },
   new: {
-    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos (their Personal until they choose another; looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The person’s default theme, their own Tobos standard, unless `theme` names another. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it.',
+    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos (their Personal until they choose another; looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The workspace’s default theme, unless `theme` names another; a workspace that asks which theme for each new deck (chosen by its admins in its Settings) refuses a deck without `theme`, so ask the person which. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it.',
     input: {
       properties: {
         title: { type: 'string', description: 'The title of the talk, or of the theme.' },
@@ -232,7 +232,7 @@ export const VERBS = {
       {
         usage:
           'tobos new "Title" [--theme <name>] [--workspace <name>] [--drive <name>] [--dir dir] [--no-pull]',
-        does: 'a deck that follows a theme (your default unless --theme), in the workspace you chose for new decks unless --workspace, in your My drive there unless --drive names a shared drive; pulled into ./<id> or dir (--no-pull: only made)',
+        does: 'a deck that follows a theme (the workspace’s default unless --theme, which a workspace that asks which theme needs), in the workspace you chose for new decks unless --workspace, in your My drive there unless --drive names a shared drive; pulled into ./<id> or dir (--no-pull: only made)',
       },
       {
         usage: 'tobos new "Title" --folder <id>',
