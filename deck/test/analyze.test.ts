@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeScript, analyzeSvelte } from '../src/analyze.ts';
 
 /** analyze.ts on its own: what it reads from one file, without a deck, a master or a build. */
-const scene = (module: string, markup = '<p>hi</p>') =>
+const scene = (module: string, markup = '<Blank><p>hi</p></Blank>') =>
   analyzeSvelte('scenes/a.svelte', `<script module lang="ts">\n${module}\n</script>\n${markup}\n`, {
     scene: true,
   });

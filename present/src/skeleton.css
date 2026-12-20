@@ -1,6 +1,6 @@
 /*
- * A slide's ghost while it loads (skeleton.ts): the deck's paper, and its ink faintly, at the
- * default master's margins. The viewer's runtime loads this, and the app imports it.
+ * A slide's ghost while it loads (skeleton.ts): a white page with faint lines where text comes,
+ * in colours of its own, not the deck's. The viewer's runtime loads this, and the app imports it.
  */
 .tobos-skeleton {
   position: absolute;
@@ -9,7 +9,7 @@
   z-index: 2147483646;
   container-type: inline-size;
   pointer-events: none;
-  background: var(--stage-paper, #fff);
+  background: var(--tobos-skeleton-paper, #fff);
   transition: opacity 0.45s cubic-bezier(0.22, 0.61, 0.24, 1);
 }
 .tobos-skeleton.tobos-drawn {
@@ -19,7 +19,7 @@
   position: absolute;
   left: 5.83%;
   border-radius: 0.35cqw;
-  background: color-mix(in srgb, var(--stage-ink, #121a2c) 7%, var(--stage-paper, #fff));
+  background: color-mix(in srgb, #121a2c 7%, var(--tobos-skeleton-paper, #fff));
   /* The system's skeleton pulse (system.css's .skeleton), still under reduced motion. */
   animation: tobos-pulse 1.6s cubic-bezier(0.22, 0.61, 0.24, 1) infinite alternate;
 }
@@ -85,5 +85,5 @@
   font:
     500 1.6cqw/1.4 system-ui,
     sans-serif;
-  color: color-mix(in srgb, var(--stage-ink, #121a2c) 70%, var(--stage-paper, #fff));
+  color: color-mix(in srgb, #121a2c 70%, var(--tobos-skeleton-paper, #fff));
 }

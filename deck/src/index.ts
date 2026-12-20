@@ -1,7 +1,6 @@
 export type * from './types.ts';
-export { buildDeck, createCache } from './build.ts';
+export { buildDeck, createCache, importsOf } from './build.ts';
 export type { BuildCache, BuildOptions, BuildResult } from './build.ts';
-export type { Rules } from './analyze.ts';
 export { exportsBeats } from './analyze.ts';
 export {
   AT_LEAST_ONE_SHOWN,
@@ -40,7 +39,7 @@ export {
   parseLookRecord,
 } from './look.ts';
 export type { LookRecord } from './look.ts';
-export { planFollow, scenesReaching, usedFromScenes } from './follow.ts';
+export { planFollow, reachedFrom, scenesReaching, usedFromScenes } from './follow.ts';
 export type { DeckDesign, FollowPlan } from './follow.ts';
 export { isSafePath, memoryTree, readText } from './tree.ts';
 export { sha256 } from './hash.ts';

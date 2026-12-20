@@ -4,14 +4,12 @@ This folder is the deck's slide master, copied from Tobos standard when the deck
 
 ## Rules the check enforces
 
-They are in `master.json`; the check enforces them on every version.
-
-- **Nothing smaller than 28px**, anywhere in the deck: the check refuses a smaller `font-size` in the forms FORMAT.md's Checks lists (`em` and `calc()` it can't read). It's the smallest size readable from the back of a lecture hall.
 - **Every scene renders exactly one layout as its root**: the check warns about a scene that doesn't.
 - **Values come from the tokens** (below). A colour, a font, a type size or a spacing written by hand is a warning, never a refusal: the check names each colour and font that differs from the deck's theme, and counts the sizes and spacings of each file. A value written as a token changes when the theme does; one written by hand stays as it is. Deviate when a slide needs it.
 
 ## Rules the check can't enforce, which we hold you to
 
+- **Nothing smaller than 28px**, anywhere in the deck: the smallest size readable from the back of a lecture hall.
 - **One focal motion at a time.** If two things move at once, nobody knows where to look.
 - **Motion carries meaning.** Something moves because it arrives, leaves, changes or is the point now. Nothing moves for decoration.
 - **Continuity over cuts.** Something that stays on screen across beats moves to its new place (GSAP Flip); it doesn't fade out and back in.

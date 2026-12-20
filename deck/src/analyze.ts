@@ -65,13 +65,6 @@ export interface Exports {
   all: string[];
 }
 
-export interface Rules {
-  /** The smallest font size allowed on the stage, in px. */
-  minFontSize?: number;
-  /** Every scene renders one layout as its root (a warning otherwise). */
-  layoutRoot?: boolean;
-}
-
 function unwrap(node: Node | undefined): Node | undefined {
   // `[...] satisfies Beat[]`, `[...] as const`, `[...] as Beat[]`
   while (
@@ -794,23 +787,6 @@ function fontSizesIn(code: string): Size[] {
   );
 }
 
-function readFontSizes(file: string, source: string, rules: Rules, problems: Problem[]) {
-  const floor = rules.minFontSize;
-  if (!floor) return;
-  for (const match of fontSizesIn(source)) {
-    // rem is relative to the page's 16px, not the stage's body size.
-    const size = Number(match.value) * (match.unit === 'rem' ? 16 : 1);
-    if (size < floor)
-      problems.push({
-        file,
-        ...position(source, match.index),
-        rule: 'master/min-font-size',
-        message: `${size}px is below the master's smallest stage size, ${floor}px. It won't be readable from the back of the room.`,
-        severity: 'error',
-      });
-  }
-}
-
 /** SVG's attributes that take a colour or a font family, as CSS's properties of their names do. */
 const PRESENTATION = new Set([
   'fill',
@@ -824,8 +800,7 @@ const PRESENTATION = new Set([
 
 /** The values a Svelte file writes by hand of the kinds a theme has tokens for. */
 function readWritten(source: string, code: string, ast: ReturnType<typeof parseSvelte>): Written[] {
-  // A size written as a string in braces (`font-size: {'40px'}`) too, which the size floor's forms
-  // don't read: counted here only, as the floor refusing it would refuse what decks hold.
+  // A size written as a string in braces (`font-size: {'40px'}`) too.
   const written: Written[] = [...fontSizesIn(code), ...BRACED_SIZES(code)].map((match) => ({
     kind: 'size',
     value: `${match.value}${match.unit ?? 'px'}`,
@@ -1048,7 +1023,7 @@ const IGNORED_ROOT = new Set([
   'SvelteOptions',
 ]);
 
-/** A scene renders one layout as its root, so it sits on the master's grid. */
+/** A scene renders one component as its root, which the slide's content goes inside. */
 function readRoot(
   file: string,
   source: string,
@@ -1071,14 +1046,14 @@ function readRoot(
     problems.push({
       file,
       ...position(source, node.start),
-      rule: 'master/layout-root',
+      rule: 'scenes/root',
       message,
       severity: 'warning',
     });
   if (nodes.length !== 1) {
     problem(
       nodes[1] ?? (ast.fragment as Node),
-      `A scene renders one layout from the master as its only root; this one has ${nodes.length} root elements. Put everything inside the layout.`,
+      `A scene renders one component as its only root; this one has ${nodes.length} root elements. Put everything inside it.`,
     );
     return;
   }
@@ -1086,13 +1061,16 @@ function readRoot(
   if (root.type !== 'Component') {
     problem(
       root,
-      'A scene renders one layout from the master as its root, so it sits on the grid. A master usually has a blank one for full-bleed scenes.',
+      'A scene renders one component as its root, usually a layout from the master, with the slide inside it.',
     );
     return;
   }
   const from = sources.get((root.name as string).split('.')[0]!);
   if (from && !from.startsWith('.'))
-    problem(root, `${root.name as string} isn't a layout from the master.`);
+    problem(
+      root,
+      `${root.name as string} comes from a package: a scene's root is a component of the deck's own, usually a layout from the master.`,
+    );
 }
 
 const nameOf = (node: Node) =>
@@ -1197,11 +1175,7 @@ export function exportsBeats(source: string): boolean {
   return exports.names.includes('beats');
 }
 
-export function analyzeSvelte(
-  file: string,
-  source: string,
-  options: { scene: boolean; rules?: Rules },
-): Analysis {
+export function analyzeSvelte(file: string, source: string, options: { scene: boolean }): Analysis {
   let ast: ReturnType<typeof parseSvelte>;
   try {
     ast = parseSvelte(source, { modern: true });
@@ -1211,7 +1185,6 @@ export function analyzeSvelte(
   }
   const problems: Problem[] = [];
   const result: Analysis = { media: [], problems };
-  const rules = options.rules ?? {};
   if (options.scene) {
     const module = ast.module as unknown as Node | null;
     const beats = readBeats(file, source, module);
@@ -1221,11 +1194,10 @@ export function analyzeSvelte(
     result.activity = activity.activity;
     problems.push(...activity.problems);
     if (module && playsVideoSound(module)) result.sound = true;
-    if (rules.layoutRoot) readRoot(file, source, ast as never, problems);
+    readRoot(file, source, ast as never, problems);
   }
   result.media = readMedia(file, source, ast, problems);
   const code = codeOnly(source, proseOf(ast));
-  readFontSizes(file, code, rules, problems);
   readBehaviour(file, code, ast, problems);
   // Read for warnings alone (deviations.ts), so a file they can't be read from refuses nothing.
   try {
@@ -1245,7 +1217,7 @@ export function analyzeSvelte(
 }
 
 /** Read a plain module's media imports and behaviour. One that isn't JavaScript is an error. */
-export function analyzeScript(file: string, source: string, rules: Rules = {}): Analysis {
+export function analyzeScript(file: string, source: string): Analysis {
   const problems: Problem[] = [];
   const comments: { start: number; end: number }[] = [];
   let program: unknown;
@@ -1283,7 +1255,6 @@ export function analyzeScript(file: string, source: string, rules: Rules = {}): 
   }
   const media = readMedia(file, source, program, problems);
   const code = codeOnly(source, comments);
-  readFontSizes(file, code, rules, problems);
   readBehaviour(file, code, program, problems);
   const takes: Take[] = [];
   readTakes(source, program as Node, takes);

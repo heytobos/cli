@@ -22,7 +22,7 @@ Everything `@tobos/cli` is built from, and the format it checks:
 | `deck/`            | the deck format: compiling and checking a deck. `deck/FORMAT.md` describes it |
 | `present/`         | the engine that presents a deck, and its API for scenes (`@tobos/present`)    |
 | `agent-pack/`      | the skill `tobos skill install` puts into your harness                        |
-| `templates/tobos/` | Tobos standard, the full house style, which new decks start from              |
+| `templates/tobos/` | Tobos standard, the full house style                                          |
 | `site/`            | tobos.ai's colours and typefaces, which the engine and Tobos standard use     |
 
 ```sh

@@ -1,4 +1,3 @@
-import type { Rules } from './analyze.ts';
 import type {
   DeckJson,
   MediaJson,
@@ -271,30 +270,4 @@ export function parseMediaJson(text: string | undefined): {
 export function formatMediaJson(media: MediaJson): string {
   const sorted = Object.entries(media).sort(([a], [b]) => a.localeCompare(b));
   return `${JSON.stringify(Object.fromEntries(sorted), null, 2)}\n`;
-}
-
-/** Parse master/master.json: the master's rules. A missing file means no rules. */
-export function parseMasterJson(text: string | undefined): { rules: Rules; problems: Problem[] } {
-  if (text === undefined) return { rules: {}, problems: [] };
-  const bad = (message: string) => ({
-    rules: {},
-    problems: [{ file: 'master/master.json', rule: 'master', message, severity: 'error' as const }],
-  });
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    return bad(`master/master.json is not valid JSON: ${(error as Error).message}`);
-  }
-  const rules = isObject(raw) ? raw.rules : undefined;
-  if (rules === undefined) return { rules: {}, problems: [] };
-  if (!isObject(rules)) return bad('"rules" must be an object.');
-  if (
-    rules.minFontSize !== undefined &&
-    (typeof rules.minFontSize !== 'number' || rules.minFontSize <= 0)
-  )
-    return bad('"minFontSize" is the smallest font size on stage, in px: a positive number.');
-  if (rules.layoutRoot !== undefined && typeof rules.layoutRoot !== 'boolean')
-    return bad('"layoutRoot" is true or false.');
-  return { rules: rules as Rules, problems: [] };
 }

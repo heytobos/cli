@@ -192,7 +192,10 @@ function decodedPath(url: string): string {
 }
 
 /** Whether what `roots` reach through their imports and links has a key (usedFromScenes). */
-function reachedFrom(files: Map<string, Uint8Array>, roots: string[]): (key: string) => boolean {
+export function reachedFrom(
+  files: Map<string, Uint8Array>,
+  roots: string[],
+): (key: string) => boolean {
   const used = new Set<string>();
   const globs: ((key: string) => boolean)[] = [];
   const queue = [...roots];

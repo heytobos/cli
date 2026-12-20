@@ -21,12 +21,9 @@ const standard = directoryTree(fileURLToPath(new URL('../../templates/tobos', im
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
 const checkDeck = async (tree: DeckTree) => (await buildDeck(tree)).problems;
 
-/** The standard master's rules; the tests below check without them unless they set them. */
-const RULES = JSON.stringify({ rules: { minFontSize: 28, layoutRoot: true } });
-
 /**
  * The sample deck with the standard master copied in, as `tobos new` gives every deck: its
- * master/ files and the media under media/master/. Without the master's rules.
+ * master/ files and the media under media/master/.
  */
 const sample: DeckTree = await (async () => {
   const { files, media } = await masterOf(standard);
@@ -34,7 +31,6 @@ const sample: DeckTree = await (async () => {
   for (const path of sampleDir.files()) all[path] = sampleDir.read(path)!;
   const own = JSON.parse(text(sampleDir.read('media.json')));
   all['media.json'] = new TextEncoder().encode(JSON.stringify({ ...media, ...own }));
-  all['master/master.json'] = new TextEncoder().encode('{}');
   return memoryTree(all);
 })();
 
@@ -57,7 +53,7 @@ const sampleOutline = parseOutline(text(sampleDir.read('outline.json'))).outline
 /** A build with an outline joined in, the sample's unless another is given, as a viewer reads it. */
 const outlined = (build: Build, outline: Outline = sampleOutline) => joinOutline(build, outline);
 
-function scene(module: string, body = '<p>hi</p>', instance = '') {
+function scene(module: string, body = '<Blank><p>hi</p></Blank>', instance = '') {
   return `<script module lang="ts">\n${module}\n</script>\n${instance ? `<script lang="ts">\n${instance}\n</script>\n` : ''}${body}\n`;
 }
 
@@ -420,7 +416,10 @@ describe('compiling', () => {
   it('reports Svelte warnings without failing', async () => {
     const problems = await checkDeck(
       variant({
-        'scenes/title.svelte': scene("export const beats = [{ id: 'a' }];", '<img src="x.png" />'),
+        'scenes/title.svelte': scene(
+          "export const beats = [{ id: 'a' }];",
+          '<Blank><img src="x.png" /></Blank>',
+        ),
       }),
     );
     expect(problems).toMatchObject([
@@ -531,7 +530,11 @@ describe('data', () => {
 describe('imports', () => {
   const importing = (line: string) =>
     variant({
-      'scenes/title.svelte': scene("export const beats = [{ id: 'a' }];", '<p>hi</p>', line),
+      'scenes/title.svelte': scene(
+        "export const beats = [{ id: 'a' }];",
+        '<Blank><p>hi</p></Blank>',
+        line,
+      ),
     });
 
   it('allow the runtime packages', async () => {
@@ -557,7 +560,7 @@ describe('imports', () => {
       'deck.json': JSON.stringify(deck),
       'scenes/title.svelte': scene(
         "export const beats = [{ id: 'a' }];",
-        '<p>hi</p>',
+        '<Blank><p>hi</p></Blank>',
         "import a from 'd3/../../etc/x.js';\nimport b from 'd3/';\nimport c from 'd3//x.js';",
       ),
     });
@@ -636,7 +639,7 @@ describe('imports', () => {
         "export * from './format.ts';\nexport * as format from './format.ts';\nexport { default as Pill } from './Pill.svelte';\nexport { default as tokens } from '../data/tokens.json';\nexport interface Point { x: number }",
       'scenes/title.svelte': scene(
         "export const beats = [{ id: 'a' }];",
-        '<p>hi</p>',
+        '<Blank><p>hi</p></Blank>',
         "import { visible, format, Pill, tokens, type Point } from '../lib/all.ts';\nimport Question, { beats as asked } from './question.svelte';",
       ),
     });
@@ -647,7 +650,7 @@ describe('imports', () => {
         'lib/all.ts': "export * from './format.ts';\nexport { hidden } from './format.ts';",
         'scenes/title.svelte': scene(
           "export const beats = [{ id: 'a' }];",
-          '<p>hi</p>',
+          '<Blank><p>hi</p></Blank>',
           "import { visible, Point } from '../lib/all.ts';",
         ),
       }),
@@ -671,7 +674,7 @@ describe('imports', () => {
         "import { 'a\\x2db' as y, c } from './names.js';\nimport { \\u0063 as d } from './names.js';\nexport { 'a-b' as e } from './names.js';\nexport const z = y + c + d;",
       'scenes/title.svelte': scene(
         "export const beats = [{ id: 'a' }];",
-        '<p>hi</p>',
+        '<Blank><p>hi</p></Blank>',
         "import { 'a\\u002db' as y } from '../lib/names.js';\nimport { z, e } from '../lib/use.js';",
       ),
     });
@@ -683,7 +686,7 @@ describe('imports', () => {
       variant({
         'scenes/title.svelte': scene(
           "import { motion } from '../master/index.ts';\nexport const beats = [{ id: 'a' }];",
-          '<p>hi</p>',
+          '<Blank><p>hi</p></Blank>',
           "import { Title, Hero } from '../master/index.ts';",
         ),
         'lib/x.ts': "import type { T } from './format.ts';\nimport { nope } from './format.ts';",
@@ -702,7 +705,7 @@ describe('imports', () => {
           ...files,
           'scenes/title.svelte': scene(
             "export const beats = [{ id: 'a' }];",
-            '<p>hi</p>',
+            '<Blank><p>hi</p></Blank>',
             instance,
           ),
         }),
@@ -780,7 +783,7 @@ describe('imports', () => {
       'lib/all.ts': "export * from 'gsap';",
       'scenes/title.svelte': scene(
         "export const beats = [{ id: 'a' }];",
-        '<p>hi</p>',
+        '<Blank><p>hi</p></Blank>',
         "import { anything } from '../lib/all.ts';",
       ),
     });
@@ -794,7 +797,7 @@ describe('media', () => {
       variant({
         'scenes/title.svelte': scene(
           "export const beats = [{ id: 'a' }];",
-          '<img src={odd} alt="" />',
+          '<Blank><img src={odd} alt="" /></Blank>',
           "import odd from '$media/constructor';",
         ),
         'master/tokens.css': ':root { --x: url(../media/toString); }',
@@ -1066,7 +1069,7 @@ describe('packages', () => {
       {
         'scenes/title.svelte': scene(
           "export const beats = [{ id: 'a' }];",
-          '<p>hi</p>',
+          '<Blank><p>hi</p></Blank>',
           "import * as THREE from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\nimport gsap from 'gsap';\nimport { line } from '../lib/chart.ts';",
         ),
         'lib/chart.ts': "export { line } from 'd3';\nexport const load = () => import('three');\n",
@@ -1086,7 +1089,11 @@ describe('packages', () => {
       withDependencies(
         { katex: '0.16.11' },
         {
-          'scenes/title.svelte': scene("export const beats = [{ id: 'a' }];", '<p>hi</p>', line),
+          'scenes/title.svelte': scene(
+            "export const beats = [{ id: 'a' }];",
+            '<Blank><p>hi</p></Blank>',
+            line,
+          ),
           'lib/look.css': 'p { color: red }',
         },
       );
@@ -1132,15 +1139,6 @@ describe('the master', () => {
     ]);
   });
 
-  it('takes its rules from master.json, which must make sense', async () => {
-    const build = await buildDeck(
-      variant({ 'master/master.json': JSON.stringify({ rules: { minFontSize: 'big' } }) }),
-    );
-    expect(errors(build.problems).map((p) => [p.file, p.rule])).toEqual([
-      ['master/master.json', 'master'],
-    ]);
-  });
-
   it('is copied with the dependencies its files import, not those only scenes import', async () => {
     const deck = JSON.parse(text(sample.read('deck.json')));
     deck.dependencies = { katex: '0.16.11', shiki: '1.22.0', d3: '7.9.0' };
@@ -1158,52 +1156,25 @@ describe('the master', () => {
   });
 });
 
-describe('the rules a master and the stage set', () => {
+describe('the rules the stage sets', () => {
   const check = (body: string, instance = "import { Content } from '../master/index.ts';") =>
     checkDeck(
       variant({
         'scenes/title.svelte': scene("export const beats = [{ id: 'a' }];", body, instance),
-        'master/master.json': RULES,
       }),
     );
   const rulesOf = async (body: string, instance?: string) =>
     (await check(body, instance)).map((p) => [p.rule, p.severity]);
 
-  it('find small type in every form CSS and GSAP write it', async () => {
-    const sizes = [
-      '<Content><p style="font: 600 18px/1.2 sans-serif">a</p></Content>',
-      '<Content><p style:font-size="14px">a</p></Content>',
-      '<Content><p style="font-size: 1rem">a</p></Content>',
-      '<Content><p>a</p></Content>\n<style>p { font: italic 20px serif; }</style>',
-    ];
-    for (const body of sizes)
-      expect(await rulesOf(body), body).toEqual([['master/min-font-size', 'error']]);
-    expect(
-      await rulesOf(
-        '<Content><p>a</p></Content>',
-        "import { Content } from '../master/index.ts';\nconst grow = { fontSize: 12 };",
-      ),
-    ).toEqual([['master/min-font-size', 'error']]);
-    expect(await rulesOf('<Content><p style="font-size: 2rem">a</p></Content>')).toEqual([]);
-    // em and % depend on context: neither is read as its leading digits in px.
-    for (const size of ["'1.5em'", "'10%'"])
-      expect(
-        await rulesOf(
-          '<Content><p>a</p></Content>',
-          `import { Content } from '../master/index.ts';\nconst grow = { fontSize: ${size} };`,
-        ),
-        size,
-      ).toEqual([]);
-  });
-
-  it('want one layout as the root', async () => {
-    expect(await rulesOf('<p>a</p>')).toEqual([['master/layout-root', 'warning']]);
-    expect(await rulesOf('<Content>a</Content>\n<p>b</p>')).toEqual([
-      ['master/layout-root', 'warning'],
-    ]);
+  it('want one component of the deck’s own as the root, on any master or none', async () => {
+    expect(await rulesOf('<p>a</p>')).toEqual([['scenes/root', 'warning']]);
+    expect(await rulesOf('<Content>a</Content>\n<p>b</p>')).toEqual([['scenes/root', 'warning']]);
     expect(await rulesOf('<Content>a</Content>\n<svelte:window />')).toEqual([]);
+    expect(
+      await rulesOf('<Card>a</Card>', "import Card from '../lib/Card.svelte';"),
+    ).not.toContainEqual(['scenes/root', 'warning']);
     expect(await rulesOf('<Card>a</Card>', "import Card from 'some-package';")).toContainEqual([
-      'master/layout-root',
+      'scenes/root',
       'warning',
     ]);
   });
@@ -1251,8 +1222,10 @@ describe('the rules a master and the stage set', () => {
     ).toEqual([]);
     // The same, as code, still counts.
     expect(
-      await rulesOf('<Content><p style="font-size: 12px">Write font-size: 12px</p></Content>'),
-    ).toEqual([['master/min-font-size', 'error']]);
+      await rulesOf(
+        '<Content><p>Write animation: pulse 1s infinite</p></Content>\n<style>p { animation: pulse 1s infinite; }</style>',
+      ),
+    ).toEqual([['motion/loop', 'warning']]);
   });
 
   it('reject the network, which the viewer blocks', async () => {
@@ -1290,7 +1263,7 @@ describe('the rules a master and the stage set', () => {
 });
 
 describe('media globs', () => {
-  const titled = (instance: string, body = '<p>hi</p>') =>
+  const titled = (instance: string, body = '<Blank><p>hi</p></Blank>') =>
     variant({
       'scenes/title.svelte': scene("export const beats = [{ id: 'a' }];", body, instance),
     });
@@ -1299,7 +1272,7 @@ describe('media globs', () => {
     const { problems, manifest, modules } = await buildDeck(
       titled(
         "const scans = import.meta.glob(['$media/sc*.png', '$media/**/*.webm']);",
-        '<img alt="" src={scans[\'$media/scan.png\']} />',
+        '<Blank><img alt="" src={scans[\'$media/scan.png\']} /></Blank>',
       ),
     );
     expect(problems).toEqual([]);
@@ -1617,35 +1590,32 @@ describe('source anyone can push', () => {
     "url( in tokens.css that doesn't close": {
       'master/tokens.css': `${text(sample.read('master/tokens.css'))}a { b: url(${' '.repeat(long)}`,
     },
-    'style:font-size with no size': { 'lib/a.js': `// style:font-size=${' '.repeat(long)}` },
-    'font: with no size': { 'lib/a.js': `// ${'font:'.repeat(long)}` },
+    'style:font-size with no size': {
+      'lib/A.svelte': `<script>const a = 'style:font-size=${' '.repeat(long)}';</script>`,
+    },
+    'font: with no size': {
+      'lib/A.svelte': `<script>const a = '${'font:'.repeat(long)}';</script>`,
+    },
     'animation: with no end': { 'lib/a.js': `// ${'animation:'.repeat(long)}` },
   };
 
   for (const [name, files] of Object.entries(inputs))
     it(`checks ${name} in linear time`, async () => {
       const started = performance.now();
-      await checkDeck(variant({ ...files, 'master/master.json': RULES }));
+      await checkDeck(variant(files));
       expect(performance.now() - started).toBeLessThan(3000);
     });
 
   it('still finds what those patterns are for', async () => {
     const problems = await checkDeck(
       variant({
-        'master/master.json': RULES,
-        'lib/a.js': [
-          "export const a = 'font: italic 20px serif';",
-          'export const b = \'style:font-size = { "14px" }\';',
-          "export const c = 'animation: pulse 1s infinite';",
-        ].join('\n'),
+        'lib/a.js': "export const c = 'animation: pulse 1s infinite';",
         'master/tokens.css': `${text(sample.read('master/tokens.css'))}a { b: url( 'nowhere.png' ); }`,
       }),
     );
     expect(problems.map((p) => [p.file, p.rule, p.line])).toEqual(
       expect.arrayContaining([
-        ['lib/a.js', 'master/min-font-size', 1],
-        ['lib/a.js', 'master/min-font-size', 2],
-        ['lib/a.js', 'motion/loop', 3],
+        ['lib/a.js', 'motion/loop', 1],
         ['master/tokens.css', 'media', expect.any(Number)],
       ]),
     );

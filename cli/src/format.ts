@@ -31,19 +31,27 @@ first chapter, \`chapter add\`, takes every scene, and \`chapter remove --all\` 
 out. \`tobos pull\` says what changed in it on the deck's page since. Exit code 4 means it changed
 meanwhile: \`tobos outline\`, then again.
 
-\`.tobos/\` holds this file and the version the copy is of: leave it be. A push leaves out what
+\`.tobos/\` holds this file, THEMES.md, and the version the copy is of: leave it be. A push leaves out what
 is in \`.tobos/\`, \`.git/\`, \`sources/\` and \`node_modules/\` at the copy's top.
 
 ${verbsAppendix('cli')}
 
 `;
 
-/** Writes WORKING, then the format guide as this server has it, into the copy's .tobos/. */
+/**
+ * Writes WORKING, then the format guide as this server has it, into the copy's .tobos/, and the
+ * guide to themes and masters beside it, THEMES.md, where the server has one.
+ */
 export async function writeFormatGuide(root: string, server: string): Promise<void> {
   const dir = join(root, '.tobos');
   mkdirSync(dir, { recursive: true });
-  const format = await request('/api/format', { anonymous: true, server });
+  const [format, themes] = await Promise.all([
+    request('/api/format', { anonymous: true, server }),
+    // Beside the format, not needed for it: without it, the copy goes on as it did before it.
+    request('/api/format/themes', { anonymous: true, server }).catch(() => undefined),
+  ]);
   if (!format.ok)
     throw new CliError(`Couldn't fetch the format guide from ${server} (${format.status}).`);
   writeFileSync(join(dir, 'FORMAT.md'), WORKING + (await format.text()));
+  if (themes?.ok) writeFileSync(join(dir, 'THEMES.md'), await themes.text());
 }

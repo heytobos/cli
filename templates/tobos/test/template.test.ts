@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildDeck, parseOutline } from '@tobos/deck';
 import { directoryTree } from '@tobos/deck/node';
@@ -22,9 +22,7 @@ describe('Tobos standard', () => {
       Object.keys(build.manifest!.scenes).sort(),
     );
     expect(build.manifest!.styles).toHaveLength(1);
-    expect(JSON.parse(readFileSync(`${root}/master/master.json`, 'utf8'))).toEqual({
-      rules: { minFontSize: 28, layoutRoot: true },
-    });
+    expect(existsSync(`${root}/master/master.json`)).toBe(false);
   });
 
   it('ships every font with its licence', () => {

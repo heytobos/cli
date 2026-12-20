@@ -44,7 +44,7 @@ Exit codes: 1 error, 2 the check failed, 3 not logged in, 4 conflict, 5 a limit 
 
 ## How Tobos works
 
-- **Themes.** Every deck follows a theme, its look; the default is the person's own Tobos standard. Publishing a theme offers the version to each following deck's owner, who updates when they choose. A version publishes once: a mistake is fixed by publishing a new one. A theme stays in its drive: it doesn't move with decks.
+- **Themes.** Every deck follows a theme, its look; the default is the person's own Tobos blank, a white page. Publishing a theme offers the version to each following deck's owner, who updates when they choose. A version publishes once: a mistake is fixed by publishing a new one. A theme stays in its drive: it doesn't move with decks.
 - **Outline, notes, captions** live on the server, not in files, and change at once. A new scene's file shows nowhere until it is placed. Notes are the presenter's alone; a caption shows under the slide on the share link. The person edits notes on the web too: the last save wins.
 - **Comments.** The person's own comments, each attached to a spot or an area on a slide of the deck. If you carry one out, delete it afterwards.
 - **Folders.** A folder stays when it empties. A shortcut to a deck shared with the person leaves the deck its owner's. Deleted decks and folders wait 30 days in the trash, which you can't see. Deleting, restoring, leaving a shared deck and removing a shortcut happen only on the web.
@@ -54,7 +54,7 @@ Exit codes: 1 error, 2 the check failed, 3 not logged in, 4 conflict, 5 a limit 
 
 ## Rules
 
-- Before writing a slide, read the format and the deck's master guide (a copy's `AGENTS.md` points to both).
+- Before writing a slide, read the format and the deck's master guide (a copy's `AGENTS.md` points to both). Before changing a master, or making a theme, read `.tobos/THEMES.md`.
 - Read notes just before changing them, or you overwrite the person's edit.
 - Copy a deck's link as Tobos gave it, never from memory: its host isn't the one you talk to.
 - Move only what they asked, to where they named. To another drive, run it dry first and move on their yes: a move from Personal into a workspace can't be undone.

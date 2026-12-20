@@ -1,13 +1,7 @@
 import { init as initLexer, parse as lexImports } from 'es-module-lexer';
 import { compile as compileSvelte, VERSION as SVELTE_VERSION } from 'svelte/compiler';
-import {
-  analyzeScript,
-  analyzeSvelte,
-  exportsBeats,
-  type Analysis,
-  type Rules,
-} from './analyze.ts';
-import { ID, parseDeckJson, parseMasterJson, parseMediaJson } from './deck-json.ts';
+import { analyzeScript, analyzeSvelte, exportsBeats, type Analysis } from './analyze.ts';
+import { ID, parseDeckJson, parseMediaJson } from './deck-json.ts';
 import { deviationsOf } from './deviations.ts';
 import { sha256 } from './hash.ts';
 import { compileMedia, MEDIA } from './media-imports.ts';
@@ -125,7 +119,7 @@ function packageImports(
   );
 }
 
-function compileFile(path: string, source: string, rules: Rules, isScene: boolean): CompiledFile {
+function compileFile(path: string, source: string, isScene: boolean): CompiledFile {
   const problems: Problem[] = [];
   let code = '';
   let analysis: Analysis = { media: [], problems: [] };
@@ -183,7 +177,7 @@ function compileFile(path: string, source: string, rules: Rules, isScene: boolea
       });
       return { code: '', imports: [], analysis, problems };
     }
-    analysis = analyzeSvelte(path, source, { scene: isScene, rules });
+    analysis = analyzeSvelte(path, source, { scene: isScene });
   } else {
     try {
       code = path.endsWith('.ts') ? stripTypes(source) : source;
@@ -197,7 +191,7 @@ function compileFile(path: string, source: string, rules: Rules, isScene: boolea
       });
       return { code: '', imports: [], analysis, problems };
     }
-    analysis = analyzeScript(path, code, rules);
+    analysis = analyzeScript(path, code);
     // Not JavaScript: said once, where it stops being, and nothing more is read from it.
     if (analysis.problems.some((p) => p.rule === 'compile' && p.severity === 'error'))
       return { code: '', imports: [], analysis, problems: [...problems, ...analysis.problems] };
@@ -236,20 +230,40 @@ const sourcesIn = (files: Iterable<string>, folders: string[]) =>
 
 /** The deck's dependencies its master imports. Compiles the master; never runs it. */
 export async function masterDependencies(tree: DeckTree): Promise<Record<string, string>> {
+  return (await importsOf(tree, sourcesIn(tree.files(), ['master/']))).dependencies;
+}
+
+/**
+ * The deck's files that `paths` import, themselves among them, the media they import (media.json's
+ * names, and globs' patterns) and the dependencies of deck.json, through every import they make.
+ * Compiles them; never runs them.
+ */
+export async function importsOf(
+  tree: DeckTree,
+  paths: string[],
+): Promise<{
+  files: string[];
+  media: { names: string[]; patterns: string[] };
+  dependencies: Record<string, string>;
+}> {
   const dependencies = parseDeckJson(readText(tree, 'deck.json')).deck?.dependencies ?? {};
-  const { rules } = parseMasterJson(readText(tree, 'master/master.json'));
-  const { compiled } = await compileGraph(tree, sourcesIn(tree.files(), ['master/']), {
-    rules,
-    scenes: new Set(),
-    dependencies,
-  });
-  return Object.fromEntries(
-    Object.keys(packageImports(compiled, dependencies)).map((name) => [name, dependencies[name]!]),
-  );
+  const { compiled } = await compileGraph(tree, paths, { scenes: new Set(), dependencies });
+  const refs = [...compiled.values()].flatMap((file) => file.analysis.media);
+  const named = (pattern: boolean) =>
+    [...new Set(refs.filter((ref) => !!ref.pattern === pattern).map((ref) => ref.name))].sort();
+  return {
+    files: [...compiled.keys()].sort(),
+    media: { names: named(false), patterns: named(true) },
+    dependencies: Object.fromEntries(
+      Object.keys(packageImports(compiled, dependencies)).map((name) => [
+        name,
+        dependencies[name]!,
+      ]),
+    ),
+  };
 }
 
 interface GraphOptions {
-  rules: Rules;
   cache?: BuildCache;
   scenes: Set<string>;
   dependencies: Record<string, string>;
@@ -278,12 +292,10 @@ async function compileGraph(
     const source = readText(tree, path);
     if (source === undefined) continue;
     const isScene = options.scenes.has(path);
-    const key = sha256(
-      `${SVELTE_VERSION}\0${JSON.stringify(options.rules)}\0${isScene}\0${path}\0${source}`,
-    );
+    const key = sha256(`${SVELTE_VERSION}\0${isScene}\0${path}\0${source}`);
     let file = options.cache?.get(key) ?? fresh.get(key);
     if (!file) {
-      file = compileFile(path, source, options.rules, isScene);
+      file = compileFile(path, source, isScene);
       fresh.set(key, file);
     }
     compiled.set(path, file);
@@ -569,8 +581,6 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
   problems.push(...deckProblems);
   const { media, problems: mediaProblems } = parseMediaJson(readText(tree, 'media.json'));
   problems.push(...mediaProblems);
-  const { rules, problems: masterProblems } = parseMasterJson(readText(tree, 'master/master.json'));
-  problems.push(...masterProblems);
   if (!deck) return { problems, modules };
 
   // A top-level file of scenes/ that exports beats is a scene, its id its name, placed in the
@@ -600,7 +610,6 @@ export async function buildDeck(tree: DeckTree, options: BuildOptions = {}): Pro
 
   const dependencies = deck.dependencies ?? {};
   const graph = await compileGraph(tree, sourcesIn(files, ['scenes/', 'master/', 'lib/']), {
-    rules,
     cache: options.cache,
     scenes: sceneFiles,
     dependencies,
