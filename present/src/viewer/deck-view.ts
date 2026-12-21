@@ -330,7 +330,9 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       caption = captions(root, sharedConfig.captions ?? {}, {
         scenes: () => player.manifest.chapters.flatMap((c) => c.scenes),
         scene: () => player.position?.scene,
+        beat: () => player.position?.beat,
         step: (delta) => player.step(delta),
+        goTo: (scene, beat) => void player.go({ scene, beat }),
       });
       caption.moved();
     });

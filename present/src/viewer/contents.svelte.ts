@@ -11,6 +11,8 @@ export function sceneProps(beat: string, index: number): SceneProps {
 
 export interface Strip {
   set: (state: { on: boolean; current: number; pointed: number }) => void;
+  /** Another scene's beats, the strip staying where it is. */
+  beats: (beats: string[]) => void;
   /** Back on the page of the step on stage, or the first, from one a chevron turned to. */
   reset: () => void;
   destroy: () => void;
@@ -23,6 +25,7 @@ export function strip(
   show: (step: number) => void,
   turned: (step: number) => void,
 ): Strip {
+  let list = beats;
   const props = $state({
     beats,
     on: false,
@@ -30,7 +33,7 @@ export function strip(
     pointed: -1,
     title: (_: string, k: number) => `Step ${k + 1}`,
     label: (_: string, k: number) => `Step ${k + 1}`,
-    show: (beat: string) => show(beats.indexOf(beat)),
+    show: (beat: string) => show(list.indexOf(beat)),
     summary: `${beats.length} steps`,
     onturn: turned,
   });
@@ -38,8 +41,13 @@ export function strip(
   return {
     set: ({ on, current, pointed }) => {
       props.on = on;
-      props.current = on ? (beats[current] ?? null) : null;
+      props.current = on ? (list[current] ?? null) : null;
       props.pointed = pointed;
+    },
+    beats: (next) => {
+      list = next;
+      props.beats = next;
+      props.summary = `${next.length} steps`;
     },
     reset: () => instance.reset(),
     destroy: () => void unmount(instance),

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./node": "./src/node.ts",
+    "./captions": "./src/captions.ts",
     "./format-problems": "./src/format-problems.ts",
     "./hash": "./src/hash.ts",
     "./merge": "./src/merge.ts",

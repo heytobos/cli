@@ -5,10 +5,13 @@
  * - Where: under the slide, on every window, starting where the slide starts and at most 34 em
  *   wide, so it starts in the same place on every scene and every deck, and only its end moves,
  *   into the black below.
- * - How tall: as the deck's longest caption needs, up to six lines, so the slide stays put from
- *   scene to scene; a longer one scrolls, its edge fading. A phone held upright, whose slide is
+ * - How tall: as the deck's longest caption (or beat's line) needs, up to six lines, so the slide
+ *   stays put from scene to scene; a longer one scrolls, its edge fading. A phone held upright, whose slide is
  *   full width anyway, gives it all the height left, slide and caption from the top.
- * - What: the scene's place in the deck ("3 / 12"), then its caption.
+ * - What: the scene's place in the deck ("3 / 12"), then its caption. On a scene of several beats,
+ *   the beat's own line of it (@tobos/deck/captions), and after the scene's place the beats' dots,
+ *   the contents' own: the beat on stage in ink, a dot's number under the pointer, a click putting
+ *   that beat on stage.
  * - Dragging: the divider trades the slide's size against the caption's room, the slide's top
  *   fixed, and stops where the trade stops paying. The link remembers it.
  * - Control: a Captions button first in the bar, and C, as on YouTube. On from the start; the link
@@ -19,13 +22,19 @@
  */
 import { divider as splits } from '@tobos/site/divider';
 import { hasTooltip, setTooltip } from '@tobos/site/tooltip';
+import { captionLines, captionOfBeat } from '@tobos/deck/captions';
+import { strip, type Strip } from './contents.svelte.ts';
 import { onSwipe, onTap } from './taps.ts';
 
 export interface CaptionsDeck {
-  scenes: () => { id: string; title: string }[];
+  scenes: () => { id: string; title: string; beats: readonly string[] }[];
   scene: () => number | undefined;
+  /** The beat on stage, of the scene's. */
+  beat: () => number | undefined;
   /** A step of the deck, as a tap or swipe on the slide makes. */
   step: (delta: 1 | -1) => void;
+  /** A beat of a scene put on stage, as a click on its dot does. */
+  goTo: (scene: number, beat: number) => void;
 }
 
 const KEY = 'tobos:captions';
@@ -142,8 +151,14 @@ export function captions(
     let most = 0;
     const scenes = deck.scenes();
     for (const [i, scene] of scenes.entries()) {
-      fill(probe, i, scenes.length, texts[scene.id]);
-      most = Math.max(most, probe.scrollHeight);
+      // Each of its beats' lines, the last with the lines after it; one caption, one beat.
+      const text = texts[scene.id] ?? '';
+      const beats = scene.beats.length;
+      const shown = beats > 1 ? Math.min(beats, captionLines(text).length) : 1;
+      for (let beat = 0; beat < shown; beat++) {
+        fill(probe, i, scenes.length, captionOfBeat(text, beat, beats), beats > 1);
+        most = Math.max(most, probe.scrollHeight);
+      }
     }
     measured.set(key, most);
     return most;
@@ -413,20 +428,53 @@ export function captions(
   addEventListener('pointermove', wake);
   addEventListener('pointerdown', wake);
 
+  // One head, kept from scene to scene and beat to beat: its place written over, its dots (the
+  // scene's, while it has several) given the next scene's beats. The words under it change at
+  // once, as subtitles do: any fade between two lines reads as a flicker.
+  const dotsHost = document.createElement('span');
+  const head = headOf(0, 0, dotsHost);
+  let dots: { beats: string; strip: Strip } | undefined;
   let drawn: string | undefined;
   const draw = () => {
     const scenes = deck.scenes();
     const at = deck.scene() ?? 0;
     const scene = scenes[at];
-    if (!scene || drawn === scene.id) return;
-    drawn = scene.id;
-    fill(label, at, scenes.length, texts[scene.id]);
+    if (!scene) return;
+    const beats = scene.beats.length;
+    const beat = Math.min(deck.beat() ?? 0, Math.max(0, beats - 1));
+    if (head.parentNode !== label) label.replaceChildren(head);
+    number(head, at, scenes.length);
+    dotsHost.hidden = beats < 2;
+    // A dot in focus, hidden: let go of it, so no key presses it for a beat this scene hasn't.
+    if (beats < 2 && dotsHost.contains(document.activeElement))
+      (document.activeElement as HTMLElement).blur();
+    if (beats > 1) {
+      const ids = scene.beats.join(' ');
+      if (!dots)
+        dots = {
+          beats: ids,
+          strip: strip(
+            dotsHost,
+            [...scene.beats],
+            (k) => deck.goTo(deck.scene() ?? 0, k),
+            () => {},
+          ),
+        };
+      else if (dots.beats !== ids) {
+        dots.beats = ids;
+        dots.strip.beats([...scene.beats]);
+      }
+      dots.strip.set({ on: true, current: beat, pointed: -1 });
+    }
+    const words = captionOfBeat(texts[scene.id] ?? '', beat, beats);
+    // The same words held over a beat are drawn once: only the dots move.
+    const key = `${scene.id}\n${words}`;
+    if (drawn === key) return;
+    drawn = key;
+    while (head.nextSibling) head.nextSibling.remove();
+    head.after(...paragraphs(words));
     label.scrollTop = 0;
     placeLabel();
-    // The new words fade in.
-    label.classList.remove('tc-fresh');
-    void label.offsetWidth;
-    label.classList.add('tc-fresh');
   };
 
   const setOpen = (on: boolean, chosen = false) => {
@@ -462,17 +510,46 @@ export function captions(
   return { moved: () => open && draw() };
 }
 
-/** The scene's place in the deck, then its caption's paragraphs. */
-function fill(el: HTMLElement, at: number, total: number, text: string | undefined) {
+/**
+ * The scene's place in the deck and, on a scene of several beats, its dots (`beats`: the strip's
+ * host, or `true` for a stand-in as tall, measuring); then its words.
+ */
+function fill(
+  el: HTMLElement,
+  at: number,
+  total: number,
+  text: string | undefined,
+  beats: HTMLElement | boolean,
+) {
+  el.replaceChildren(headOf(at, total, beats), ...paragraphs(text));
+}
+
+/** The head: the scene's place in the deck, then its dots' host, if it has one. */
+function headOf(at: number, total: number, beats: HTMLElement | boolean) {
   const head = document.createElement('div');
   head.className = 'tc-head';
-  const num = document.createElement('span');
-  num.textContent = String(at + 1);
-  const of = document.createElement('span');
-  of.textContent = `/ ${total}`;
-  head.append(num, of);
-  head.setAttribute('aria-label', `Scene ${at + 1} of ${total}`);
-  const body = (text ?? '')
+  head.append(document.createElement('span'), document.createElement('span'));
+  number(head, at, total);
+  if (beats) {
+    const host = beats === true ? document.createElement('span') : beats;
+    host.className = 'tc-beats';
+    head.append(host);
+  }
+  return head;
+}
+
+/** The head's place written over: "3 / 12", only where it changed, the label being live. */
+function number(head: Element, at: number, total: number) {
+  const label = `Scene ${at + 1} of ${total}`;
+  if (head.getAttribute('aria-label') === label) return;
+  head.children[0]!.textContent = String(at + 1);
+  head.children[1]!.textContent = `/ ${total}`;
+  head.setAttribute('aria-label', label);
+}
+
+/** A caption's paragraphs. */
+function paragraphs(text: string | undefined) {
+  return (text ?? '')
     .split(/\n\s*\n/)
     .map((t) => t.trim())
     .filter(Boolean)
@@ -481,7 +558,6 @@ function fill(el: HTMLElement, at: number, total: number, text: string | undefin
       p.textContent = t;
       return p;
     });
-  el.replaceChildren(head, ...body);
 }
 
 /** The bar's buttons as icons alone: their words become their names and tooltips. */
@@ -564,8 +640,9 @@ html.tc-appearing .tc-label.on-ink.tc-shown { transition: opacity .15s var(--eas
 .tc-label .tc-head { display: flex; gap: .4em; align-items: baseline; margin-bottom: .5em;
   font: 400 var(--text-small)/1.4 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-3); }
 .tc-label .tc-head:last-child { margin-bottom: 0; }
-.tc-label.tc-fresh > * { animation: tc-fresh var(--t-ui) var(--ease); }
-@keyframes tc-fresh { from { opacity: 0; } }
+/* The beats' dots after the scene's place, centred on its line, the strip's own size. */
+.tc-label .tc-beats { display: flex; align-self: center; min-height: 5px; margin-left: .6em; }
+.tc-label .tc-beats[hidden] { display: none; }
 
 /* The divider: the look's (.divider), shown only while the pointer moves, it has the focus or it is
    dragged. */
@@ -579,7 +656,6 @@ html.tc-awake .tc-divider::before, html.tc-awake .tc-divider::after,
 
 @media (prefers-reduced-motion: reduce) {
   .tc-label.on-ink, .tc-label.on-ink.tc-shown, .tc-divider, .tc-divider::before, .tc-divider::after { transition: none !important; }
-  .tc-label.tc-fresh > * { animation: none; }
 }
 `;
   return el;
