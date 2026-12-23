@@ -20,7 +20,7 @@ Tobos Mail opens the inboxes the person connected to it to you, read live from t
 - `sort` labels, archives and marks read, and all of it can be undone the same way. The trash is `trash`'s: in Gmail a message stays there 30 days, and `trash --restore` brings it back.
 - It adds the labels the inbox has, as `labels` lists them. A new label is the person's to make, in their mail app.
 - An Outlook inbox (`inboxes` says `microsoft`) has folders where Gmail has labels: `labels` lists them with `UNREAD` and `STARRED` (Outlook's flag). A message is in one folder, so adding a folder's label moves it there, and `trash --restore` brings it back to the Inbox. Its search takes Gmail's words as near as Outlook can: words, `from:`, `to:`, `subject:`, `is:unread`, `is:starred`, `has:attachment`, `in:`, dates.
-- An IMAP inbox (`inboxes` says `imap`, `at` names iCloud, GMX, WEB.DE or Yahoo) has folders too, as Outlook's. A message moved to another folder, the trash included, has a new id there: `sort` and `trash` answer with it (`ids`, old to new), and `trash --restore` takes the new one. Its search takes Gmail's words as near as IMAP can, without `OR` or `has:attachment`.
+- An IMAP inbox (`inboxes` says `imap`, `at` names its provider, such as GMX or Hetzner) has folders too, as Outlook's. A message moved to another folder, the trash included, has a new id there: `sort` and `trash` answer with it (`ids`, old to new), and `trash --restore` takes the new one. Its search takes Gmail's words as near as IMAP can, without `OR` or `has:attachment`.
 - Before you sort more than a handful of messages, show the person what you mean to do, and do it once they say yes. Note the ids you moved, so it can be taken back.
 
 ## Drafts and sending
