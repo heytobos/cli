@@ -588,7 +588,7 @@ describe('tobos', () => {
           workspace: 'Personal',
           drive: 'My drive',
           folders: [
-            { path: '/Customers', shareLink: 'https://present.example/f/xyz' },
+            { path: '/Customers', shareLink: 'https://content.example/f/xyz' },
             { path: '/Talks', shareLink: null },
           ],
         },
@@ -620,7 +620,7 @@ describe('tobos', () => {
         [
           'My drive in Personal',
           '/Customers/',
-          '      share link, for people without an account: https://present.example/f/xyz',
+          '      share link, for people without an account: https://content.example/f/xyz',
           '/Talks/',
           '      share link: off (the person turns it on under the folder’s Share, in Tobos)',
           'd1  /Customers/Acme pitch',
@@ -652,7 +652,7 @@ describe('tobos', () => {
           '',
           'My drive in Personal',
           '/Customers/',
-          '      share link, for people without an account: https://present.example/f/xyz',
+          '      share link, for people without an account: https://content.example/f/xyz',
           '/Talks/',
           '      share link: off (the person turns it on under the folder’s Share, in Tobos)',
           '',
