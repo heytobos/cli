@@ -91,7 +91,7 @@ function some(items: string[], most: number, more = ''): string {
   return `${items.slice(0, most).join(', ')} and ${items.length - most} more${more}`;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** Warnings, never errors, for values the deck's own files write by hand, if it follows a theme. */
 export function deviationsOf(tree: DeckTree, written: Map<string, Written[]>): Problem[] {

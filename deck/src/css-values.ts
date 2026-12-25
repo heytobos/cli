@@ -71,12 +71,12 @@ function bare(written: string): string {
   return text;
 }
 
-/** The value bare, with the calls to `names` blanked: what it takes from variables, and its URLs. */
-function without(written: string, names = 'var|url|env'): string {
+/** The value bare, with what it takes from variables, and its URLs, blanked. */
+function without(written: string): string {
   const text = bare(written);
   let out = '';
   let last = 0;
-  const pattern = FUNCTION(names);
+  const pattern = FUNCTION('var|url|env');
   for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
     out += text.slice(last, match.index) + ' ';
     last = closing(text, match.index + match[0].length);

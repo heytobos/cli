@@ -10,12 +10,9 @@ const gzipped = promisify(gzip);
 const BLOCK = 512;
 
 /** Files, by path, as one gzipped tar: compressed off the event loop, as a deck may be 100 MB. */
-export async function packTar(
-  files: Iterable<[string, Uint8Array]>,
-  mtime = new Date(),
-): Promise<Uint8Array> {
+export async function packTar(files: Iterable<[string, Uint8Array]>): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
-  const seconds = Math.floor(mtime.getTime() / 1000);
+  const seconds = Math.floor(Date.now() / 1000);
   for (const [path, bytes] of files) {
     const name = Buffer.from(path, 'utf8');
     if (name.length > 100) {

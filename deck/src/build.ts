@@ -433,8 +433,8 @@ function notExported(spec: string, target: string, name: string, exported: strin
 /**
  * Address each module by its content, `m/<hash>.js`, its imports of the deck's other files
  * rewritten to their addresses. So a module's address is new exactly when its code or anything it
- * reaches is: a viewer following a push keeps a scene whose address is the same (player.ts). A deck
- * with an import cycle can't be addressed so: its imports become import-map specifiers
+ * reaches is: a viewer following a push keeps a scene whose address is the same (player.svelte.ts).
+ * A deck with an import cycle can't be addressed so: its imports become import-map specifiers
  * (`@deck/<path>`), and it isn't `linked`.
  */
 function emitModules(

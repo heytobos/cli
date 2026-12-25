@@ -62,8 +62,8 @@ export const TITLE_MAX = 200;
 const own = <T>(entries: [string, T][]): Record<string, T> =>
   Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(entries));
 
-function problem(message: string, rule = 'deck-json'): Problem {
-  return { file: FILE, rule, message, severity: 'error' };
+function problem(message: string): Problem {
+  return { file: FILE, rule: 'deck-json', message, severity: 'error' };
 }
 
 export function isObject(value: unknown): value is Record<string, unknown> {

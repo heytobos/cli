@@ -21,8 +21,8 @@ const addressOf = (value: string | undefined) => {
 };
 
 /** The proxy the environment names, if any, as curl and npm read it. */
-export const proxyOf = (env: NodeJS.ProcessEnv = process.env): string | undefined =>
-  addressOf(PROXY_VARS.map((name) => env[name]).find((value) => !!value?.trim()));
+export const proxyOf = (): string | undefined =>
+  addressOf(PROXY_VARS.map((name) => process.env[name]).find((value) => !!value?.trim()));
 
 /** What fetch goes through now: Node's own, undici with the proxy, or that and the computer's certificates. */
 let through: 'node' | 'proxy' | 'computer' = 'node';
