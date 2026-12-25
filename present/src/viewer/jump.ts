@@ -7,7 +7,7 @@ const WAIT = 2500;
  * A scene by its number, as Keynote and PowerPoint go to a slide: digits typed anywhere on a share
  * link show "Go to 9 ↵" over its bar, and Enter goes there; Esc, or a pause, drops them.
  */
-export function numberJump(deck: ContentsDeck, onJump: () => void): { dispose: () => void } {
+export function numberJump(deck: ContentsDeck, onJump: () => void) {
   const chip = document.createElement('div');
   chip.className = 'tobos-jump tobos-chrome on-ink';
   chip.hidden = true;
@@ -67,11 +67,4 @@ export function numberJump(deck: ContentsDeck, onJump: () => void): { dispose: (
     timer = window.setTimeout(clear, WAIT);
   };
   window.addEventListener('keydown', onKey, true);
-  return {
-    dispose: () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('keydown', onKey, true);
-      chip.remove();
-    },
-  };
 }

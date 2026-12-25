@@ -148,7 +148,7 @@
     began: string[];
     base: Record<string, number>;
   }
-  const KEPT = `tobos:presenting:${typeof location === 'undefined' ? '' : location.pathname}`;
+  const KEPT = `tobos:presenting:${location.pathname}`;
   let kept = $state<Kept | null>(
     (() => {
       try {
@@ -207,12 +207,12 @@
   let timer = $state.raw(NEW_TIMER);
   const elapsed = $derived(seconds(timer, now));
   const pauseTimer = () => (timer = toggled(timer, (now = Date.now())));
-  const resetting = new Confirm(3000);
-  const stopping = new Confirm(3000);
+  const resetting = new Confirm();
+  const stopping = new Confirm();
 
   const storage = () => {
     try {
-      return typeof localStorage === 'undefined' ? undefined : localStorage;
+      return localStorage;
     } catch {
       // Reading it throws where the browser blocks a site's data.
       return undefined;
@@ -268,11 +268,7 @@
   const fitAgain = () =>
     relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide, next: DEFAULT_LAYOUT.next });
 
-  /**
-   * A divider (divider.ts) between two parts of the layout: dragged or moved by its arrows it lays
-   * both slides out again, and this browser keeps where it was let go; a double click, or Enter,
-   * on any of them fits them all again.
-   */
+  /** A divider (divider.ts) between two parts of the layout; reset, it fits all of them again. */
   const splits = (which: 'left' | 'slide' | 'next') =>
     divider({
       orientation: which === 'left' ? 'vertical' : 'horizontal',
@@ -626,10 +622,8 @@
   });
 
   /**
-   * Start a new session, so a rehearsal's or the last class's answers don't show: its counts from
-   * zero, and the phones asked to join it. Or continue the session before instead of the new one
-   * Present began, as after a break. Both from the session's chip, which asks before a new one;
-   * the downloads keep every answer all the same.
+   * A new session, or the one before continued instead of the one Present began. The downloads keep
+   * every answer all the same.
    */
   let changingSession = $state(false);
   /** A new session asked for, and the session that was the room's then. */
@@ -782,11 +776,10 @@
     outline = current.outline;
     chapters = current.manifest.chapters;
     title = config.manifest.title;
-    const onMessage = (event: MessageEvent) => {
+    window.addEventListener('message', (event) => {
       const introduced = audienceIn(event);
       if (introduced && !introduced.closed) audience = introduced;
-    };
-    window.addEventListener('message', onMessage);
+    });
     sync = joinWindows(config.deck, 'presenter', {
       current: () => refOf(position),
       onEnd: goHome,
@@ -833,34 +826,29 @@
       else if (what === 'fullscreen') fullscreen();
     };
     window.addEventListener('keydown', onKey);
-    const leave = () => writer?.leave();
-    window.addEventListener('pagehide', leave);
-    const closed = window.setInterval(() => {
+    window.addEventListener('pagehide', () => writer?.leave());
+    window.setInterval(() => {
       if (audience?.closed) audience = null;
       now = Date.now();
     }, 500);
     // Back from a lost connection, the server may have forgotten where the presenter is.
-    const unlisten =
-      config.live && config.events
-        ? listen(
-            config.events,
-            'note-texts',
-            (data) => (notes = JSON.parse(data)),
-            () => {
-              if (showing) report(refOf(position));
-            },
-          )
-        : undefined;
-    // The session the room's answers go into, for the chip, from the same stream.
-    const unlistenSession =
-      config.live && config.events
-        ? listen(config.events, 'session', (data) => {
-            const next = JSON.parse(data) as PresenterSession;
-            skew = next.now - Date.now();
-            session = next;
-          })
-        : undefined;
-    const stop = follow(
+    if (config.live && config.events) {
+      listen(
+        config.events,
+        'note-texts',
+        (data) => (notes = JSON.parse(data)),
+        () => {
+          if (showing) report(refOf(position));
+        },
+      );
+      // The session the room's answers go into, for the chip, from the same stream.
+      listen(config.events, 'session', (data) => {
+        const next = JSON.parse(data) as PresenterSession;
+        skew = next.now - Date.now();
+        session = next;
+      });
+    }
+    follow(
       config,
       () => [current, next],
       () => {
@@ -871,21 +859,6 @@
         show(current.position ?? firstShown(current.outline), false);
       },
     );
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pagehide', leave);
-      window.removeEventListener('message', onMessage);
-      window.clearInterval(closed);
-      window.clearTimeout(peekTimer);
-      stopping.cancel();
-      resetting.cancel();
-      stop();
-      unlisten?.();
-      unlistenSession?.();
-      sync.close();
-      current.destroy();
-      next.destroy();
-    };
   });
 
   function sceneIndex(chapter: number, scene: number): number {

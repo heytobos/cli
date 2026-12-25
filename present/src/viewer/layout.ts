@@ -1,6 +1,6 @@
 /**
- * How the presenter's view divides its screen: Now and the notes on the left, the time, Next and
- * the scenes on the right. The choice stays, in this browser, for every deck.
+ * How the presenter's view divides its screen: Now and the notes on the left, Next and the
+ * scenes on the right. The choice stays, in this browser, for every deck.
  */
 export interface Layout {
   /** The left column's share of the width; 0 fits it to the slide. */
@@ -18,7 +18,7 @@ export const NOTE_SIZES = [16, 18, 20, 24, 28, 32, 40];
 /** A divider's width: it is dragged from anywhere across it. */
 export const GUTTER = 18;
 /** Room kept for the notes: their heading, and nine lines at the default size. */
-export const NOTES_ROOM = 40 + 9 * 24 * 1.5;
+const NOTES_ROOM = 40 + 9 * 24 * 1.5;
 const KEY = 'tobos:presenter-layout';
 /** The left column's share, fitted: no more than LEFT_FITTED_MOST, so Next keeps room worth looking at. */
 const LEFT_LEAST = 0.45;
@@ -82,8 +82,6 @@ export function noteSize(size: number, by: 1 | -1): number {
 export interface Arranged {
   left: number;
   pane: number;
-  /** The height at which Now's slide fills the column's width: the most it takes. */
-  fullSlide: number;
   next: number;
   /**
    * Next is as wide as Now, laid out as it comes, and would be larger without: the first divider
@@ -93,7 +91,7 @@ export interface Arranged {
 }
 
 /** The scenes' least height under Next: three rows, and the divider between them. */
-export const LIST_LEAST = 150 + GUTTER;
+const LIST_LEAST = 150 + GUTTER;
 
 /**
  * Sizes for a main area `width` by `height`, Now's label `label` high and Next's `nextLabel` (each
@@ -107,8 +105,8 @@ export function arrange(
     height,
     label,
     notes,
-    nextLabel = 0,
-  }: { width: number; height: number; label: number; notes: boolean; nextLabel?: number },
+    nextLabel,
+  }: { width: number; height: number; label: number; notes: boolean; nextLabel: number },
 ): Arranged {
   const room = notes ? Math.min(NOTES_ROOM, 0.45 * height) + GUTTER / 2 : 0;
   const dragged = notes && layout.slide < 1 ? layout.slide * height - GUTTER / 2 : undefined;
@@ -120,6 +118,7 @@ export function arrange(
   // A column dragged wider has the slide grow into the notes' room, as far as one dragged would.
   const most = !notes ? height : layout.left ? SLIDE_MOST * height - GUTTER / 2 : height - room;
   const left = Math.max(0, (layout.left || fitted) * width - GUTTER / 2);
+  // The height at which Now's slide fills the column's width: the most it takes.
   const fullSlide = label + (left * 9) / 16;
   const pane = !notes
     ? height
@@ -137,7 +136,6 @@ export function arrange(
   return {
     left,
     pane: Math.max(0, pane),
-    fullSlide,
     next: Math.max(0, next),
     held: given < free,
   };

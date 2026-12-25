@@ -1,14 +1,9 @@
 <!--
   Which session the room's answers go into, in the presenter's header: a new one, or one carried on
   from before, since Present decides by itself (activities.ts, carriesOn) and a second talk soon
-  after the first may go on in the first's session. Both say so, neither as a fault: green, New
-  session and its start; blue, Continuing and the start of the session carried on. Tinted until the
-  room's first answer here, when what Present did has been seen; then the dot alone says it.
-
-  Hovered, focused or clicked, its menu offers the other way from the one Present went: a new
-  session, which asks once more, as the answers so far stay behind; or, before the new session's
-  first answer, the session before to continue, as after a break, which moves nothing. With neither
-  to offer, the chip is no button.
+  after the first may go on in the first's session. Its menu offers the other way: a new session
+  leaves the answers so far behind, so it asks once more; the one before can be continued only
+  until the new session's first answer, and moves nothing.
 -->
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -21,7 +16,7 @@
     settled,
     answers,
     previous,
-    busy = false,
+    busy,
     onnew,
     oncontinue,
   }: {
@@ -36,7 +31,7 @@
     /** The session before, while this one may continue it instead. */
     previous: { started: string; answers: number } | null;
     /** A change asked for and not yet made. */
-    busy?: boolean;
+    busy: boolean;
     onnew: () => void;
     oncontinue: () => void;
   } = $props();
@@ -81,11 +76,7 @@
     carried ? `Continuing the ${started} session` : `New session, since ${started}`,
   );
   const answered = (n: number) => `${n} ${n === 1 ? 'answer' : 'answers'}`;
-  /**
-   * In a new session, another new one is starting over, as after a rehearsal: said so, with its
-   * own mark, not the chip's dot and words once more. Carried on, it is the new session the chip
-   * isn't, in green.
-   */
+  /** In a new session, another one is starting over, as after a rehearsal. */
   const fresh = $derived(carried ? 'Start a new session' : 'Start over');
 </script>
 

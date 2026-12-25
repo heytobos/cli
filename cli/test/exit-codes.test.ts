@@ -9,7 +9,6 @@ Object.assign(process.env, {
   TOBOS_TOKEN: 'tobos_secret',
 });
 const { typeProblems } = await import('../src/types.ts');
-const { EXIT } = await import('../src/out.ts');
 
 describe('the type check', () => {
   const finished = '1792000000000 COMPLETED 12 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS';

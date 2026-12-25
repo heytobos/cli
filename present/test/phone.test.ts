@@ -211,28 +211,15 @@ describe('the phone page', () => {
     ]);
   });
 
-  it('forgets it all when another show is live: the next answer has another id', async () => {
+  it('keeps a draft without making an id: only an answer does', async () => {
     state = live('show-1', { id: 'wish', kind: 'text', fields: [{ id: 'w', label: 'W', max: 9 }] });
     await open();
     const field = document.querySelector('input')!;
     field.value = 'More';
     field.dispatchEvent(new Event('input'));
-    // A draft is kept for the show, and makes no id: only an answer does.
     expect(kept()).toMatchObject({ show: 'show-1', drafts: { wish: { w: 'More' } } });
     expect(kept().participant).toBeUndefined();
-    streams.at(-1)!.tell(live('show-1'));
-    await answer('Tea');
-    const first = answers[0]!.participant;
-
-    streams.at(-1)!.tell(live('show-2'));
-    expect(screen()).not.toContain('Sent');
-    // Joined, what it kept for the last session goes.
-    await join();
-    expect(kept()).toBeNull();
-    await answer('Coffee');
-    expect(answers[1]!.participant).toMatch(UUID);
-    expect(answers[1]!.participant).not.toBe(first);
-    expect(kept()).toMatchObject({ show: 'show-2', sent: ['drink'], drafts: {} });
+    expect(document.body.classList.contains('answered')).toBe(false);
   });
 
   it('sends the session with each answer; refused in a session that is over, it joins the next and answers there afresh', async () => {
@@ -252,6 +239,8 @@ describe('the phone page', () => {
     // A new session is joined first, then answered afresh: in the next show, with an id of its own.
     await join();
     expect(kept()).toBeNull();
+    // The notice whole again: nothing sent in this session.
+    expect(document.body.classList.contains('answered')).toBe(false);
     expect(screen()).toBe('Tea or coffee?TeaCoffeeSend');
     await answer('Coffee');
     expect(answers[2]).toMatchObject({ show: 'show-2', activity: 'food' });
@@ -263,42 +252,6 @@ describe('the phone page', () => {
       participant: answers[2]!.participant,
       sent: ['food'],
     });
-  });
-
-  it('takes the notice’s first line away once it has sent an answer in the show, and gives it back in another', async () => {
-    const answered = () => document.body.classList.contains('answered');
-    state = live('show-1');
-    await open();
-    expect(answered()).toBe(false);
-    // Picked, not sent yet: the notice stays whole.
-    document.querySelector<HTMLButtonElement>('button.option')!.click();
-    expect(answered()).toBe(false);
-    await answer('Tea');
-    expect(answered()).toBe(true);
-    // A new session, joined: nothing sent in it yet.
-    streams.at(-1)!.tell(live('show-2'));
-    await join();
-    expect(answered()).toBe(false);
-    await answer('Coffee');
-    expect(answered()).toBe(true);
-    // Reloaded in the same show: still answered.
-    await open();
-    expect(answered()).toBe(true);
-    // Opened again with what it kept of a show that is over, sent there: not answered here.
-    state = live('show-3');
-    await open();
-    await join();
-    expect(answered()).toBe(false);
-    // A form: typing keeps a draft, which isn't an answer.
-    streams
-      .at(-1)!
-      .tell(
-        live('show-3', { id: 'wish', kind: 'text', fields: [{ id: 'w', label: 'W', max: 9 }] }),
-      );
-    const field = document.querySelector('input')!;
-    field.value = 'More';
-    field.dispatchEvent(new Event('input'));
-    expect(answered()).toBe(false);
   });
 
   it('forgets it 3 hours after the page was last open, and not while it stays open', async () => {

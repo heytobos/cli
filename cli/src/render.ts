@@ -99,16 +99,13 @@ async function installChromium(): Promise<void> {
   process.stderr.write('Chromium installed.\n');
 }
 
-/**
- * Open the viewer. `errors` collects what the deck throws, and what the viewer logs as failing.
- * `ready` is what its start resolved to (TobosApi).
- */
+/** Open the viewer. `errors` collects what the deck throws, and what the viewer logs as failing. */
 async function openViewer(
   browser: Browser,
   url: string,
   scale: number,
   errors: string[] = [],
-): Promise<{ page: Page; ready: unknown }> {
+): Promise<Page> {
   const page = await browser.newPage({
     viewport: { width: 1920, height: 1080 },
     deviceScaleFactor: scale,
@@ -121,10 +118,8 @@ async function openViewer(
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   try {
     await page.waitForFunction(() => '__tobos' in window, null, { timeout: 30_000 });
-    const ready = await page.evaluate(
-      () => (window as unknown as { __tobos: TobosApi }).__tobos.ready,
-    );
-    return { page, ready };
+    await page.evaluate(() => (window as unknown as { __tobos: TobosApi }).__tobos.ready);
+    return page;
   } catch (error) {
     throw new CliError(`The viewer didn't start: ${errors[0] ?? (error as Error).message}`);
   }
@@ -148,7 +143,7 @@ export async function renderBeats(
   mkdirSync(options.dir, { recursive: true });
   const errors: string[] = [];
   let browser = await launch();
-  let { page } = await openViewer(browser, url, options.scale, errors);
+  let page = await openViewer(browser, url, options.scale, errors);
   const files: Rendered[] = [];
 
   const renderOne = async (position: string): Promise<Rendered> => {
@@ -194,7 +189,7 @@ export async function renderBeats(
         options.note(`the browser crashed on ${position}; retrying`);
         await browser.close().catch(() => undefined);
         browser = await launch();
-        ({ page } = await openViewer(browser, url, options.scale, errors));
+        page = await openViewer(browser, url, options.scale, errors);
         try {
           rendered = await renderOne(position);
         } catch (again) {

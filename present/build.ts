@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import * as esbuild from 'esbuild';
 import { compile, compileModule } from 'svelte/compiler';
 import { bundledCss } from './build-css.ts';
@@ -66,7 +66,15 @@ const entries: { out: string; specifiers: string[] }[] = [
   })),
   {
     out: 'core',
-    specifiers: ['gsap', 'gsap/index.js', 'gsap/all', 'gsap/all.js'],
+    specifiers: [
+      'gsap',
+      'gsap/index.js',
+      'gsap/all',
+      'gsap/all.js',
+      '@tobos/present',
+      '@tobos/present/media',
+      '@tobos/present/viewer',
+    ],
   },
   ...GSAP_PLUGINS.map((p) => ({
     out: `gsap/${p}`,
@@ -76,12 +84,21 @@ const entries: { out: string; specifiers: string[] }[] = [
     out: 'types-only',
     specifiers: [...TYPES_ONLY].map((subpath) => `svelte/${subpath.slice(2)}`),
   },
-  { out: 'core', specifiers: ['@tobos/present'] },
-  { out: 'core', specifiers: ['@tobos/present/media'] },
-  { out: 'core', specifiers: ['@tobos/present/viewer'] },
 ];
 
-const probeExports = async (spec: string) => {
+/** What every file of the runtime is built with. */
+const esm = {
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2023',
+  minify: true,
+  absWorkingDir: root,
+  logLevel: 'warning',
+  legalComments: 'none',
+} satisfies esbuild.BuildOptions;
+
+const probeExports = async (spec: string, plugins: esbuild.Plugin[] = []) => {
   const probe = await esbuild.build({
     stdin: { contents: `export * from ${JSON.stringify(spec)};`, resolveDir: root },
     bundle: true,
@@ -90,16 +107,16 @@ const probeExports = async (spec: string) => {
     format: 'esm',
     platform: 'browser',
     conditions: ['svelte', 'browser', 'production'],
+    plugins,
     logLevel: 'silent',
   });
   return Object.values(probe.metafile!.outputs)[0]?.exports ?? [];
 };
 
 const reexportShim = (from: string, alias: string, names: string[], hasDefault = false) => {
-  const named = names.filter((n) => n !== 'default');
   const parts = [`import{${alias} as m}from${JSON.stringify(from)};`];
-  if (named.length) parts.push(`export const{${named.join(',')}}=m;`);
-  if (hasDefault || names.includes('default')) parts.push(`export default m.default;`);
+  if (names.length) parts.push(`export const{${names.join(',')}}=m;`);
+  if (hasDefault) parts.push(`export default m.default;`);
   return parts.join('');
 };
 
@@ -149,9 +166,9 @@ const svelteVersionPath = join(svelteDir, 'src/version.js');
 
 const coreSource = [
   `export * from 'svelte/internal/client';`,
-  svelteOnly.length ? `export { ${svelteOnly.join(', ')} } from 'svelte';` : '',
+  `export { ${svelteOnly.join(', ')} } from 'svelte';`,
   `export * from './src/index.ts';`,
-  `export * from './src/media-lookup.ts';`,
+  `export { mediaGlob, mediaUrl } from './src/registry.ts';`,
   `export * from './src/viewer/index.ts';`,
   `export * from 'gsap';`,
   `export { default } from 'gsap';`,
@@ -209,50 +226,28 @@ const corePlugin: esbuild.Plugin = {
 };
 
 rmSync(tmp, { recursive: true, force: true });
-// Pass 1: single self-contained deck core (`core.js`) with zero split chunks.
+// Pass 1: single self-contained deck core (`core.js`).
 await esbuild.build({
+  ...esm,
   entryPoints: [{ in: 'virtual:core', out: 'core' }],
   outdir: tmp,
-  bundle: true,
-  splitting: false,
-  format: 'esm',
-  platform: 'browser',
-  target: 'es2023',
-  minify: true,
   conditions: ['svelte', 'browser', 'production'],
-  absWorkingDir: root,
   plugins: [corePlugin],
-  logLevel: 'warning',
-  legalComments: 'none',
 });
 
 // Probe exports of each shared internal module so lazy views bind directly to core.js singletons.
+const singletons: esbuild.Plugin = {
+  name: 'probe',
+  setup(build) {
+    build.onResolve({ filter: /^[^./]/ }, (args) => ({ path: args.path, external: true }));
+    svelteLoaders(build);
+  },
+};
 const sharedExports = await Promise.all(
-  SHARED_INTERNAL.map(async (rel) => {
-    const probe = await esbuild.build({
-      stdin: { contents: `export * from ${JSON.stringify('./' + rel)};`, resolveDir: root },
-      bundle: true,
-      write: false,
-      metafile: true,
-      format: 'esm',
-      platform: 'browser',
-      conditions: ['svelte', 'browser', 'production'],
-      plugins: [
-        {
-          name: 'probe',
-          setup(b) {
-            b.onResolve({ filter: /^[^./]/ }, (a) => ({ path: a.path, external: true }));
-            svelteLoaders(b);
-          },
-        },
-      ],
-      logLevel: 'silent',
-    });
-    return Object.values(probe.metafile!.outputs)[0]?.exports ?? [];
-  }),
+  SHARED_INTERNAL.map((rel) => probeExports(`./${rel}`, [singletons])),
 );
 
-// Pass 2: each lazy view as a single standalone file backed by core.js (zero chunk fragmentation).
+// Pass 2: each lazy view as a single standalone file backed by core.js.
 const lazyPlugin: esbuild.Plugin = {
   name: 'lazy-view',
   setup(build) {
@@ -303,24 +298,17 @@ const lazyPlugin: esbuild.Plugin = {
 await Promise.all(
   LAZY_VIEWS.map((view) =>
     esbuild.build({
+      ...esm,
       entryPoints: [{ in: join(root, view.src), out: view.out }],
       outdir: tmp,
-      bundle: true,
-      splitting: false,
-      format: 'esm',
-      platform: 'browser',
-      target: 'es2023',
-      minify: true,
       conditions: ['svelte', 'browser', 'production'],
-      absWorkingDir: root,
       plugins: [lazyPlugin],
       external: ['./core.js'],
-      logLevel: 'warning',
-      legalComments: 'none',
     }),
   ),
 );
 
+// A deck's `import { type Action } from 'svelte/action'` keeps an empty import once stripped.
 writeFileSync(join(tmp, 'types-only.js'), 'export{};\n');
 // Thin side-effect shims for Svelte's internal flags and version disclosure, backed by core.js.
 const flagShims: [string, string][] = [
@@ -347,7 +335,7 @@ for (const [relPath, code] of flagShims) {
   writeFileSync(outPath, code);
 }
 // Write thin re-export shims for the extra Svelte subpaths and gsap/CSSPlugin backed by core.js
-// so decks keep exact default/named exports and singleton identity without fragmenting core.js.
+// so decks keep exact default/named exports and singleton identity.
 for (let i = 0; i < extraExports.length; i++) {
   const { spec, exports: names } = extraExports[i]!;
   const outPath = join(tmp, `${spec}.js`);
@@ -361,36 +349,19 @@ for (let i = 0; i < extraExports.length; i++) {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, reexportShim('../core.js', '__gcss', cssPluginExports, true));
 }
-// Optional GSAP plugins do not import gsap-core; building them in a separate pass prevents their
-// 20+ entry points from fragmenting the core viewer/Svelte chunks.
-if (EXTRA_GSAP.length) {
-  await esbuild.build({
-    entryPoints: EXTRA_GSAP.map((p) => ({ in: `gsap/${p}`, out: `gsap/${p}` })),
-    outdir: tmp,
-    bundle: true,
-    splitting: true,
-    format: 'esm',
-    platform: 'browser',
-    target: 'es2023',
-    minify: true,
-    chunkNames: 'gsap/chunks/[hash]',
-    absWorkingDir: root,
-    logLevel: 'warning',
-    legalComments: 'none',
-  });
-}
+// The other GSAP plugins do not import gsap-core: a pass of their own.
+await esbuild.build({
+  ...esm,
+  entryPoints: EXTRA_GSAP.map((p) => ({ in: `gsap/${p}`, out: `gsap/${p}` })),
+  outdir: tmp,
+  splitting: true,
+  chunkNames: 'gsap/chunks/[hash]',
+});
 // The phone page's script: one file, since its page loads nothing else.
 await esbuild.build({
+  ...esm,
   entryPoints: [join(root, 'src/phone/phone.ts')],
   outfile: join(tmp, 'phone.js'),
-  bundle: true,
-  format: 'esm',
-  platform: 'browser',
-  target: 'es2023',
-  minify: true,
-  absWorkingDir: root,
-  logLevel: 'warning',
-  legalComments: 'none',
 });
 const minifyCss = async (css: string) =>
   (await esbuild.transform(css, { loader: 'css', minify: true })).code;
@@ -436,7 +407,7 @@ const rawFiles = walk(tmp).sort();
 for (const file of rawFiles) hash.update(relative(tmp, file)).update(readFileSync(file));
 const id = hash.digest('hex').slice(0, 16);
 
-// Precompress JS and CSS runtime files so the server sends brotli/gzip directly with zero CPU cost.
+// The server sends these where the browser takes brotli; Caddy compresses the rest.
 for (const file of rawFiles) {
   if (!/\.(js|css)$/.test(file)) continue;
   const data = readFileSync(file);
@@ -445,7 +416,6 @@ for (const file of rawFiles) {
     `${file}.br`,
     brotliCompressSync(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }),
   );
-  writeFileSync(`${file}.gz`, gzipSync(data, { level: 9 }));
 }
 
 // The new runtime goes in beside the one runtime.json named, and runtime.json is replaced whole,

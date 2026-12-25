@@ -1,7 +1,7 @@
 import { mount } from 'svelte';
 import { setJoin, setMedia, setShared } from '../registry.ts';
 import { followResponses, setActivities } from '../responses.svelte.ts';
-import { viewFromUrl, type ViewerConfig } from './config.ts';
+import { viewOf, type ViewerConfig } from './config.ts';
 import { showDeck } from './deck-view.ts';
 
 export type { ViewerConfig, View } from './config.ts';
@@ -18,7 +18,7 @@ export function start(config: ViewerConfig) {
   setJoin(config.join);
   setShared(Boolean(config.shared));
   const root = document.getElementById('tobos')!;
-  const view = viewFromUrl(Boolean(config.shared));
+  const view = viewOf(new URLSearchParams(location.search).get('view'), Boolean(config.shared));
   // Print and render are documents, so they show zeros.
   if (config.answers && config.events && view !== 'print' && view !== 'render' && view !== 'sheet')
     followResponses(config.events);

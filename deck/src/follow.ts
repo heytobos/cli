@@ -15,10 +15,10 @@
  * Pure: the server reads the files, judges what is still used (usedFromScenes) and saves.
  */
 import { sha256 } from './hash.ts';
-import { lookRecordOf, type LookRecord } from './look.ts';
+import { lookRecordOf, sorted, type LookRecord } from './look.ts';
 import { globMatcher } from './media-pattern.ts';
 import type { Master } from './master.ts';
-import { resolvePath } from './tree.ts';
+import { packageName, resolvePath } from './tree.ts';
 import type { MediaEntry, MediaJson } from './types.ts';
 
 /** A deck's design as it is: its master's files, the master's media, and deck.json's packages. */
@@ -127,8 +127,8 @@ export function planFollow(
     // Deleted by the deck, and still the theme's: it stays deleted, as the record says.
     if (d === undefined && r !== undefined) plan.kept.push(key);
   }
-  next.files = sortedEntries(next.files);
-  next.packages = sortedEntries(next.packages);
+  next.files = sorted(next.files);
+  next.packages = sorted(next.packages);
   return plan;
 }
 
@@ -192,10 +192,7 @@ function decodedPath(url: string): string {
 }
 
 /** Whether what `roots` reach through their imports and links has a key (usedFromScenes). */
-export function reachedFrom(
-  files: Map<string, Uint8Array>,
-  roots: string[],
-): (key: string) => boolean {
+function reachedFrom(files: Map<string, Uint8Array>, roots: string[]): (key: string) => boolean {
   const used = new Set<string>();
   const globs: ((key: string) => boolean)[] = [];
   const queue = [...roots];
@@ -233,16 +230,8 @@ export function reachedFrom(
       else if (specifier.startsWith('.')) {
         const at = resolvePath(path, specifier);
         if (at && files.has(at)) queue.push(at);
-      } else {
-        const parts = specifier.split('/');
-        const name = specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
-        used.add(`${PACKAGE}${name}`);
-      }
+      } else used.add(`${PACKAGE}${packageName(specifier)}`);
     }
   }
   return (key) => used.has(key) || globs.some((matches) => matches(key));
-}
-
-function sortedEntries(entries: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(entries).sort(([a], [b]) => (a < b ? -1 : 1)));
 }

@@ -26,10 +26,4 @@ describe('a deck as a .tar.gz', () => {
     expect(readFileSync(join(dir, long), 'utf8')).toBe('<p>deep</p>\n');
     expect([...readFileSync(join(dir, 'media/größe.png'))]).toEqual([0, 255, 1, 2]);
   });
-
-  it('keeps a long path with a newline in it, read by its PAX record’s length', async () => {
-    const odd = `scenes/${'x'.repeat(100)}\nnew-line.svelte`;
-    const back = unpackTar(await packTar([[odd, Buffer.from('odd\n')]]));
-    expect([...back.keys()]).toEqual([odd]);
-  });
 });

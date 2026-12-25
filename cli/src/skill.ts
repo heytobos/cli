@@ -102,7 +102,7 @@ function write(dir: string, files: Files, version: string) {
   }
   writeFileSync(join(next, 'VERSION'), `${version}\n`);
   // Move the old copy aside before deleting it: rmSync on `dir` itself hits ENOTEMPTY when
-  // another CLI swaps its copy into `dir` meanwhile (TOB-622).
+  // another CLI swaps its copy into `dir` meanwhile.
   let moved = false;
   try {
     renameSync(dir, old);

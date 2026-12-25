@@ -25,14 +25,12 @@ export interface StageOptions {
   still?: boolean;
   /**
    * A scene off the screen fetches no more of its videos and sounds than their length, which its
-   * clips need: their whole file comes once it is on. For a stage nobody presents from, where a
-   * video mounted ahead would otherwise come whole whether or not the person steps to it.
+   * clips need. For a stage nobody presents from.
    */
   hold?: boolean;
   /**
    * Whether this page's downloads come slower than a clip plays: then, once the person has stayed
-   * on a slide DWELL_MS, the scene after it fetches its videos and sounds whole, so a clip they
-   * step to plays through, as it did before the stage held them.
+   * on a slide DWELL_MS, the scene after it fetches its clips whole.
    */
   slow?: () => boolean;
 }
@@ -56,7 +54,7 @@ interface Layer {
 /** Pictures stopped on their way, with the addresses to put back should their scene show again. */
 type Stopped = Map<HTMLImageElement, { src: string | null; srcset: string | null }>;
 
-/** Stop `root`'s pictures still on their way: a picture taken out of the page goes on downloading. */
+/** Stop `root`'s pictures still on their way (stopFetching says why). */
 function stopPictures(root: HTMLElement, stopped: Stopped) {
   for (const img of root.querySelectorAll('img')) {
     if (img.complete || stopped.has(img)) continue;
@@ -75,10 +73,7 @@ function restartPictures(stopped: Stopped) {
   stopped.clear();
 }
 
-/**
- * Hold `root`'s videos and sounds that would fetch their whole file at their length while it is
- * off the screen (StageOptions.hold), keeping them in `held` for releaseMedia to let go.
- */
+/** Hold `root`'s videos and sounds at their length (StageOptions.hold), until releaseMedia. */
 function holdMedia(root: HTMLElement, held: Set<HTMLMediaElement>) {
   for (const media of root.querySelectorAll<HTMLMediaElement>('video, audio')) {
     if (media.preload !== 'auto') continue;
@@ -106,26 +101,20 @@ function stopFetching(root: HTMLElement) {
   stopPictures(root, new Map());
 }
 
-// Safari has no requestIdleCallback.
 let realTime = false;
 
-/**
- * GSAP's clock follows real time in this window from now on: a window the browser stopped drawing
- * catches up when it draws again, so the audience's window and the presenter's stay side by side.
- */
+/** GSAP's clock catches up after the browser stopped drawing: two windows stay side by side. */
 export function followRealTime() {
   realTime = true;
   gsap.ticker.lagSmoothing(0);
 }
 
-/**
- * Bring GSAP's clock to now, where it follows real time. In a window the browser stopped drawing
- * the clock stands at the last frame: an animation started then would jump on by all that time.
- */
+/** Bring GSAP's clock to now: an animation started on one that stood still would jump. */
 const catchUp = () => {
   if (realTime) gsap.ticker.tick();
 };
 
+// Safari has no requestIdleCallback.
 const idle = (fn: () => void) =>
   typeof window.requestIdleCallback === 'function'
     ? window.requestIdleCallback(fn, { timeout: 2000 })
@@ -141,10 +130,7 @@ export class Stage {
    * Scenes mounted, waiting for their videos' and sounds' length, by their element: their key, and
    * their pictures stopped meanwhile, which their layer puts back should it show.
    */
-  private mounting = new Map<
-    HTMLElement,
-    { instance: Record<string, unknown>; key: string; stopped: Stopped }
-  >();
+  private mounting = new Map<HTMLElement, { key: string; stopped: Stopped }>();
   private current: Layer | null = null;
   private at = -1;
   /** The scene the last cue asked for, on stage or on its way. */
@@ -154,11 +140,9 @@ export class Stage {
   private done = 0;
   private aheadTimer = 0;
   private aheadHeld = false;
-  private aheadPending: { seq: number; wait: number } | null = null;
   private dwellTimer = 0;
   /** The cue the person has stayed on DWELL_MS. */
   private dwelt = 0;
-  private destroyed = false;
   /** The last cue's show, which resolves once it is on screen or overtaken. */
   private lastShow: Promise<unknown> = Promise.resolve();
 
@@ -170,8 +154,8 @@ export class Stage {
     this.options = options;
   }
 
-  get shown(): { index: number; timeline: SceneTimeline; element: HTMLElement } | null {
-    return this.current && { ...this.current, index: this.at };
+  get timeline(): SceneTimeline | undefined {
+    return this.current?.timeline;
   }
 
   /** Once the cue is on screen, a later one asked for instead, or its scene failed to load. */
@@ -186,15 +170,11 @@ export class Stage {
     window.clearTimeout(this.aheadTimer);
     window.clearTimeout(this.dwellTimer);
     this.asked = cue.scene;
-    // What the scenes this cue leaves still fetch would hold up the one it asks for, on a weak
-    // connection for seconds: their pictures stop at once, not once it is drawn; those of the
-    // slide on stage once a ghost covers it (cover). Overtaken while its code comes, a scene
-    // isn't mounted at all.
+    // At once, not once the scene is drawn: what the others still fetch would hold it up.
     this.leave();
     const layer = await this.layer(cue.scene, () => seq === this.seq);
-    if (seq !== this.seq || this.destroyed) return 'overtaken';
-    // It failed to load: the slide asked from stays, its pictures coming again, under the word the
-    // player puts over it.
+    if (seq !== this.seq) return 'overtaken';
+    // It failed to load: the slide asked from stays, under the word the player puts over it.
     if (!layer) {
       if (this.current) restartPictures(this.current.stopped);
       return 'failed';
@@ -246,34 +226,17 @@ export class Stage {
     this.aheadHeld = true;
   }
 
-  /** Resume mountAhead once the initial slide has settled without restarting the dwell timer. */
+  /** Resume mountAhead once the initial slide has settled. */
   releaseAhead() {
-    if (!this.aheadHeld) return;
     this.aheadHeld = false;
-    const pending = this.aheadPending;
-    this.aheadPending = null;
-    if (
-      pending &&
-      pending.seq === this.seq &&
-      !this.destroyed &&
-      this.options.mountAhead !== false &&
-      this.options.after(this.at) !== undefined
-    ) {
-      window.clearTimeout(this.aheadTimer);
-      this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(pending.seq)), pending.wait);
-    }
+    if (!this.busy) this.around(this.seq, 100);
   }
 
   private around(seq: number, wait: number) {
     this.prune(this.at);
     const after = this.options.after(this.at);
-    if (this.options.mountAhead !== false && after !== undefined) {
-      if (this.aheadHeld) {
-        this.aheadPending = { seq, wait };
-      } else {
-        this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(seq)), wait);
-      }
-    }
+    if (!this.aheadHeld && this.options.mountAhead !== false && after !== undefined)
+      this.aheadTimer = window.setTimeout(() => idle(() => this.ahead(seq)), wait);
     window.clearTimeout(this.dwellTimer);
     if (this.options.hold && this.options.slow)
       this.dwellTimer = window.setTimeout(() => {
@@ -284,7 +247,7 @@ export class Stage {
 
   /** The scene after the one stayed on fetches its clips whole, on a slow connection. */
   private fetchAhead(seq: number) {
-    if (this.dwelt !== seq || seq !== this.seq || this.destroyed || !this.options.slow?.()) return;
+    if (this.dwelt !== seq || seq !== this.seq || !this.options.slow?.()) return;
     const after = this.options.after(this.at);
     const layer = after === undefined ? undefined : this.layers.get(this.options.key(after));
     if (layer && layer !== this.current) releaseMedia(layer.held);
@@ -316,29 +279,13 @@ export class Stage {
   async resume(running: Running, since: number) {
     const seq = this.seq;
     await this.lastShow;
-    if (seq !== this.seq || this.destroyed || !this.current || this.options.still) return;
+    if (seq !== this.seq || !this.current || this.options.still) return;
     catchUp();
     this.current.timeline.resume(running, (performance.now() - since) / 1000);
   }
 
-  destroy() {
-    this.destroyed = true;
-    window.clearTimeout(this.aheadTimer);
-    window.clearTimeout(this.dwellTimer);
-    for (const layer of this.layers.values()) this.unmountLayer(layer);
-    for (const [element, { instance }] of this.mounting) {
-      stopFetching(element);
-      unmount(instance);
-      element.remove();
-    }
-    this.mounting.clear();
-    this.pending.clear();
-    this.modules.clear();
-    this.current = null;
-  }
-
   private async ahead(seq: number) {
-    if (seq !== this.seq || this.destroyed) return;
+    if (seq !== this.seq) return;
     const index = this.options.after(this.at);
     if (index === undefined) return;
     const layer = await this.layer(index, () => seq === this.seq);
@@ -370,10 +317,7 @@ export class Stage {
       if (!this.keeps(key)) stopPictures(element, stopped);
   }
 
-  /**
-   * The slide on stage is out of sight, under a ghost, while the one asked for comes: its pictures
-   * on their way stop too, unless the stage keeps it.
-   */
+  /** The slide on stage is out of sight, under a ghost: its pictures on their way stop too. */
   cover() {
     if (this.current && !this.keeps(this.current.key))
       stopPictures(this.current.element, this.current.stopped);
@@ -387,7 +331,7 @@ export class Stage {
     // Its place in the deck now: a push while it loads may give `index` to another scene.
     const context = this.options.context(index);
     const module = await this.module(key, index);
-    if (!module || this.destroyed || !wanted()) return undefined;
+    if (!module || !wanted()) return undefined;
     // Mounted meanwhile, for another cue that wanted it.
     let pending = this.pending.get(key);
     if (!pending) {
@@ -439,10 +383,9 @@ export class Stage {
     const held = new Set<HTMLMediaElement>();
     if (this.options.hold) holdMedia(element, held);
     const stopped: Stopped = new Map();
-    this.mounting.set(element, { instance, key, stopped });
+    this.mounting.set(element, { key, stopped });
     await mediaKnowTheirLength(element);
-    // Destroyed meanwhile: already unmounted.
-    if (!this.mounting.delete(element)) return undefined;
+    this.mounting.delete(element);
     // A push changed or took out the scene meanwhile, or the stage moved on from it: loaded again
     // if it comes back.
     if (!this.options.known(key) || !this.keeps(key)) {

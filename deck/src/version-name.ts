@@ -1,7 +1,7 @@
 /**
  * A theme's version as people see it: the day it was published, in their own time zone, with its
- * time (down to the thousandths) where the theme published another that day, so one version always
- * has one name, and two versions two. Versions are ordered by their timestamps, never these names.
+ * time (down to the seconds) where the theme published another that day. Versions are ordered by
+ * their timestamps, never these names.
  */
 
 /** A day as a key to compare, in `timeZone`: "2026-11-28". */
@@ -32,8 +32,6 @@ export function versionName(
   const sameDay = others.length > 0;
   const minute = (at: Date) => Math.floor(at.getTime() / 60_000);
   const sameMinute = others.some((p) => minute(p) === minute(when));
-  const second = (at: Date) => Math.floor(at.getTime() / 1000);
-  const sameSecond = others.some((p) => second(p) === second(when));
   const thisYear = dayIn(now, timeZone).slice(0, 4) === day.slice(0, 4);
   const date = new Intl.DateTimeFormat('en-GB', {
     timeZone,
@@ -47,7 +45,6 @@ export function versionName(
     hour: '2-digit',
     minute: '2-digit',
     ...(sameMinute ? { second: '2-digit' as const } : {}),
-    ...(sameSecond ? { fractionalSecondDigits: 3 as const } : {}),
     hourCycle: 'h23',
   }).format(when);
   return `${date}, ${time}`;

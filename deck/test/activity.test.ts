@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openActivity, type Activity, type Manifest } from '../src/index.ts';
-
-const poll: Activity = {
-  id: 'used-llm-api',
-  kind: 'choice',
-  prompt: 'Have you called an LLM API yourself?',
-  options: ['Never', 'Once or twice', 'Regularly'],
-  reveals: 'result',
-};
-const form: Activity = {
-  id: 'course-wishes',
-  kind: 'text',
-  fields: [{ id: 'amazing', label: 'What would make this course amazing?', max: 500 }],
-};
+import { openActivity, type Manifest } from '../src/index.ts';
 
 const manifest: Manifest = {
   format: 1,
@@ -22,26 +9,17 @@ const manifest: Manifest = {
       id: 'one',
       title: 'One',
       scenes: [
-        { id: 'title', title: 'Title', beats: ['title'], module: '@deck/scenes/title.svelte' },
         {
           id: 'poll',
           title: 'Poll',
-          beats: ['intro', 'ask', 'result', 'after'],
+          beats: ['ask'],
           module: '@deck/scenes/poll.svelte',
-          activity: poll,
-        },
-      ],
-    },
-    {
-      id: 'two',
-      title: 'Two',
-      scenes: [
-        {
-          id: 'wishes',
-          title: 'Wishes',
-          beats: ['ask', 'thanks'],
-          module: '@deck/scenes/wishes.svelte',
-          activity: form,
+          activity: {
+            id: 'used-llm-api',
+            kind: 'choice',
+            prompt: 'Have you?',
+            options: ['Yes', 'No'],
+          },
         },
       ],
     },

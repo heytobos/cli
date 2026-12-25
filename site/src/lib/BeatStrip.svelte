@@ -1,7 +1,6 @@
 <!-- A scene's beats, a dot each, to put one on stage. A long scene shows them a page at a time,
-     the page of the beat on stage, with a chevron each side. The beat on stage is the dot in ink,
-     with no number, which read as a count; the dot under the pointer shows its number. Its colours
-     are the ink's and the paper's, which .on-ink turns over. -->
+     the page of the beat on stage, with a chevron each side. The beat on stage has no number, which
+     read as a count; the dot under the pointer shows its own. -->
 <script module lang="ts">
   /** The dots on a page. A scene with up to ALL beats shows them all, without chevrons. */
   export const PAGE = 8;
@@ -102,7 +101,6 @@
   const ahead = $derived(steps(start + page + 1, Math.min(beats.length, start + 2 * page)));
 
   const shown = $derived(paged ? beats.slice(start, start + page) : beats);
-  const noop: Attachment<HTMLElement> = () => {};
 
   // A page turned, its new dots slide in from the side it was turned to.
   let strip: HTMLElement | undefined = $state();
@@ -152,7 +150,7 @@
 {/snippet}
 
 <span
-  {@attach attach ?? noop}
+  {@attach attach}
   bind:this={strip}
   class="strip"
   class:large
@@ -290,15 +288,10 @@
   .dot.on {
     background: color-mix(in srgb, var(--ink) 35%, transparent);
   }
-  .large .dot {
-    width: var(--dot);
-    height: var(--dot);
-  }
   .large .dot.on {
     background: color-mix(in srgb, var(--ink) 30%, transparent);
   }
-  /* The beat on stage: the dot in ink, a little larger, in its place: a ring of its ink grows it
-     without moving its neighbours, the large strip's as the small one's. */
+  /* The beat on stage, a little larger: a ring of its ink grows it without moving its neighbours. */
   .dot.here,
   .large .dot.here {
     background: var(--ink);

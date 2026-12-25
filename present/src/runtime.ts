@@ -12,7 +12,7 @@ export interface Runtime {
   imports: Record<string, string>;
   styles: string[];
   /** Per-view transitive runtime JS files to modulepreload in <head>. */
-  preloads?: Record<string, string[]>;
+  preloads: Record<'deck' | 'shared' | 'presenter' | 'print' | 'sheet', string[]>;
 }
 
 // Resolved through the package, so it still works when a bundler has moved this code.
@@ -55,9 +55,9 @@ export interface ViewerPage {
   styles: string[];
   config: ViewerConfig;
   /** Module scripts to preload in <head> (runtime chunks + initial scene modules). */
-  preloads?: string[];
+  preloads: string[];
   /** Font URLs to preload in <head> (woff2). */
-  fontPreloads?: string[];
+  fontPreloads: string[];
   /** The tab's icon, a URL. */
   icon?: string;
   /** A page meant to be found, as the tour on tobos.ai is: every other page stays unlisted. */
@@ -89,10 +89,6 @@ const TOO_OLD =
 /** The viewer's page, with a slide's ghost from its first paint until the engine draws the deck. */
 export function viewerHtml(page: ViewerPage): string {
   const importMap = { imports: page.imports };
-  const modulePreloads =
-    page.preloads ??
-    Object.values(page.imports).filter((url) => /\/(core|viewer|present)\.js$/.test(url));
-  const fontPreloads = page.fontPreloads ?? [];
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -102,8 +98,8 @@ ${page.listed ? listing(page.listed) : '<meta name="robots" content="noindex">\n
 ${page.icon ? `<link rel="icon" href="${escapeHtml(page.icon)}">\n` : ''}<meta property="og:title" content="${escapeHtml(page.title)}">
 <script type="importmap">${scriptJson(importMap)}</script>
 ${page.styles.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('\n')}
-${fontPreloads.map((href) => `<link rel="preload" href="${escapeHtml(href)}" as="font" type="font/woff2" crossorigin>`).join('\n')}
-${modulePreloads.map((url) => `<link rel="modulepreload" href="${escapeHtml(url)}">`).join('\n')}
+${page.fontPreloads.map((href) => `<link rel="preload" href="${escapeHtml(href)}" as="font" type="font/woff2" crossorigin>`).join('\n')}
+${page.preloads.map((url) => `<link rel="modulepreload" href="${escapeHtml(url)}">`).join('\n')}
 </head>
 <body>
 <div id="tobos">${SKELETON}</div>

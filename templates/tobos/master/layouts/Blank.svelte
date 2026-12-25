@@ -10,7 +10,7 @@
     $props();
 </script>
 
-<Frame layout="blank" {tone}>
+<Frame {tone}>
   <div class="blank-layout" data-region="main">{@render children?.()}</div>
 </Frame>
 

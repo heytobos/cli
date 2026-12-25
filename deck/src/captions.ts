@@ -1,8 +1,6 @@
 /**
  * A caption on a scene of several beats: a line for each, in order, as Enter starts the next one on
- * the deck's page. A beat without a line of its own, or with an empty one, keeps the words before it;
- * lines past the last beat show with the last. A scene of one beat shows its caption whole, its
- * paragraphs and all. The share link and the deck's page both read it this way.
+ * the deck's page. The share link and the deck's page both read it this way.
  */
 
 /** The caption's lines, one a beat, the empty ones at its end gone. */

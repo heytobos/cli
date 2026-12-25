@@ -12,7 +12,7 @@ const interactive = (target: EventTarget | null) =>
  * Step by clicking or tapping: the left third goes back, the rest forward. Clicks on links,
  * buttons and anything marked data-interactive are the scene's own.
  */
-export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void): () => void {
+export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void) {
   let down: { x: number; y: number } | null = null;
   const onDown = (event: PointerEvent) => (down = { x: event.clientX, y: event.clientY });
   const onUp = (event: PointerEvent) => {
@@ -27,10 +27,6 @@ export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void): () =
   };
   element.addEventListener('pointerdown', onDown);
   element.addEventListener('pointerup', onUp);
-  return () => {
-    element.removeEventListener('pointerdown', onDown);
-    element.removeEventListener('pointerup', onUp);
-  };
 }
 
 /**
@@ -39,7 +35,7 @@ export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void): () =
  * keeps the pinch zoom), cancels its pointer and never sends its pointerup, but the touch's end
  * still comes.
  */
-export function onSwipe(element: HTMLElement, step: (delta: 1 | -1) => void): () => void {
+export function onSwipe(element: HTMLElement, step: (delta: 1 | -1) => void) {
   let start: { x: number; y: number } | null = null;
   const onStart = (event: TouchEvent) => {
     const touch = event.touches.length === 1 ? event.touches[0] : undefined;
@@ -60,9 +56,4 @@ export function onSwipe(element: HTMLElement, step: (delta: 1 | -1) => void): ()
   element.addEventListener('touchstart', onStart, { passive: true });
   element.addEventListener('touchend', onEnd);
   element.addEventListener('touchcancel', onCancel);
-  return () => {
-    element.removeEventListener('touchstart', onStart);
-    element.removeEventListener('touchend', onEnd);
-    element.removeEventListener('touchcancel', onCancel);
-  };
 }

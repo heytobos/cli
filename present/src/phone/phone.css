@@ -38,9 +38,7 @@ body {
   font: 400 var(--text-read) / 1.45 var(--sans);
   -webkit-text-size-adjust: 100%;
 }
-/* The screen is what the script shows. After it, in the page's flow, so it never covers an option, a
-   field or Send, not even with the keyboard up, what happens to the answers: two lines of small
-   print, at the foot of a short screen and right after Send on a long one. */
+/* The notice stands in the page's flow, so it never covers an option, a field or Send. */
 body {
   min-height: 100dvh;
   display: flex;
@@ -66,11 +64,8 @@ footer {
   font-size: var(--text-small);
   line-height: 1.45;
 }
-/* Two rows, each with its words at the left and its action at the right: what becomes of the
-   answers and More, which opens the rest between them (the script); the right to object and the
-   privacy page. Once the phone has sent an answer in this session (the script's `answered`), the
-   first row has been read and goes; the second stays, as the objection's mail carries the phone's
-   random number, which only an answer makes. */
+/* Once the phone has sent an answer (`answered`), the first row goes; the second stays, as the
+   objection's mail carries the phone's random number, which only an answer makes. */
 .notice-line,
 .notice-links {
   display: flex;
@@ -121,7 +116,6 @@ footer {
   padding: var(--s3) 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  /* Opened to be read: the app's text size, in ink-2. */
   color: var(--ink-2);
   font-size: var(--text-ui);
   line-height: 1.5;
@@ -130,7 +124,7 @@ footer {
 .answered .notice-details {
   display: none;
 }
-/* As .link draws one: the server writes the notice, the look is this file's. */
+/* As .link draws one: the server writes the notice without the class. */
 footer a {
   color: var(--ink-2);
   text-decoration-color: var(--edge);
@@ -145,13 +139,24 @@ footer a {
     color: var(--ink);
   }
 }
-/* What there is to say when there is nothing to answer: a heading's size, at the text's weight so
-   it reads at a glance, in ink-2; that the answer went, in ink, with Lucide's check. */
 .message {
   margin: auto 0;
   color: var(--ink-2);
   font: 400 var(--text-heading) / 1.35 var(--sans);
   text-align: center;
+}
+main svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+main .spinner svg {
+  width: 16px;
+  height: 16px;
 }
 .message.sent {
   display: flex;
@@ -160,7 +165,6 @@ footer a {
   gap: var(--s2);
   color: var(--ink);
 }
-/* The question: a heading, as the app's are. */
 h1 {
   margin: 0;
   font: 600 var(--text-heading) / 1.35 var(--sans);
@@ -171,8 +175,6 @@ h1 {
   flex-direction: column;
   gap: var(--s2);
 }
-/* An option: a control's soft edge and corners, a finger's height, the page's reading size; picked,
-   the tint with an ink edge of two. */
 .option {
   appearance: none;
   min-height: var(--s12);
@@ -204,7 +206,6 @@ label {
   flex-direction: column;
   gap: var(--s2);
 }
-/* A field's label is its question: a label's weight, below the poll's in size and ink. */
 label > span {
   color: var(--ink-2);
   font-weight: 500;
@@ -226,11 +227,9 @@ textarea.input {
   flex-direction: column;
   gap: var(--s2);
 }
-/* Send: the primary button (system.css), at the height a sheet gives a finger. */
 .send {
   height: var(--s12);
 }
-/* Sending: a button that waits (system.css), held until the server answers. */
 /* .alert at the page's reading size, its words where an option's start. The line keeps its place
    while empty, unseen, so Send doesn't move when one comes or goes. */
 .error {
@@ -243,8 +242,6 @@ textarea.input {
   visibility: hidden;
 }
 
-/* The session ended, or another to join: a heading, a line, the button a finger's height under
-   them, centred as a message is. */
 .rejoin {
   margin: auto 0;
   display: flex;

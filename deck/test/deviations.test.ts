@@ -8,10 +8,6 @@ import {
   type Problem,
 } from '../src/index.ts';
 
-/**
- * The linter of a deck's deviations from its theme: on a deck that follows a theme, what its own
- * files write by hand where the theme has a token is a warning, and never anything more.
- */
 const TOKENS = `:root {
   --stage-paper: #ffffff;
   --stage-ink: #121a2c;

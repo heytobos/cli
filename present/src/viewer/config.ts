@@ -1,7 +1,8 @@
 import type { SharedManifest } from '@tobos/deck';
 import type { JoinInfo } from '../registry.ts';
 
-export type View = 'deck' | 'audience' | 'presenter' | 'print' | 'render' | 'sheet';
+const VIEWS = ['deck', 'audience', 'presenter', 'print', 'render', 'sheet'] as const;
+export type View = (typeof VIEWS)[number];
 
 /** What the viewer page passes to start(). */
 export interface ViewerConfig {
@@ -17,8 +18,6 @@ export interface ViewerConfig {
   events?: string;
   /** Where the latest manifest is, for live follow. */
   manifestUrl?: string;
-  /** The server pushes the current `{ rev, outline }` on SSE open, skipping the initial manifest fetch. */
-  pushOnOpen?: boolean;
   /** The deck's page in the app, where the presenter goes back to when presenting stops. */
   home?: string;
   /** Once the deck has a poll. */
@@ -42,17 +41,10 @@ export interface ViewerConfig {
   };
 }
 
-/** The view the URL asks for. A share link is only ever clicked through, or printed. */
-export function viewFromUrl(shared = false): View {
-  const view = new URLSearchParams(location.search).get('view');
-  if (shared) return view === 'print' ? 'print' : 'deck';
-  return view === 'audience' ||
-    view === 'presenter' ||
-    view === 'print' ||
-    view === 'render' ||
-    view === 'sheet'
-    ? view
-    : 'deck';
+/** The view a link's `view` asks for. A share link is only ever clicked through, or printed. */
+export function viewOf(value: string | null, shared: boolean): View {
+  if (shared) return value === 'print' ? 'print' : 'deck';
+  return VIEWS.find((view) => view === value) ?? 'deck';
 }
 
 /** The projector's window at `hash`: at its own link, or, in a static folder, this page's audience view. */

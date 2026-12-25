@@ -1,16 +1,14 @@
 /**
- * Copy the master's typefaces, tobos.ai's own (all SIL Open Font License, licences included),
- * into this template's media/master/fonts/, and record them in its media.json, as Tobos does for
- * what a write puts into media/. What else media.json records stays.
+ * Copy the typefaces of tobos.ai (all SIL Open Font License, licences included), or the one family
+ * named, into media/master/fonts/ of the template it runs in, and record them in its media.json,
+ * as Tobos does for what a write puts into media/.
  */
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -18,19 +16,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { MediaJson } from '@tobos/deck';
 
-const root = dirname(fileURLToPath(import.meta.url));
+const family = process.argv[2] ?? '';
 const source = dirname(fileURLToPath(import.meta.resolve('@tobos/site/fonts.css')));
-const files = readdirSync(source).filter((file) => /\.(woff2|txt)$/.test(file));
-const dir = join(root, 'media', 'master', 'fonts');
-mkdirSync(dir, { recursive: true });
-const recorded = join(root, 'media.json');
-const media: MediaJson = Object.fromEntries(
-  Object.entries(
-    (existsSync(recorded) ? JSON.parse(readFileSync(recorded, 'utf8')) : {}) as MediaJson,
-  ).filter(([name]) => !name.startsWith('master/fonts/')),
-);
+const files = readdirSync(source)
+  .filter((file) => /\.(woff2|txt)$/.test(file) && file.includes(family))
+  .sort((a, b) => a.localeCompare(b));
+mkdirSync('media/master/fonts', { recursive: true });
+const media: MediaJson = {};
 for (const file of files) {
-  const target = join(dir, file);
+  const target = join('media/master/fonts', file);
   copyFileSync(join(source, file), target);
   media[`master/fonts/${file}`] = {
     hash: createHash('sha256').update(readFileSync(target)).digest('hex'),
@@ -38,8 +32,5 @@ for (const file of files) {
     type: file.endsWith('.txt') ? 'text/plain' : 'font/woff2',
   };
 }
-const sorted = Object.fromEntries(Object.entries(media).sort(([a], [b]) => a.localeCompare(b)));
-// Whole or not at all: the next run reads it back for what it keeps.
-writeFileSync(`${recorded}.${process.pid}`, JSON.stringify(sorted, null, 2) + '\n');
-renameSync(`${recorded}.${process.pid}`, recorded);
+writeFileSync('media.json', JSON.stringify(media, null, 2) + '\n');
 console.log(`fonts: ${files.length} files`);

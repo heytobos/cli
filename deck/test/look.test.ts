@@ -8,7 +8,7 @@ import {
   sha256,
 } from '../src/index.ts';
 
-describe('theme.json, where a deck’s look came from (ADR 0010, D2)', () => {
+describe('theme.json, where a deck’s look came from', () => {
   const master = {
     files: {
       'master/tokens.css': new TextEncoder().encode(':root { --stage-accent: red; }\n'),

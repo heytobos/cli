@@ -1,5 +1,6 @@
 import { mediaMatching } from './media-pattern.ts';
 import { buildScenes } from './outline.ts';
+import { DECK_PREFIX } from './tree.ts';
 import type {
   Build,
   BuildScene,
@@ -10,7 +11,6 @@ import type {
   Uses,
 } from './types.ts';
 
-const DECK_PREFIX = '@deck/';
 const MASTER_PREFIX = `${DECK_PREFIX}master/`;
 
 /**

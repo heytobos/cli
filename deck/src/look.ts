@@ -3,6 +3,7 @@
  * tell the deck's own changes from what it took, without the theme, so the record means the same
  * after the theme is gone.
  */
+import { isObject } from './deck-json.ts';
 import { sha256 } from './hash.ts';
 import type { Master } from './master.ts';
 import { readText } from './tree.ts';
@@ -65,8 +66,8 @@ export function parseLookRecord(text: string | undefined): LookRecord | undefine
   } catch {
     return undefined;
   }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
-  const { theme, name, version, files, packages } = raw as Record<string, unknown>;
+  if (!isObject(raw)) return undefined;
+  const { theme, name, version, files, packages } = raw;
   if (typeof theme !== 'string' || typeof name !== 'string' || typeof version !== 'string')
     return undefined;
   if (!isStrings(files) || !isStrings(packages)) return undefined;
@@ -74,12 +75,9 @@ export function parseLookRecord(text: string | undefined): LookRecord | undefine
 }
 
 const isStrings = (value: unknown): value is Record<string, string> =>
-  typeof value === 'object' &&
-  value !== null &&
-  !Array.isArray(value) &&
-  Object.values(value).every((v) => typeof v === 'string');
+  isObject(value) && Object.values(value).every((v) => typeof v === 'string');
 
 /** Entries by key, as a new object: a file may be called __proto__, so none is assigned. */
-function sorted(entries: Record<string, string>): Record<string, string> {
+export function sorted(entries: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(entries).sort(([a], [b]) => (a < b ? -1 : 1)));
 }

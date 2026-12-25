@@ -5,9 +5,9 @@ import { walk } from 'zimmerframe';
 export const MEDIA = '$media/';
 
 /** The engine's module the compiled lookups import; no module a deck writes imports it. */
-export const MEDIA_RUNTIME = '@tobos/present/media';
+const MEDIA_RUNTIME = '@tobos/present/media';
 
-interface Node {
+export interface Node {
   type: string;
   start: number;
   end: number;
@@ -37,7 +37,7 @@ export function isGlob(node: Node): boolean {
 }
 
 /** A glob's patterns, without `$media/`, if they are literals that each start with it. */
-export function globPatterns(call: Node): string[] | undefined {
+function globPatterns(call: Node): string[] | undefined {
   const args = call.arguments as Node[];
   if (args.length !== 1) return undefined;
   const items = args[0]!.type === 'ArrayExpression' ? (args[0]!.elements as Node[]) : [args[0]!];

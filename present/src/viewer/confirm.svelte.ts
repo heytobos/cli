@@ -2,11 +2,6 @@
 export class Confirm {
   armed = $state(false);
   #timer = 0;
-  #ms: number;
-
-  constructor(ms: number) {
-    this.#ms = ms;
-  }
 
   press(act: () => void) {
     window.clearTimeout(this.#timer);
@@ -16,7 +11,7 @@ export class Confirm {
       return;
     }
     this.armed = true;
-    this.#timer = window.setTimeout(() => (this.armed = false), this.#ms);
+    this.#timer = window.setTimeout(() => (this.armed = false), 3000);
   }
 
   cancel() {

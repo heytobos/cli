@@ -17,7 +17,6 @@
   },
   "devDependencies": {
     "@tobos/deck": "workspace:*",
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tobos/site": "workspace:*",
     "@types/node": "^24.19.1",
     "svelte-check": "^4.7.6",

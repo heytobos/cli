@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Following pushes (live.ts): a push that lands after the page was made and before its stream
- * opened is published to no one, as the server sends nothing on connect; once the stream is open,
- * the latest manifest says whether one was missed. So does a stream open again after a gap.
+ * opened is published to no one; the `head` the server sends on every connection says whether one
+ * was missed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,49 +61,10 @@ afterEach(() => vi.unstubAllGlobals());
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('follow', () => {
-  it('takes a version pushed between the page being made and its stream opening', async () => {
-    // The page is made at r1; r2 lands before its stream opens, published to no one.
+  it('fetches the manifest only when the head on a connection is a newer one', async () => {
     const update = vi.fn(async () => 'same' as const);
     const player = { update } as never;
     const config = { deck: 'd', rev: 'r1', outline: 1, events: 'events', manifestUrl: 'm.json' };
-    head = { rev: 'r2', outline: 1 };
-    const stop = follow(config as never, () => [player]);
-    FakeSource.made[0]!.emit('open');
-    await settle();
-    expect(update).toHaveBeenCalledTimes(1);
-    stop();
-  });
-
-  it('asks once the stream is open, and changes nothing when nothing was missed', async () => {
-    const update = vi.fn(async () => 'same' as const);
-    const player = { update } as never;
-    const config = { deck: 'd', rev: 'r1', outline: 1, events: 'events', manifestUrl: 'm.json' };
-    head = { rev: 'r1', outline: 1 };
-    const stop = follow(config as never, () => [player]);
-    expect(fetch).not.toHaveBeenCalled();
-    FakeSource.made[0]!.emit('open');
-    await settle();
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(update).not.toHaveBeenCalled();
-    // Open again after a gap, with a push missed meanwhile: it is taken.
-    head = { rev: 'r2', outline: 1 };
-    FakeSource.made[0]!.emit('open');
-    await settle();
-    expect(update).toHaveBeenCalledTimes(1);
-    stop();
-  });
-
-  it('skips the initial manifest fetch when pushOnOpen is set, and still catches up on newer push or reconnect', async () => {
-    const update = vi.fn(async () => 'same' as const);
-    const player = { update } as never;
-    const config = {
-      deck: 'd',
-      rev: 'r1',
-      outline: 1,
-      events: 'events-push',
-      manifestUrl: 'm.json',
-      pushOnOpen: true,
-    };
     head = { rev: 'r1', outline: 1 };
     const stop = follow(config as never, () => [player]);
     FakeSource.made[0]!.emit('open');
@@ -116,9 +77,10 @@ describe('follow', () => {
     await settle();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledTimes(1);
-    // Reconnect after a drop still fetches manifest.json to catch up.
+    // Open again after a drop, with a push missed meanwhile.
     head = { rev: 'r3', outline: 1 };
     FakeSource.made[0]!.emit('open');
+    FakeSource.made[0]!.emit('head', JSON.stringify(head));
     await settle();
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(update).toHaveBeenCalledTimes(2);
@@ -148,7 +110,6 @@ describe('follow', () => {
         outline: 1,
         events: 'events-late',
         manifestUrl: 'm.json',
-        pushOnOpen: true,
       } as never,
       () => [player],
     );

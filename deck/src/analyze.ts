@@ -3,16 +3,9 @@ import { parse as parseSvelte } from 'svelte/compiler';
 import { walk } from 'zimmerframe';
 import { TEXT_MAX } from './activity.ts';
 import { coloursIn, familyIn, spacingsIn } from './css-values.ts';
-import { isGlob, literalText, MEDIA } from './media-imports.ts';
-import { position } from './tree.ts';
+import { isGlob, literalText, MEDIA, type Node } from './media-imports.ts';
+import { and, position } from './tree.ts';
 import type { Activity, Problem, TextField } from './types.ts';
-
-interface Node {
-  type: string;
-  start: number;
-  end: number;
-  [key: string]: unknown;
-}
 
 export interface BeatInfo {
   id: string;
@@ -78,6 +71,28 @@ function unwrap(node: Node | undefined): Node | undefined {
   return node;
 }
 
+/** What `export const <name>` is set to in a module script; `at` hears what is wrong with it. */
+function exportedConst(
+  module: Node | null,
+  name: string,
+  at: (node: Node, message: string) => void,
+): Node | undefined {
+  let init: Node | undefined;
+  for (const statement of ((module?.content as Node | undefined)?.body as Node[]) ?? []) {
+    const declaration = statement.declaration as Node | null;
+    if (statement.type !== 'ExportNamedDeclaration' || declaration?.type !== 'VariableDeclaration')
+      continue;
+    for (const declarator of declaration.declarations as Node[]) {
+      const id = declarator.id as Node;
+      if (id.type !== 'Identifier' || id.name !== name) continue;
+      if (declaration.kind !== 'const') at(declarator, `\`${name}\` must be declared with const.`);
+      init = unwrap(declarator.init as Node);
+      if (!init) at(declarator, `\`${name}\` needs a value.`);
+    }
+  }
+  return init;
+}
+
 /** The most beats a scene declares; more is several scenes. */
 const BEATS_MAX = 100;
 
@@ -110,20 +125,7 @@ function readBeats(
   });
   if (!module) return missing();
 
-  let list: Node | undefined;
-  for (const statement of (module.content as Node).body as Node[]) {
-    if (statement.type !== 'ExportNamedDeclaration') continue;
-    const declaration = statement.declaration as Node | null;
-    if (declaration?.type !== 'VariableDeclaration') continue;
-    for (const declarator of declaration.declarations as Node[]) {
-      const id = declarator.id as Node;
-      if (id.type === 'Identifier' && id.name === 'beats') {
-        if (declaration.kind !== 'const') at(declarator, '`beats` must be declared with const.');
-        list = unwrap(declarator.init as Node);
-        if (!list) at(declarator, '`beats` needs a value.');
-      }
-    }
-  }
+  const list = exportedConst(module, 'beats', at);
   if (!list) return problems.length ? { problems } : missing();
   if (list.type !== 'ArrayExpression') {
     at(list, '`beats` must be an array literal, so Tobos can read it without running the scene.');
@@ -234,20 +236,24 @@ function readUntil(
   }
   walk(beat, null, {
     CallExpression(node, { next }) {
-      const callee = node.callee as Node;
-      const named =
-        (callee.type === 'Identifier' && callee.name === 'playAudio') ||
-        (callee.type === 'MemberExpression' &&
-          (callee.property as Node).type === 'Identifier' &&
-          (callee.property as Node).name === 'playAudio');
-      const options = unwrap((node.arguments as Node[])[2]);
-      const until =
-        named && options?.type === 'ObjectExpression' ? property(options, 'until') : undefined;
-      const value = unwrap(until?.value as Node | undefined);
-      if (until && value) check(value, 'the sound', 'error');
+      const value = playOption(node, 'playAudio', 'until');
+      if (value) check(value, 'the sound', 'error');
       next();
     },
   });
+}
+
+/** The value of an option in `name(…, …, { option: … })`, or in a method of that name. */
+function playOption(call: Node, name: string, option: string): Node | undefined {
+  const callee = call.callee as Node;
+  const named =
+    (callee.type === 'Identifier' && callee.name === name) ||
+    (callee.type === 'MemberExpression' &&
+      (callee.property as Node).type === 'Identifier' &&
+      (callee.property as Node).name === name);
+  const options = unwrap((call.arguments as Node[])[2]);
+  if (!named || options?.type !== 'ObjectExpression') return undefined;
+  return unwrap(property(options, option)?.value as Node | undefined);
 }
 
 /** Whether `module` calls `playVideo(…, { sound: true })`, or a method of that name, anywhere. */
@@ -255,16 +261,7 @@ function playsVideoSound(module: Node): boolean {
   let found = false;
   walk(module, null, {
     CallExpression(node, { next }) {
-      const callee = node.callee as Node;
-      const named =
-        (callee.type === 'Identifier' && callee.name === 'playVideo') ||
-        (callee.type === 'MemberExpression' &&
-          (callee.property as Node).type === 'Identifier' &&
-          (callee.property as Node).name === 'playVideo');
-      const options = unwrap((node.arguments as Node[])[2]);
-      const sound =
-        named && options?.type === 'ObjectExpression' ? property(options, 'sound') : undefined;
-      const value = unwrap(sound?.value as Node | undefined);
+      const value = playOption(node, 'playVideo', 'sound');
       if (value?.type === 'Literal' && value.value === true) found = true;
       next();
     },
@@ -323,8 +320,6 @@ const PROMPT_MAX = 200;
 const OPTION_MAX = 80;
 const LABEL_MAX = 200;
 const FIELD_MAX = 2000;
-const list = (names: string[]) =>
-  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 /** The scene's activity, `export const activity = { … }`: literals, read without running it. */
 function readActivity(
@@ -342,19 +337,7 @@ function readActivity(
       message,
       severity: 'error',
     });
-  let init: Node | undefined;
-  for (const statement of ((module?.content as Node | undefined)?.body as Node[]) ?? []) {
-    const declaration = statement.declaration as Node | null;
-    if (statement.type !== 'ExportNamedDeclaration' || declaration?.type !== 'VariableDeclaration')
-      continue;
-    for (const declarator of declaration.declarations as Node[]) {
-      const id = declarator.id as Node;
-      if (id.type !== 'Identifier' || id.name !== 'activity') continue;
-      if (declaration.kind !== 'const') at(declarator, '`activity` must be declared with const.');
-      init = unwrap(declarator.init as Node);
-      if (!init) at(declarator, '`activity` needs a value.');
-    }
-  }
+  const init = exportedConst(module, 'activity', at);
   if (!init || problems.length) return { problems };
   if (init.type !== 'ObjectExpression') {
     at(
@@ -384,7 +367,7 @@ function readActivity(
   const only = (map: Map<string, Literal>, allowed: string[], what: string) => {
     for (const [key, literal] of map)
       if (!allowed.includes(key))
-        at(literal.node, `${what} has no \`${key}\`: it takes ${list(allowed)}.`);
+        at(literal.node, `${what} has no \`${key}\`: it takes ${and(allowed)}.`);
   };
 
   const idLiteral = props.get('id');

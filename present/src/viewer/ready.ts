@@ -4,7 +4,7 @@ import { videoFramesReady } from '../playback.ts';
 export async function settled(root: HTMLElement, timeout = 10_000): Promise<boolean> {
   let timer = 0;
   const work = (async () => {
-    await document.fonts?.ready;
+    await document.fonts.ready;
     const images = [...root.querySelectorAll('img')].filter((img) => !img.complete);
     await Promise.all(images.map((img) => img.decode().catch(() => undefined)));
     // A video that was just sought shows its old frame until the seek is done. Waiting for

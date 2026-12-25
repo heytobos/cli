@@ -33,10 +33,8 @@ export interface PlayVideoOptions extends ClipOptions {
 }
 
 /**
- * How far a playing clip may drift from the timeline before it is brought back, in seconds: by
- * its speed (keepUp()), not by a seek. In Safari a seek takes a quarter second and more, the
- * timeline moves on as far meanwhile, and a clip sought whenever it drifted came out of each seek
- * behind again, its sound stuttering four times a second and its picture standing still (TOB-654).
+ * How far a playing clip may drift from the timeline, in seconds, before its speed (keepUp())
+ * brings it back; not a seek, which in Safari takes a quarter second and leaves it behind again.
  */
 const DRIFT = 0.25;
 /** How much faster or slower a drifted clip plays until it is back: a tenth of its rate. */
@@ -67,7 +65,7 @@ let silent = false;
 export function silenceWindow() {
   silent = true;
 }
-const refusals = new Set<() => void>();
+let onRefusal: (() => void) | undefined;
 const fades = new WeakMap<
   HTMLMediaElement,
   { tween: gsap.core.Tween; volume: number; done: () => void; silent: Promise<void> }
@@ -126,10 +124,9 @@ export function playAudio(
   return tl;
 }
 
-/** Call `listener` each time the browser refuses this window sound. Returns a function that stops it. */
-export function onSoundRefused(listener: () => void): () => void {
-  refusals.add(listener);
-  return () => refusals.delete(listener);
+/** Call `listener` each time the browser refuses this window sound. */
+export function onSoundRefused(listener: () => void) {
+  onRefusal = listener;
 }
 
 function addClips(
@@ -210,9 +207,8 @@ function prepare(element: HTMLMediaElement, sound: boolean) {
 
 /**
  * Bring the video to `time`. While the timeline plays forward, the video plays itself and only
- * catches up if it drifts (`keepUp()`); otherwise it is paused on the frame for `time`. Not a seek on every
- * frame: a seek decodes from the keyframe before it, and a new seek abandons the one in flight,
- * so a 1080p clip with a keyframe every 4 s drew no frame at all.
+ * catches up if it drifts (`keepUp()`); otherwise it is paused on the frame for `time`. Not a seek
+ * per frame: each decodes from the keyframe before and abandons the one in flight.
  */
 function follow(
   video: HTMLVideoElement,
@@ -278,13 +274,13 @@ function keepUp(element: HTMLMediaElement, time: number, rate: number) {
 /** Play: a sound the browser refuses waits for a click, a video falls back to muted, then to seeking. */
 function start(element: HTMLMediaElement) {
   const turn = next(element);
-  element.play()?.catch((error: unknown) => {
+  element.play().catch((error: unknown) => {
     const name = (error as Error)?.name;
     // Paused again before it started (a click finished the beat), or refused after the clip stopped.
     if (name === 'AbortError' || turns.get(element) !== turn) return;
     if (name === 'NotAllowedError' && !element.muted && sounding.has(element)) {
       refused.add(element);
-      for (const listener of refusals) listener();
+      onRefusal?.();
       if (!isVideo(element)) return;
       element.muted = true;
       start(element);
@@ -367,7 +363,7 @@ function next(element: HTMLMediaElement): number {
 let listening = false;
 
 function listenForGestures() {
-  if (listening || typeof window === 'undefined') return;
+  if (listening) return;
   listening = true;
   // Not pointerdown alone: a touch lets a page play sound only once the finger lifts.
   for (const type of ['pointerdown', 'pointerup', 'keydown'] as const)
@@ -386,10 +382,10 @@ function unlock() {
       refused.delete(element);
       unlocked.add(element);
       element.muted = false;
-      element.play()?.catch(() => undefined);
+      element.play().catch(() => undefined);
     } else if (!unlocked.has(element) && element.paused) {
       unlocked.add(element);
-      element.play()?.catch(() => undefined);
+      element.play().catch(() => undefined);
       element.pause();
     }
   }
@@ -406,13 +402,10 @@ function seek(element: HTMLMediaElement, time: number, tolerance = 0.0005): bool
 }
 
 /**
- * Once a paused video's seek is done and two frames have gone by, have the browser hand the
- * frame it decoded to the screen once more. Chromium can leave the frame from before the seek on
- * screen, for good: a paused video hands each new frame to the compositor once, and drops it
- * while the compositor hasn't acknowledged the frame before (VideoFrameSubmitter::SubmitFrame),
- * with currentTime, `seeked` and a canvas drawImage all right. Asking for a video frame callback
- * makes it submit the current frame again: two frames after the seek, as asked at once the
- * acknowledgement often hadn't come. The callback itself is cancelled.
+ * Chromium can leave the frame from before a seek on screen for a paused video
+ * (VideoFrameSubmitter::SubmitFrame). Asking for a video frame callback makes it submit the frame
+ * again: two frames after the seek, as asked at once comes before the compositor has acknowledged
+ * the frame before.
  */
 function repaint(video: HTMLVideoElement) {
   if (repaints.has(video) || typeof video.requestVideoFrameCallback !== 'function') return;
@@ -486,8 +479,7 @@ export async function videoFramesReady(root: Element): Promise<void> {
   const videos = [...root.querySelectorAll('video')].filter((video) => !video.closest('[inert]'));
   await Promise.all(
     videos.map(async (video) => {
-      // The short tick catches a state that changed without an event we listen for. The caller
-      // bounds the whole wait.
+      // The short tick catches a state that changed without an event we listen for.
       while (pending(video))
         await new Promise<void>((resolve) => {
           const done = () => {

@@ -31,7 +31,7 @@ describe("the CLI's token", () => {
     expect(seen.at(-1)).toBe('Bearer tobos_secret');
   });
 
-  it("goes to no other, whatever a working copy's git remote names", async () => {
+  it('goes to no other, whatever a working copy names', async () => {
     const before = seen.length;
     // The same machine under another name is another origin all the same.
     await expect(

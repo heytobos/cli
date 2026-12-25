@@ -33,7 +33,6 @@ export interface WindowSync {
   finish(): void;
   refused(): void;
   animate(on: boolean): void;
-  close(): void;
 }
 
 export function joinWindows(
@@ -54,8 +53,6 @@ export function joinWindows(
     running?: () => Running | null;
   },
 ): WindowSync {
-  if (!('BroadcastChannel' in window))
-    return { publish() {}, end() {}, finish() {}, refused() {}, animate() {}, close() {} };
   const me = Math.random().toString(36).slice(2);
   const channel = new BroadcastChannel(`tobos:${deck}`);
   let lastTime = 0;
@@ -118,12 +115,6 @@ export function joinWindows(
     },
     animate(on) {
       send({ kind: 'animate', from: me, view, on });
-    },
-    close() {
-      bye();
-      window.removeEventListener('pageshow', hello);
-      window.removeEventListener('pagehide', bye);
-      channel.close();
     },
   };
 }

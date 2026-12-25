@@ -47,12 +47,11 @@
 }
 
 :root {
-  /* Colour, tobos.ai's: white paper and one ink, which is also the accent; red is the one colour
-     that shouts. */
+  /* Colour: white paper and one ink, which is also the accent; red is the one colour that shouts. */
   --stage-paper: #ffffff;
   --stage-ink: #121a2c;
   --stage-muted: #474f62;
-  --stage-rule: #e5e6e8; /* tobos.ai's --line, flattened onto white */
+  --stage-rule: #e5e6e8;
   --stage-accent: #121a2c;
   /* The ink's tint: surfaces, chips and panels, never text. */
   --stage-soft: #edf0f6;
@@ -87,9 +86,8 @@
   --stage-margin-top: 96px;
   --stage-margin-bottom: 96px;
   --stage-gutter: 32px;
-  /* Spacing, named for what it separates, from the closest to the farthest apart. Every step is a
-     multiple of --stage-space. */
-  --stage-space: 8px;
+  /* Spacing, named for what it separates, from the closest to the farthest apart: multiples of
+     8px. */
   --stage-space-part: 8px; /* the parts of one thing: a number and its label */
   --stage-space-item: 16px; /* small things side by side: chips, a swatch and its name */
   --stage-space-list: 24px; /* the entries of a list */

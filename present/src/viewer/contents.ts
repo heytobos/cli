@@ -28,7 +28,6 @@ export interface ContentsDeck {
 export interface Contents {
   button: HTMLButtonElement;
   moved: () => void;
-  dispose: () => void;
 }
 
 /** The house curve (tokens.css, --ease), for what moves here outside the chrome's tokens. */
@@ -82,7 +81,7 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
 
   const previews = new Previews(deck.load);
   // Before the list's keys, so a number's Enter is the number's.
-  const jump = numberJump(deck, () => {
+  numberJump(deck, () => {
     if (!open) return;
     const inList = list.contains(document.activeElement);
     hide();
@@ -118,7 +117,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
     let index = 0;
     const sections = drawn.chapters.map((chapter) => {
       const section = document.createElement('section');
-      section.className = 'tobos-contents-chapter';
       const first = index;
       // A deck with no chapters has its scenes in one with no title: no heading.
       if (chapter.title && chapter.scenes.length) {
@@ -679,22 +677,6 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
         .findIndex((x) => x.id === id);
       if (at >= 0) lightKeyed(at);
       else button.focus({ preventScroll: true });
-    },
-    dispose: () => {
-      window.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('pointerup', onUp, true);
-      window.removeEventListener('pointercancel', onCancel, true);
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('resize', resized);
-      window.clearTimeout(timer);
-      window.clearTimeout(settle);
-      near.disconnect();
-      for (const s of strips.values()) s.destroy();
-      previews.clear();
-      jump.dispose();
-      list.remove();
-      peek.remove();
-      scrim.remove();
     },
   };
 }

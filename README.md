@@ -21,7 +21,7 @@ Everything `@tobos/cli` is built from, and the format it checks:
 | `cli/`             | the `tobos` command                                                           |
 | `deck/`            | the deck format: compiling and checking a deck. `deck/FORMAT.md` describes it |
 | `present/`         | the engine that presents a deck, and its API for scenes (`@tobos/present`)    |
-| `agent-pack/`      | the skill `tobos skill install` puts into your harness                        |
+| `agent-pack/`      | the skills `tobos skill install` puts into your harness                       |
 | `templates/tobos/` | Tobos standard, the full house style                                          |
 | `site/`            | tobos.ai's colours and typefaces, which the engine and Tobos standard use     |
 

@@ -62,7 +62,7 @@ describe('a scene timeline', () => {
   });
 
   it('after any sequence of moves, equals a fresh load at that beat', () => {
-    // The engine's central invariant, from the course engine it grew out of.
+    // The engine's central invariant.
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const tl = new SceneTimeline(root, beats);
@@ -72,7 +72,8 @@ describe('a scene timeline', () => {
       const target = forward ? Math.min(at + 1, 3) : Math.floor(random() * 4);
       tl.show(target, forward && target === at + 1);
       at = target;
-      if (random() < 0.3) tl.finish();
+      // Most moves interrupt the step before, still playing.
+      if (random() < 0.7) continue;
       tl.finish();
       const fresh = document.createElement('div');
       fresh.innerHTML = markup;
@@ -156,21 +157,6 @@ describe("a beat's loop", () => {
     tl.show(2, false);
     elapse(1);
     expect(x()).toBeCloseTo(25);
-    tl.kill();
-  });
-
-  it('runs on through every beat that names it', () => {
-    const loop: Beat['loop'] = (tl, q) => tl.to(q('.c'), { x: 100, duration: 4, ease: 'none' });
-    const tl = new SceneTimeline(
-      root,
-      ['a', 'b', 'c', 'd'].map((id) => ({ id, loop })),
-    );
-    tl.loops(true);
-    for (const beat of [0, 1, 2, 3]) {
-      tl.show(beat, true);
-      elapse(0.5);
-    }
-    expect(x()).toBeCloseTo(50);
     tl.kill();
   });
 

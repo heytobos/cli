@@ -5,12 +5,7 @@
   const columns = Array.from({ length: grid.columns }, (_, n) => column(n));
 </script>
 
-<svg
-  class="tobos-guides-layer"
-  viewBox="0 0 {grid.width} {grid.height}"
-  aria-hidden="true"
-  data-guides
->
+<svg class="tobos-guides-layer" viewBox="0 0 {grid.width} {grid.height}" aria-hidden="true">
   {#each columns as col, n (n)}
     <rect x={col.left} y="0" width={col.width} height={grid.height} class="col" />
   {/each}

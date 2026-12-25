@@ -7,9 +7,9 @@ import { listen } from './events.ts';
 
 /**
  * Follow pushes: the server sends an event per new revision, and per change to the deck's outline.
- * What only a fresh page can take reloads the page, which keeps the position in its hash. Once the
- * stream is open, and back from a lost connection, the latest manifest says whether a push was
- * missed meanwhile: one between the page being made and its stream opening is published to no one.
+ * What only a fresh page can take reloads the page, which keeps the position in its hash. A `head`
+ * on every connection says whether a push was missed: one between the page being made and its
+ * stream opening is published to no one.
  */
 export function follow(
   config: ViewerConfig,
@@ -49,10 +49,10 @@ export function follow(
   const onHead = (data: string) => {
     if (!current(JSON.parse(data) as { rev: string; outline?: number })) catchUp();
   };
-  const stopPush = listen(config.events, 'push', onHead, catchUp, !config.pushOnOpen);
-  const stopHead = config.pushOnOpen ? listen(config.events, 'head', onHead) : undefined;
+  const stopPush = listen(config.events, 'push', onHead);
+  const stopHead = listen(config.events, 'head', onHead);
   return () => {
     stopPush();
-    stopHead?.();
+    stopHead();
   };
 }

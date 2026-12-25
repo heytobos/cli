@@ -23,18 +23,18 @@
     skip?: string[];
   } = $props();
   const deck = useDeck();
-  const chapters = $derived((deck?.chapters ?? []).filter((c) => !skip.includes(c.id)));
+  const chapters = $derived(deck.chapters.filter((c) => !skip.includes(c.id)));
   // Only a chapter the list shows: on a slide in a chapter it leaves out (the opening, say),
   // none is highlighted, and none dimmed. Items given name no chapter, so none is.
   const highlight = $derived.by(() => {
     if (items) return null;
-    const id = current === undefined ? deck?.chapter.id : current;
+    const id = current === undefined ? deck.chapter.id : current;
     return chapters.some((c) => c.id === id) ? id : null;
   });
   const listed = $derived(items ? items.map((title, i) => ({ id: `item-${i}`, title })) : chapters);
 </script>
 
-<Frame layout="agenda">
+<Frame>
   <Wayfinder label={title} />
   <ol class="agenda-layout" data-region="items">
     {#each listed as item, i (item.id)}

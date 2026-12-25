@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import type { Problem } from '@tobos/deck';
 import { formatProblems } from '@tobos/deck/format-problems';
 import { versionName } from '@tobos/deck/version-name';
-import { api, failure, request, VERSION } from './api.ts';
+import { api, request, VERSION } from './api.ts';
 import { forget, save, settings, storedLogin } from './config.ts';
 import {
   baseOfClone,
@@ -25,7 +25,7 @@ import {
 import { sizeNote } from './media.ts';
 import { toolName } from './tool.ts';
 import { openUrl } from './open-url.ts';
-import { ASK_THE_PERSON, CliError, EXIT, type Output } from './out.ts';
+import { CliError, EXIT, type Output } from './out.ts';
 import { writeFormatGuide } from './format.ts';
 import { install, SKILL_NAMES } from './skill.ts';
 
@@ -51,8 +51,6 @@ interface DeckInfo {
   title: string;
   role?: 'owner' | 'editor' | 'presenter' | 'viewer';
   owner?: string;
-  /** frozen, under the name servers from before give it. */
-  archived?: boolean;
   /** Beyond the decks its owner's plan keeps editable: no pushes. */
   viewOnly?: boolean;
   /** Made by `new` where the plan kept no more editable: the deck that is frozen now. */
@@ -118,7 +116,7 @@ export async function login(out: Output, args: Args) {
   const kept = settings().device;
   const ref = typeof args.values.ref === 'string' && args.values.ref ? args.values.ref : undefined;
   // A login to this server that still works stays: another approval would be another grant, and
-  // Connections would list this machine twice (TOB-662).
+  // Connections would list this machine twice.
   const held = storedLogin();
   const before = held.server === server ? held.token : undefined;
   const working = before && (await emailOf(server, before));
@@ -183,7 +181,6 @@ export async function login(out: Output, args: Args) {
   // The token this one replaces, which nothing here holds any more, ends on the server.
   if (before && before !== token) await revoke(server, before);
   const me = await api<{ email: string }>('/api/me', { server, token });
-  save({ email: me.email });
   out.result({ email: me.email, server }, () => `Logged in as ${me.email}.`);
 }
 
@@ -291,7 +288,7 @@ function aboutDeck(d: DeckInfo): string {
     : ({ editor: 'you edit', presenter: 'you present', viewer: 'you view' } as const);
   const notes = [
     d.role && d.role !== 'owner' && `${d.owner ?? 'someone else'}’s, ${can[d.role]}`,
-    (d.viewOnly ?? d.archived) && 'Frozen: no pushes',
+    d.viewOnly && 'Frozen: no pushes',
     d.default && 'the default: new decks in its workspace follow it',
   ].filter(Boolean);
   return notes.length ? `  (${notes.join('; ')})` : '';
@@ -311,8 +308,7 @@ const inFolder = (path: string) => (path === '/' ? '' : `${path}/`);
 
 /** A drive the person is in, with every folder in it, as `ls` lists it. */
 interface ListedDrive {
-  /** Not from a server before it: there, decks go by `where`. */
-  id?: string;
+  id: string;
   where: string;
   workspace: string;
   drive: string;
@@ -357,8 +353,7 @@ export async function ls(out: Output, args: Args) {
   } = await api<{
     decks: DeckInfo[];
     themes?: DeckInfo[];
-    /** Not from an older server, whose decks have no `where`: listed as before, then. */
-    drives?: ListedDrive[];
+    drives: ListedDrive[];
     sharedFolders?: SharedFolder[];
   }>('/api/decks');
   const line = (d: DeckInfo) =>
@@ -366,22 +361,18 @@ export async function ls(out: Output, args: Args) {
   // Each drive with its folders, then its decks, an empty one said; decks of no drive of the
   // person's apart, under a heading only when there are some.
   // By the drive's id, as two workspaces may share a name.
-  const inDrive = (d: DeckInfo, drive: ListedDrive) =>
-    drive.id ? d.driveId === drive.id : d.where === drive.where;
-  const shared = decks.filter((d) => !drives?.some((drive) => inDrive(d, drive)));
-  const grouped = drives
-    ? [
-        ...drives.map((drive) => {
-          const lines = [
-            ...drive.folders.map((f) => `${f.path}/${folderLinkLine(f.shareLink)}`),
-            ...decks.filter((d) => inDrive(d, drive)).map(line),
-          ];
-          return `${drive.where}\n${lines.length ? lines.join('\n') : 'No decks or folders yet.'}`;
-        }),
-        ...(shared.length ? [`Decks shared with you\n${shared.map(line).join('\n')}`] : []),
-      ].join('\n\n')
-    : decks.map(line).join('\n');
-  out.result({ decks, themes, ...(drives && { drives }), sharedFolders }, () =>
+  const shared = decks.filter((d) => !drives.some((drive) => d.driveId === drive.id));
+  const grouped = [
+    ...drives.map((drive) => {
+      const lines = [
+        ...drive.folders.map((f) => `${f.path}/${folderLinkLine(f.shareLink)}`),
+        ...decks.filter((d) => d.driveId === drive.id).map(line),
+      ];
+      return `${drive.where}\n${lines.length ? lines.join('\n') : 'No decks or folders yet.'}`;
+    }),
+    ...(shared.length ? [`Decks shared with you\n${shared.map(line).join('\n')}`] : []),
+  ].join('\n\n');
+  out.result({ decks, themes, drives, sharedFolders }, () =>
     [
       decks.length === 0
         ? `No decks yet. \`tobos new "Title"\` starts one.${grouped ? '\n' : ''}`
@@ -423,7 +414,7 @@ type MoveDry = {
   decks: string[];
   seats: { email: string; seat: 'given' | 'asked' }[];
   question: { title: string; lines: string[] } | null;
-  /** The workspace's other shared drives the person adds decks to (absent from servers before). */
+  /** The workspace's other shared drives the person adds decks to. */
   drives?: string[];
 };
 
@@ -617,11 +608,9 @@ interface PageChange {
 }
 
 /**
- * What changed after the copy's base that it didn't make, up to `until`, oldest first: versions
- * made on the deck's page or by Tobos, and changes to the outline since the version the copy last
- * heard of, which is then the copy's. If the server can't say now, a warning and none: the files
- * are what count. With them the deck's page, as the server names it (`url`): Present's origin,
- * which isn't the one the CLI talks to.
+ * What changed after the copy's base that it didn't make, up to `until`, oldest first. If the
+ * server can't say now, a warning and none: the files are what count. With them the deck's page
+ * (`url`), on Present's origin, which isn't the one the CLI talks to.
  */
 async function pageChanges(
   out: Output,
@@ -1411,10 +1400,8 @@ function saidComment(c: CommentAnswer, picture?: { path: string; slide: string }
 }
 
 /**
- * `tobos comments`: what the person marked on the deck's slides, on its page: all of them, or
- * those numbered, each with its slide and step, the words under it, and pictures:
- * the mark cropped round with room to see what it is in, and the step whole with its marks.
- * `tobos comments delete <n…>`: those numbered deleted, as on the deck's page.
+ * `tobos comments`: what the person marked on the deck's slides, all or those numbered, with
+ * pictures. `tobos comments delete <n…>`: those numbered deleted, as on the deck's page.
  */
 export async function comments(out: Output, args: Args) {
   const id = await deckId(args);

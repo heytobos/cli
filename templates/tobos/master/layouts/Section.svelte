@@ -22,7 +22,7 @@
   const label = $derived(kicker ?? (number ? `Part ${number}` : ''));
 </script>
 
-<Frame layout="section" {tone}>
+<Frame {tone}>
   <div class="section-layout">
     <div class="kicker stage-label" data-region="kicker">
       {#if label}<span>{label}</span>{/if}
@@ -45,7 +45,7 @@
     margin-bottom: 32px;
     min-height: 1lh;
   }
-  /* A caption in brackets, as on tobos.ai: [ PART 1 ] */
+  /* A caption in brackets: [ PART 1 ] */
   .kicker span::before {
     content: '[ ';
   }

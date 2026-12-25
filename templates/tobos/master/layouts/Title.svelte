@@ -11,7 +11,7 @@
   const deck = useDeck();
 </script>
 
-<Frame layout="title">
+<Frame>
   <div class="title-layout">
     {#if kicker}<div class="kicker stage-label" data-region="kicker">{kicker}</div>{/if}
     <h1 data-region="title">{title ?? deck.title}</h1>
@@ -31,7 +31,7 @@
     color: var(--stage-accent);
     margin-bottom: 32px;
   }
-  /* A caption in brackets, as on tobos.ai: [ LECTURE 1 ] */
+  /* A caption in brackets: [ LECTURE 1 ] */
   .kicker::before {
     content: '[ ';
   }

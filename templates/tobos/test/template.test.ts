@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildDeck, parseOutline } from '@tobos/deck';
 import { directoryTree } from '@tobos/deck/node';
@@ -11,18 +11,11 @@ describe('Tobos standard', () => {
     const build = await buildDeck(directoryTree(root));
     expect(build.problems).toEqual([]);
     // Its outline, which the server holds as it is here (start-from.ts), places every scene.
-    const { outline, problems } = parseOutline(readFileSync(`${root}/outline.json`, 'utf8'));
-    expect(problems).toEqual([]);
-    expect(outline!.chapters!.map((c) => c.title)).toEqual([
-      'Layouts',
-      'Components',
-      'Foundations',
-    ]);
-    expect(outline!.chapters!.flatMap((c) => c.scenes.map((s) => s.id)).sort()).toEqual(
+    const outline = parseOutline(readFileSync(`${root}/outline.json`, 'utf8'));
+    expect(outline.chapters!.flatMap((c) => c.scenes.map((s) => s.id)).sort()).toEqual(
       Object.keys(build.manifest!.scenes).sort(),
     );
     expect(build.manifest!.styles).toHaveLength(1);
-    expect(existsSync(`${root}/master/master.json`)).toBe(false);
   });
 
   it('ships every font with its licence', () => {

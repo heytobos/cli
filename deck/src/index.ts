@@ -1,6 +1,6 @@
 export type * from './types.ts';
-export { buildDeck, createCache, importsOf } from './build.ts';
-export type { BuildCache, BuildOptions, BuildResult } from './build.ts';
+export { BuildCache, buildDeck, importsOf } from './build.ts';
+export type { BuildResult } from './build.ts';
 export { exportsBeats } from './analyze.ts';
 export {
   AT_LEAST_ONE_SHOWN,
@@ -9,9 +9,9 @@ export {
   chaptersOf,
   formatMediaJson,
   ID,
+  isObject,
   NO_CHAPTER,
   OUTLINE_IN_DECK_JSON,
-  OUTLINE_MOVED,
   outlineFrom,
   outlineInDeckJson,
   parseDeckJson,
@@ -39,9 +39,9 @@ export {
   parseLookRecord,
 } from './look.ts';
 export type { LookRecord } from './look.ts';
-export { planFollow, reachedFrom, scenesReaching, usedFromScenes } from './follow.ts';
+export { planFollow, scenesReaching, usedFromScenes } from './follow.ts';
 export type { DeckDesign, FollowPlan } from './follow.ts';
-export { isSafePath, memoryTree, readText } from './tree.ts';
+export { isSafePath, memoryTree, packageName, readText } from './tree.ts';
 export { sha256 } from './hash.ts';
 export { activitiesOf, openActivity, TEXT_MAX } from './activity.ts';
 export { mediaInUse, scenePlays, servesModule, sharedManifest, type Plays } from './share.ts';

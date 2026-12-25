@@ -3,12 +3,8 @@
  * the app (its Tailwind build imports this as components, so a utility still wins), the site, the
  * presenter and the phone page. VOICE.md ("The look") describes them; brand/system/ shows them.
  *
- * A variant is a second class beside the first (`btn btn-primary`), a state is the element's own
- * (:hover, :disabled, aria-selected, aria-current), so nothing here needs a class of its own to
- * look pressed, current or broken.
- *
- * Hover moves one grey step and answers in --t-state; nothing inverts. Corners are the tokens'
- * (--radius-*), sentence case throughout: capitals are the wordmark's and the app label's alone.
+ * A variant is a second class beside the first (`btn btn-primary`); a state is the element's own
+ * (:hover, :disabled, aria-selected, aria-current), never a class.
  */
 
 /* ---- corners: continuous, Apple's squircle, at the tokens' radii, where the browser draws one
@@ -30,10 +26,8 @@
   outline-offset: var(--focus-offset);
 }
 
-/* ---- button: white on a soft edge with a 1px lift (the secondary, and the one on the grey
-   canvas), primary filled ink, danger the dark red with white words (only on the button that
-   destroys, in the dialog that confirms), ghost bare until pointed at, icon a square; large for
-   the site's calls to action */
+/* ---- button: secondary as it is, or primary, danger (only on the button that destroys, in the
+   dialog that confirms), ghost, icon; large for the site's calls to action */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -293,10 +287,8 @@ select.input {
   cursor: pointer;
 }
 
-/* ---- copy field: words to take elsewhere (a prompt, an address) in a read-only box on the
-   canvas, which one click or Enter copies; Copy at its end turns to Copied. A button, so the
-   keyboard reaches it and the ring is everyone's; its words wrap, whole, where it is narrow.
-   `.copy-mono` for an address or a code. CopyField.svelte, in the app and on the site. */
+/* ---- copy field (CopyField.svelte): words to take elsewhere, which a click copies. A button, so
+   the keyboard reaches it; `.copy-mono` for an address or a code. */
 .copy {
   display: inline-flex;
   align-items: flex-start;
@@ -431,11 +423,9 @@ select.input {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- divider (divider.ts): the line between two areas that sets how large each is. A grip in
-   its middle says it moves, quiet as a control's edge until the pointer comes to it, it has the
-   focus or it is dragged, then ink; with .divider-rule a hairline runs its length too, where nothing else draws the edge.
-   It lies across unless its aria-orientation says vertical. While one is dragged the whole page
-   has its cursor and selects nothing. */
+/* ---- divider (divider.ts): the line between two areas that sets how large each is, a grip in
+   its middle; with .divider-rule a hairline runs its length too, where nothing else draws the
+   edge. It lies across unless its aria-orientation says vertical. */
 .divider {
   position: relative;
   z-index: 2;
@@ -513,12 +503,8 @@ html.dividing-along * {
   cursor: col-resize !important;
 }
 
-/* ---- tooltip (tooltip.ts): a few words about what the pointer rests on, on the menu's surface (its
-   ring and fall, its corners), a size smaller: 12px words, 4px by 8px round them, 320px at most,
-   a key 8px after them. Text only, taking no pointer. With a heading (who sees what): the heading
-   at 500 with its audience's icon, the words under it in ink-2. A whole title over its cut one
-   takes the title's own type (tooltip.ts sets it), so the line reads on. On a dark ground it turns
-   over, as .on-ink does. */
+/* ---- tooltip (tooltip.ts): a few words about what the pointer rests on, on the menu's surface, a
+   size smaller. A whole title over its cut one takes the title's own type, which tooltip.ts sets. */
 .tooltip {
   position: fixed;
   z-index: 1000;
@@ -543,26 +529,6 @@ html.dividing-along * {
 .tooltip .kbd {
   margin-right: -4px;
 }
-.tooltip-rich {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-  max-width: min(280px, calc(100vw - 24px));
-  padding: 6px 10px 8px;
-}
-.tooltip-heading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 500;
-}
-.tooltip-heading svg {
-  flex: none;
-  color: var(--ink-2);
-}
-.tooltip-rich .tooltip-text {
-  color: var(--ink-2);
-}
 .tooltip-reveal {
   max-width: none;
   padding: 2px var(--s2);
@@ -580,10 +546,10 @@ html.dividing-along * {
   background: transparent;
 }
 
-/* ---- search: a small white box at rest (its icon, Search, the / key), which a click or / grows in
-   place into a field, its cursor in it; × or Esc clears and closes it (the drive's, E1). Its
-   width grows in half again --t-ui, decided; its colours answer in --t-state. On a phone it has
-   no key, and open, it takes a row of its own. Under 640px, at rest, it is its icon alone. */
+/* ---- search: a small white box at rest (its icon, Search, the / key), which a click or / grows
+   in place into a field, its cursor in it; × or Esc clears and closes it. Its width grows in half
+   again --t-ui, decided; its colours answer in --t-state. On a phone it has no key, and open, it
+   takes a row of its own. Under 640px, at rest, it is its icon alone. */
 .search {
   display: flex;
   flex: none;
@@ -738,11 +704,6 @@ html.dividing-along * {
   background: #fff;
   color: var(--ink-3);
   font: 400 var(--text-small) / 1 var(--mono);
-}
-/* A lowercase letter (x, r): no ascender, so centred by the box it sits low; lifted to look
-   centred, as the capitals and arrows are. */
-.kbd-lower {
-  padding-bottom: 2px;
 }
 
 /* ---- menu: one popover for every menu; in a narrow window, a sheet from the foot. Its rows light

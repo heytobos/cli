@@ -1,19 +1,13 @@
-<!--
-  The root of every layout: the stage-sized box, with the guides drawn over it. data-layout names
-  the layout, for a beat's selectors and for tests that wait for a scene to be drawn.
--->
+<!-- The root of every layout: the stage-sized box, with the guides drawn over it. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Guides from './Guides.svelte';
 
-  let {
-    layout,
-    tone = 'paper',
-    children,
-  }: { layout: string; tone?: 'paper' | 'dark' | 'soft'; children?: Snippet } = $props();
+  let { tone = 'paper', children }: { tone?: 'paper' | 'dark' | 'soft'; children?: Snippet } =
+    $props();
 </script>
 
-<div class="frame tone-{tone}" data-layout={layout}>
+<div class="frame tone-{tone}">
   {@render children?.()}
   <Guides />
 </div>

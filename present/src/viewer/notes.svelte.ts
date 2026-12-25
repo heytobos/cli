@@ -49,7 +49,6 @@ export class NotesWriter {
     return this.#problem;
   }
 
-  /** The scene's text, typed and not saved yet. */
   typed(scene: string): string | undefined {
     return this.#typed.get(scene);
   }
@@ -64,7 +63,6 @@ export class NotesWriter {
     this.#timer = setTimeout(() => this.flush(), 800);
   }
 
-  /** Saves what waits for its moment now. */
   flush() {
     clearTimeout(this.#timer);
     const due = this.#due;

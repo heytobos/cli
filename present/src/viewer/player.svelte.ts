@@ -52,7 +52,6 @@ export interface PlayerOptions {
 }
 
 const scenesOf = (manifest: SharedManifest) => manifest.chapters.flatMap((c) => c.scenes);
-const bundleCache = new Map<string, Promise<{ scenes?: Record<string, SceneModule> }>>();
 
 /**
  * How long a slide asked for may take before a ghost takes the stage, rather than the slide
@@ -118,22 +117,10 @@ export class Player {
     const failed = this.failures.get(specifier) ?? 0;
     if (!this.base && !failed && this.options.bundle) {
       const bundleUrl = new URL(this.options.bundle, document.baseURI).href;
-      let pending = bundleCache.get(bundleUrl);
-      if (!pending) {
-        pending = (
-          import(/* @vite-ignore */ bundleUrl) as Promise<{ scenes?: Record<string, SceneModule> }>
-        ).catch((err) => {
-          bundleCache.delete(bundleUrl);
-          throw err;
-        });
-        bundleCache.set(bundleUrl, pending);
-      }
-      return pending
-        .then((mod) => {
-          const found = mod.scenes?.[specifier];
-          if (found) return found;
-          return this.loadDirect(specifier, failed);
-        })
+      return (
+        import(/* @vite-ignore */ bundleUrl) as Promise<{ scenes?: Record<string, SceneModule> }>
+      )
+        .then((mod) => mod.scenes?.[specifier] ?? this.loadDirect(specifier, failed))
         .catch(() => this.loadDirect(specifier, failed));
     }
     return this.loadDirect(specifier, failed);
@@ -295,7 +282,7 @@ export class Player {
   }
 
   step(delta: 1 | -1) {
-    if (delta === 1 && this.stage.shown?.timeline.playing) {
+    if (delta === 1 && this.stage.timeline?.playing) {
       this.stage.finish();
     }
     const to = step(this.outline, this.position ?? firstShown(this.outline), delta);
@@ -359,9 +346,5 @@ export class Player {
     this.position = null;
     await this.go(position, false);
     return 'swapped';
-  }
-
-  destroy() {
-    this.stage.destroy();
   }
 }

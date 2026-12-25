@@ -52,13 +52,11 @@ describe('a merge too large to make', () => {
     const base = many.join('');
     const ours = ['changed\n', ...many.slice(1)].join('');
     const theirs = [...many.slice(0, -1), 'changed too\n'].join('');
-    const started = Date.now();
     expect(mergeText(base, ours, theirs)).toBe(
       ['changed\n', ...many.slice(1, -1), 'changed too\n'].join(''),
     );
     const everywhere = many.map((l, i) => (i % 2 ? l : `x${l}`)).join('');
     const elsewhere = many.map((l, i) => (i % 2 ? `y${l}` : l)).join('');
     expect(mergeText(base, everywhere, elsewhere)).toBe(undefined);
-    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

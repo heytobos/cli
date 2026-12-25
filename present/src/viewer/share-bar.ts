@@ -13,7 +13,7 @@ export function shareBar(
   setAnimate: (on: boolean) => void,
   toggleFullscreen: () => void,
   deck: ContentsDeck,
-): { moved: () => void; dispose: () => void } {
+): { moved: () => void } {
   const bar = document.createElement('div');
   bar.className = 'tobos-share-bar tobos-chrome on-ink';
   if (shared.pdf) {
@@ -29,11 +29,7 @@ export function shareBar(
   const contents = contentsOf(deck, (open) => left.classList.toggle('tobos-open', open));
   left.append(contents.button);
   // A phone's Safari has no fullscreen for a page: no button there.
-  let fullscreen: ReturnType<typeof fullscreenButton> | null = null;
-  if (document.fullscreenEnabled) {
-    fullscreen = fullscreenButton(toggleFullscreen);
-    left.append(fullscreen.element);
-  }
+  if (document.fullscreenEnabled) left.append(fullscreenButton(toggleFullscreen));
   // Between its buttons too, a tap there never steps the deck (taps.ts).
   for (const b of bars) b.dataset.interactive = '';
   root.append(...bars);
@@ -124,25 +120,13 @@ export function shareBar(
     b.addEventListener('focusout', focusOut);
     b.addEventListener('keydown', leave);
   }
-  return {
-    moved: contents.moved,
-    dispose: () => {
-      window.clearTimeout(timer);
-      root.removeEventListener('pointermove', show);
-      root.removeEventListener('pointerdown', show);
-      window.removeEventListener('pointerdown', wake, true);
-      window.removeEventListener('pointerup', woken, true);
-      window.removeEventListener('pointercancel', unwake, true);
-      window.removeEventListener('touchend', hushed, true);
-      window.removeEventListener('touchcancel', hushed, true);
-      fullscreen?.dispose();
-      contents.dispose();
-      for (const b of bars) b.remove();
-    },
-  };
+  return { moved: contents.moved };
 }
 
-function button(label: string, onClick: (button: HTMLButtonElement) => void): HTMLButtonElement {
+export function button(
+  label: string,
+  onClick: (button: HTMLButtonElement) => void,
+): HTMLButtonElement {
   const element = document.createElement('button');
   element.type = 'button';
   element.className = 'btn';
@@ -192,7 +176,7 @@ function animationToggle(setAnimate: (on: boolean) => void): HTMLButtonElement {
   return element;
 }
 
-function fullscreenButton(toggleFullscreen: () => void) {
+function fullscreenButton(toggleFullscreen: () => void): HTMLButtonElement {
   const element = button('', () => toggleFullscreen());
   element.classList.add('btn-icon', 'tobos-fullscreen');
   const update = () => {
@@ -204,7 +188,7 @@ function fullscreenButton(toggleFullscreen: () => void) {
   };
   update();
   document.addEventListener('fullscreenchange', update);
-  return { element, dispose: () => document.removeEventListener('fullscreenchange', update) };
+  return element;
 }
 
 // Lucide's icons (ISC).
@@ -244,7 +228,9 @@ async function download(button: HTMLButtonElement, url: string) {
     const blob = await response.blob();
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = fileName(response.headers.get('content-disposition')) ?? 'deck.pdf';
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const name = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
+    link.download = name ? decodeURIComponent(name) : 'deck.pdf';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
     done();
@@ -255,18 +241,4 @@ async function download(button: HTMLButtonElement, url: string) {
   } finally {
     button.disabled = false;
   }
-}
-
-/** The name a Content-Disposition header gives the file: its UTF-8 one if it has one. */
-export function fileName(header: string | null): string | undefined {
-  if (!header) return undefined;
-  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
-  if (utf8) {
-    try {
-      return decodeURIComponent(utf8);
-    } catch {
-      // fall through to the plain one
-    }
-  }
-  return /filename="([^"]+)"/i.exec(header)?.[1];
 }

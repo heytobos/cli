@@ -8,7 +8,6 @@ const DEFAULT_SERVER = 'https://app.tobos.ai';
 interface Stored {
   server?: string;
   token?: string;
-  email?: string;
   /** The code pending approval (RFC 8628): the next `tobos login` waits on it, asking no other. */
   device?: {
     server: string;
@@ -87,7 +86,6 @@ export function forget() {
 export function settings(): {
   server: string;
   token?: string;
-  email?: string;
   device?: Stored['device'];
 } {
   // With both in the environment, a file that can't be read doesn't matter.
@@ -103,7 +101,6 @@ export function settings(): {
   return {
     server,
     token: process.env.TOBOS_TOKEN || (own ? stored.token : undefined),
-    email: own ? stored.email : undefined,
     device: stored.device,
   };
 }

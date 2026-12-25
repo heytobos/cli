@@ -1,6 +1,6 @@
 /**
  * The coding tool this CLI runs in, as its login names it to the person approving it ("Claude
- * Code on dev-laptop"; the server reads it back, agentOf in oauth-rules.ts): by what the tool sets
+ * Code on dev-laptop", which the server reads back): by what the tool sets
  * in the environment of the commands it runs. Codex before Claude Code: run from inside Claude
  * Code, Codex keeps Claude Code's variables too. Any other, "a coding tool".
  */

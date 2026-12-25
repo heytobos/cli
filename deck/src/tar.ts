@@ -49,34 +49,16 @@ export function unpackTar(gzipped: Uint8Array): Map<string, Uint8Array> {
         .replace(/\0.*$/s, '');
     const size = Number.parseInt(field(124, 12).trim() || '0', 8);
     const type = field(156, 1) || '0';
-    const prefix = field(345, 155);
-    const name = prefix ? `${prefix}/${field(0, 100)}` : field(0, 100);
     const body = tar.subarray(at + BLOCK, at + BLOCK + size);
     at += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
     if (type === 'x') {
-      longPath = paxPath(body);
+      longPath = /^\d+ path=(.*)\n$/s.exec(body.toString('utf8'))?.[1];
       continue;
     }
-    if (type === '0' || type === '\0') files.set(longPath ?? name, new Uint8Array(body));
+    if (type === '0' || type === '\0') files.set(longPath ?? field(0, 100), new Uint8Array(body));
     longPath = undefined;
   }
   return files;
-}
-
-/** A PAX header's path: its records read by their lengths in bytes, as a path may hold a newline. */
-function paxPath(body: Uint8Array): string | undefined {
-  const bytes = Buffer.from(body);
-  let path: string | undefined;
-  for (let at = 0; at < bytes.length;) {
-    const space = bytes.indexOf(0x20, at);
-    const length = Number(bytes.subarray(at, space).toString('ascii'));
-    if (space < 0 || !Number.isInteger(length) || length <= space - at + 1) break;
-    // `<length> key=value\n`: the value up to the record's last byte, its newline.
-    const record = bytes.subarray(space + 1, at + length - 1).toString('utf8');
-    if (record.startsWith('path=')) path = record.slice('path='.length);
-    at += length;
-  }
-  return path;
 }
 
 function header(name: string, size: number, seconds: number, type: string): Uint8Array {

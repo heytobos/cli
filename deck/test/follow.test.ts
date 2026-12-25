@@ -31,7 +31,7 @@ function master(
 const V1 = { theme: 't', name: 'Synthesion', version: '1'.repeat(40) };
 const V2 = { ...V1, version: '2'.repeat(40) };
 
-describe('following a theme, file by file (ADR 0010, D9)', () => {
+describe('following a theme, file by file', () => {
   // Version 1 of the theme, which the deck took; version 2, which it follows now.
   const v1 = master(
     {
@@ -221,7 +221,7 @@ describe('what a deck’s scenes use', () => {
   });
 });
 
-describe('the scenes a theme’s change reaches (ADR 0010, D7)', () => {
+describe('the scenes a theme’s change reaches', () => {
   const files = new Map(
     Object.entries({
       'scenes/title.svelte': `<script>import { Title } from '../master/index.ts';</script>`,

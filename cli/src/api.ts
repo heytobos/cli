@@ -82,8 +82,8 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
         'Not logged in: run `tobos login`, and give the person the address it prints.',
         EXIT.auth,
       );
-    // The token is the server's it was made by, and goes to no other: not to the server a
-    // working copy's git remote names, whoever set that remote (git's helper is as strict).
+    // The token is the server's it was made by, and goes to no other: not to the one a working
+    // copy names.
     if (!options.mail && new URL(target).origin !== new URL(server).origin)
       throw new CliError(
         `This deck is on ${target}, but you are logged in to ${server}, and the token goes only there. Log in to the deck's server with \`tobos login --server ${target}\`.`,
@@ -92,7 +92,7 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
     headers.authorization = `Bearer ${token}`;
   }
   let body: BodyInit | undefined;
-  if (options.body instanceof Uint8Array || options.body instanceof ReadableStream) {
+  if (options.body instanceof Uint8Array) {
     body = options.body as BodyInit;
     if (options.contentType) headers['content-type'] = options.contentType;
   } else if (options.body !== undefined) {
@@ -107,7 +107,6 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
       method: options.method ?? (body ? 'POST' : 'GET'),
       headers,
       body,
-      duplex: 'half',
       ...(signal ? { signal } : {}),
     } as RequestInit);
   let response: Response;
@@ -115,10 +114,9 @@ export async function request(path: string, options: ApiOptions = {}): Promise<R
     await ready();
     response = await send();
   } catch (error) {
-    // A certificate Node doesn't know, the computer may: once more, trusting it. A stream sent
-    // once can't be sent again; the next request goes so.
+    // A certificate Node doesn't know, the computer may: once more, trusting it.
     try {
-      if (!(body instanceof ReadableStream) && (await retry(error))) response = await send();
+      if (await retry(error)) response = await send();
       else throw error;
     } catch (again) {
       throw new CliError(unreachable(target, again));

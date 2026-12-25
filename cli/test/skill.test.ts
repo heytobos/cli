@@ -202,31 +202,18 @@ describe('the skills', () => {
   });
 
   it('name only commands the CLI takes, and leave every option to `tobos --help`', () => {
-    const cli = readFileSync(main, 'utf8');
-    const table = cli.slice(
-      cli.indexOf('const TABLE'),
-      cli.indexOf('\n};', cli.indexOf('const TABLE')),
-    );
-    const commands = [...table.matchAll(/^  (\w+): \{/gm)].map((m) => m[1]!);
-    expect(commands.length).toBeGreaterThan(10);
-    expect(commands.filter((command) => !help.includes(`tobos ${command}`))).toEqual([]);
     const present = read(join(pack, 'tobos-present'));
     expect(present).toContain('`tobos <command> --help` has every option');
     // The commands it lists in brief are the CLI's.
     const named = [...present.matchAll(/^tobos (\w+)/gm)].map((m) => m[1]!);
     expect(named.length).toBeGreaterThan(10);
-    expect(named.filter((command) => !commands.includes(command))).toEqual([]);
+    expect(named.filter((command) => !help.includes(`tobos ${command}`))).toEqual([]);
     expect(read(join(pack, 'tobos-mail'))).toContain('`tobos --help` lists its commands');
   });
 
-  it('name only `tobos mail` commands the CLI has, as /start does', () => {
-    // heytobos/cli, the public copy the CLI is published from, has no product/: there, and only
-    // there, the skill alone is checked.
-    const startFile = join(import.meta.dirname, '../../../product/start.md');
-    const start = existsSync(startFile) ? readFileSync(startFile, 'utf8') : '';
-    const named = [read(join(pack, 'tobos-mail')), start].flatMap((text) =>
-      [...text.matchAll(/tobos mail (\w+)/g)].map((m) => m[1]!),
-    );
+  it('name only `tobos mail` commands the CLI has', () => {
+    const skill = read(join(pack, 'tobos-mail'));
+    const named = [...skill.matchAll(/tobos mail (\w+)/g)].map((m) => m[1]!);
     expect(named.length).toBeGreaterThan(1);
     expect(named.filter((command) => !help.includes(`tobos mail ${command}`))).toEqual([]);
   });

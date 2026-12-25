@@ -265,7 +265,7 @@ describe('playAudio', () => {
   it('waits for a click where the browser refuses it sound, and says so', async () => {
     sound.state.refuseSound = true;
     let refusals = 0;
-    const stop = onSoundRefused(() => refusals++);
+    onSoundRefused(() => refusals++);
     const scene = new SceneTimeline(root, sounds);
     scene.show(0, false);
     scene.show(1, true);
@@ -283,7 +283,6 @@ describe('playAudio', () => {
     expect(plays(sound.take())).toEqual([expect.stringMatching(/aloud$/)]);
     playTo(scene, 0.8);
     expect(sound.take()).toEqual(['speed ×1.1']);
-    stop();
   });
 });
 

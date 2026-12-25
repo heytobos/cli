@@ -54,8 +54,6 @@ export function globMatcher(pattern: string): (name: string) => boolean {
   };
 }
 
-export const mediaMatches = (pattern: string, name: string): boolean => mediaMatcher(pattern)(name);
-
 /** The names any of `patterns` matches; one that matches every name (`**`) isn't matched at all. */
 export function mediaMatching(
   names: string[],

@@ -1,12 +1,6 @@
 import { letterbox } from '../letterbox.ts';
-import {
-  cropOf,
-  markFromQuery,
-  showMarks,
-  wordsUnder,
-  type Box,
-  type Mark,
-} from './comment-marks.ts';
+import { cropOf, showMarks, wordsUnder } from './comment-marks.ts';
+import { markFromQuery, type Mark } from './mark.ts';
 import { onSoundRefused } from '../playback.ts';
 import { formatHash, parseHash, same, START } from '../position.ts';
 import { showHash } from './address.ts';
@@ -98,21 +92,17 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
 
   if (render) {
     // The API `tobos render` drives: goto and sample say whether the frame was drawn in time.
-    const mark = (marks: Mark[], crop: Box | boolean = false) => {
+    /** Draw marks on the slide, cropped round the first or not. */
+    const mark = (marks: Mark[], crop: boolean) => {
       document.documentElement.style.overflow = 'hidden';
-      showMarks(root, stage, marks, crop === true ? cropOf(marks[0]!) : crop || null);
+      showMarks(root, stage, marks, crop ? cropOf(marks[0]!) : null);
     };
     (window as unknown as { __tobos: unknown }).__tobos = {
       ready: ready.then(async () => {
         await settled(stage);
         if (asked) mark([asked], true);
       }),
-      /** Draw marks on the slide, and crop it: round the first (`true`), to a box, or not. */
-      mark(marks: Mark[], crop: Box | boolean = false) {
-        mark(marks, crop);
-      },
-      cropOf,
-      outline: () => player.outline,
+      mark,
       async goto(hash: string) {
         await player.goHash(hash, false);
         return settled(stage);
@@ -121,12 +111,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
         const position = parseHash(player.outline, hash) ?? START;
         // Frames of one beat in a row: move only for the first, so a video seeks once a frame.
         if (!same(player.position, position)) await player.go(position, false);
-        player.stage.shown?.timeline.sample(position.beat, progress);
+        player.stage.timeline?.sample(position.beat, progress);
         return settled(stage);
-      },
-      duration(hash: string) {
-        const position = parseHash(player.outline, hash) ?? START;
-        return player.stage.shown?.timeline.duration(position.beat) ?? 0;
       },
     };
     return;
@@ -315,7 +301,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
   // Embedded, the deck page has its own controls and captions: the slide alone.
   if (config.shared && !embedded) {
     const sharedConfig = config.shared;
-    void import('./share-bar.ts').then(({ shareBar }) => {
+    const barThere = import('./share-bar.ts').then(({ shareBar }) => {
       bar = shareBar(root, sharedConfig, (on) => player.stage.animate(on), toggleFullscreen, {
         manifest: () => player.manifest,
         scene: () => player.position?.scene,
@@ -326,7 +312,8 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       });
       bar.moved();
     });
-    void import('./captions.ts').then(({ captions }) => {
+    // After the bar, which its button goes in; without it if the bar didn't load.
+    void Promise.all([import('./captions.ts'), barThere.catch(() => {})]).then(([{ captions }]) => {
       caption = captions(root, sharedConfig.captions ?? {}, {
         scenes: () => player.manifest.chapters.flatMap((c) => c.scenes),
         scene: () => player.position?.scene,

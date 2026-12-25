@@ -1,11 +1,8 @@
 interface ScreenDetailed {
-  left: number;
-  top: number;
   availLeft: number;
   availTop: number;
   availWidth: number;
   availHeight: number;
-  isPrimary: boolean;
 }
 
 interface ScreenDetails {

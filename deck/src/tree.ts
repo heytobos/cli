@@ -49,6 +49,19 @@ export function resolvePath(from: string, spec: string): string | undefined {
   return parts.join('/');
 }
 
+/** What the specifier of a deck's own module starts with in a manifest: `@deck/scenes/a.svelte`. */
+export const DECK_PREFIX = '@deck/';
+
+export const isRelative = (spec: string) => spec.startsWith('./') || spec.startsWith('../');
+
+export function packageName(specifier: string): string {
+  const parts = specifier.split('/');
+  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
+}
+
+export const and = (items: string[]) =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
 let lines: { text: string; starts: number[] } | undefined;
 
 /** 1-based line and column of an offset; line starts are kept per text, as problems come many. */

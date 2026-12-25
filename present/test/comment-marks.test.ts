@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cropOf, markFromQuery, markQuery } from '../src/viewer/comment-marks.ts';
+import { cropOf } from '../src/viewer/comment-marks.ts';
+import { markFromQuery, markQuery } from '../src/viewer/mark.ts';
 
 const ratio = (b: { w: number; h: number }) => b.w / b.h;
 

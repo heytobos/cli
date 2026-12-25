@@ -1,29 +1,16 @@
 /**
  * A share link's captions: the deck's words for someone going through it alone, a label under the
- * slide (the deck page's Caption tab writes them; app/src/lib/server/captions.ts keeps them).
- *
- * - Where: under the slide, on every window, starting where the slide starts and at most 34 em
- *   wide, so it starts in the same place on every scene and every deck, and only its end moves,
- *   into the black below.
- * - How tall: as the deck's longest caption (or beat's line) needs, up to six lines, so the slide
- *   stays put from scene to scene; a longer one scrolls, its edge fading. A phone held upright, whose slide is
- *   full width anyway, gives it all the height left, slide and caption from the top.
- * - What: the scene's place in the deck ("3 / 12"), then its caption. On a scene of several beats,
- *   the beat's own line of it (@tobos/deck/captions), and after the scene's place the beats' dots,
- *   the contents' own: the beat on stage in ink, a dot's number under the pointer, a click putting
- *   that beat on stage.
- * - Dragging: the divider trades the slide's size against the caption's room, the slide's top
- *   fixed, and stops where the trade stops paying. The link remembers it.
- * - Control: a Captions button first in the bar, and C, as on YouTube. On from the start; the link
- *   remembers the choice. A deck without captions shows no button, and its bar stays as it is;
- *   with captions, on a narrow screen, the bar's buttons are icons, inside the slide's corners.
- * - Motion: turning captions off fades them before the slide grows over their place; turning them
- *   on shows them once it has made room. None with less motion asked for.
+ * slide (the deck page's Caption tab writes them).
+ * They start in the same place on every scene, and take the room of the deck's longest one, so the
+ * slide stays put from scene to scene. The divider keeps the slide's top fixed: a drag changes only
+ * its size.
  */
 import { divider as splits } from '@tobos/site/divider';
 import { hasTooltip, setTooltip } from '@tobos/site/tooltip';
 import { captionLines, captionOfBeat } from '@tobos/deck/captions';
 import { strip, type Strip } from './contents.svelte.ts';
+import { icon } from './icon.ts';
+import { button } from './share-bar.ts';
 import { onSwipe, onTap } from './taps.ts';
 
 export interface CaptionsDeck {
@@ -121,13 +108,10 @@ export function captions(
   } catch {
     // Storage blocked: on.
   }
-  const button = captionsButton(() => setOpen(!open, true));
-  const attach = () => {
-    const right = document.querySelector('.tobos-share-bar:not(.tobos-share-left)');
-    if (!right) return void requestAnimationFrame(attach);
-    right.prepend(button);
-  };
-  attach();
+  const toggle = button('Captions', () => setOpen(!open, true));
+  toggle.classList.add('tc-button');
+  toggle.prepend(icon(CAPTIONS));
+  document.querySelector('.tobos-share-bar:not(.tobos-share-left)')?.prepend(toggle);
   addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if ((event.target as Element | null)?.closest?.('input, textarea, [contenteditable]')) return;
@@ -485,10 +469,10 @@ export function captions(
       } catch {
         // Private browsing: until the page closes.
       }
-    button.setAttribute('aria-pressed', String(on));
-    setTooltip(button, { kind: 'name', text: `${on ? 'Hide' : 'Show'} captions`, shortcut: 'C' });
-    button.setAttribute('aria-label', on ? 'Hide captions' : 'Show captions');
-    button.querySelector('svg')!.innerHTML = on ? CAPTIONS : CAPTIONS_OFF;
+    toggle.setAttribute('aria-pressed', String(on));
+    setTooltip(toggle, { kind: 'name', text: `${on ? 'Hide' : 'Show'} captions`, shortcut: 'C' });
+    toggle.setAttribute('aria-label', on ? 'Hide captions' : 'Show captions');
+    toggle.querySelector('svg')!.innerHTML = on ? CAPTIONS : CAPTIONS_OFF;
     // Turning on, the caption waits for the slide to make room before it shows.
     html.classList.toggle('tc-appearing', on && chosen && !still.matches);
     if (on) draw();
@@ -547,7 +531,6 @@ function number(head: Element, at: number, total: number) {
   head.setAttribute('aria-label', label);
 }
 
-/** A caption's paragraphs. */
 function paragraphs(text: string | undefined) {
   return (text ?? '')
     .split(/\n\s*\n/)
@@ -562,36 +545,17 @@ function paragraphs(text: string | undefined) {
 
 /** The bar's buttons as icons alone: their words become their names and tooltips. */
 function nameTheButtons() {
-  const run = () => {
-    const buttons = document.querySelectorAll<HTMLButtonElement>('.tobos-share-bar button');
-    if (!buttons.length) return void requestAnimationFrame(run);
-    for (const b of buttons) {
-      const words = b.querySelector('span')?.textContent?.trim();
-      if (words && !b.getAttribute('aria-label')) b.setAttribute('aria-label', words);
-      if (words && !hasTooltip(b)) setTooltip(b, { kind: 'name', text: words });
-    }
-  };
-  run();
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.tobos-share-bar button')) {
+    const words = b.querySelector('span')?.textContent?.trim();
+    if (words && !b.getAttribute('aria-label')) b.setAttribute('aria-label', words);
+    if (words && !hasTooltip(b)) setTooltip(b, { kind: 'name', text: words });
+  }
 }
 
 // Lucide's captions icon (ISC); off, struck through, as Animations has it.
 const CAPTIONS =
   '<rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>';
 const CAPTIONS_OFF = `${CAPTIONS}<path d="m2 2 20 20"/>`;
-
-function captionsButton(onClick: () => void): HTMLButtonElement {
-  const element = document.createElement('button');
-  element.type = 'button';
-  element.className = 'btn tc-button';
-  element.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${CAPTIONS}</svg><span>Captions</span>`;
-  element.addEventListener('click', (event) => {
-    // Clicked, the arrows and space step the deck again, rather than press this; pressed from
-    // the keyboard, it keeps the focus, so it can be pressed back.
-    if (event.detail > 0) element.blur();
-    onClick();
-  });
-  return element;
-}
 
 function style(): HTMLStyleElement {
   const el = document.createElement('style');

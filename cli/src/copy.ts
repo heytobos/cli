@@ -151,13 +151,11 @@ export interface Pulled {
 }
 
 /**
- * Bring the copy at `root` into step with the deck's latest version: a file the copy didn't
- * change since its base is the server's; one both changed is merged, three ways, line by line,
- * a conflict left between git's markers; one only the copy changed stays. Where there is nothing
- * to mark, a file deleted here but changed there, or bytes both changed, the server's is taken,
- * and the copy's own kept in `.tobos/conflicts/`. A file the server can't give now keeps the base
- * it had, so a push doesn't take it for the copy's own change, and a later pull tries again.
- * Nothing is written outside the copy, through a link in it, or where it leaves files out (held).
+ * Bring the copy at `root` into step with the deck's latest version, what both changed merged
+ * three ways. Where a conflict can't be marked, the server's file is taken, and the copy's own
+ * kept in `.tobos/conflicts/`. A file the server can't give now keeps the base it had, so a push
+ * doesn't take it for the copy's own change, and a later pull tries again. Nothing is written
+ * outside the copy, through a link in it, or where it leaves files out (held).
  */
 export async function pullInto(
   root: string,
@@ -376,12 +374,11 @@ export async function writeCopy(
     /** More of the changeset: `publish`, a theme's note. */
     with?: Record<string, unknown>;
   },
-): Promise<Written & { sent: string[]; uploaded: string[] }> {
+): Promise<Written & { uploaded: string[] }> {
   const { root, base } = copy;
-  const changes = changesOf(copy);
   // No prototype: a file called __proto__ is a key here, not one.
   const files: Record<string, unknown> = Object.create(null);
-  for (const { path, hash } of changes) {
+  for (const { path, hash } of changesOf(copy)) {
     if (hash === null) files[path] = null;
     else if (path.startsWith('media/')) files[path] = { hash };
     else {
@@ -404,7 +401,7 @@ export async function writeCopy(
       hashes?: string[];
       elsewhere?: number;
     };
-    if (response.ok) return { ...data, sent: changes.map((c) => c.path), uploaded };
+    if (response.ok) return { ...data, uploaded };
     // Media to upload first: those it sends, and on another round those the server lost.
     if (data.error === 'media' && tries <= 3) {
       const media = [...copyFiles(root)].filter(([path]) => path.startsWith('media/'));
@@ -422,7 +419,6 @@ export async function writeCopy(
             `The server lacks a file of media/ (${hash}) that this copy doesn't have either: drop it on the deck's page again, or put it in media/ and push.`,
           );
         note(`uploading ${path}`);
-        // So a file swapped for a larger one fits in one push.
         const put = await request(`/api/media/${hash}?deck=${base.deck}&shows=${shows}`, {
           method: 'PUT',
           body: readFileSync(join(root, ...path.split('/'))),

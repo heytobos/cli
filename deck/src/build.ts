@@ -8,14 +8,21 @@ import { compileMedia, MEDIA } from './media-imports.ts';
 import { globMatcher } from './media-pattern.ts';
 import { mediaInUse } from './share.ts';
 import { stripTypes } from './strip-types.ts';
-import { position, readText, resolvePath } from './tree.ts';
+import {
+  and,
+  DECK_PREFIX,
+  isRelative,
+  packageName,
+  position,
+  readText,
+  resolvePath,
+} from './tree.ts';
 import type { Build, BuildScene, DeckJson, DeckTree, MediaJson, Problem, Uses } from './types.ts';
 
-const DECK_PREFIX = '@deck/';
 const SOURCE = /\.(svelte|ts|js|mjs|json)$/;
 const RUNTIME_PACKAGES = new Set(['svelte', 'gsap', '@tobos/present']);
 
-export interface BuildOptions {
+interface BuildOptions {
   cache?: BuildCache;
 }
 
@@ -56,13 +63,6 @@ export class BuildCache {
     this.#maxBytes = maxBytes;
   }
 
-  get size(): number {
-    return this.#files.size;
-  }
-  get bytes(): number {
-    return this.#bytes;
-  }
-
   get(key: string): CompiledFile | undefined {
     const entry = this.#files.get(key);
     if (!entry) return undefined;
@@ -76,11 +76,6 @@ export class BuildCache {
     // Roughly what it holds: its code, two bytes a character, and the rest.
     const bytes = file.code.length * 2 + 1024;
     if (bytes > this.#maxBytes) return;
-    const known = this.#files.get(key);
-    if (known) {
-      this.#files.delete(key);
-      this.#bytes -= known.bytes;
-    }
     this.#files.set(key, { file, bytes });
     this.#bytes += bytes;
     for (const [oldest, entry] of this.#files) {
@@ -89,13 +84,6 @@ export class BuildCache {
       this.#bytes -= entry.bytes;
     }
   }
-}
-
-export const createCache = (maxBytes?: number): BuildCache => new BuildCache(maxBytes);
-
-function packageName(specifier: string): string {
-  const parts = specifier.split('/');
-  return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
 }
 
 const isNotAName = (segment: string) => segment === '' || segment === '.' || segment === '..';
@@ -125,8 +113,7 @@ function compileFile(path: string, source: string, isScene: boolean): CompiledFi
   let analysis: Analysis = { media: [], problems: [] };
   if (path.endsWith('.json')) {
     try {
-      // Parsed in the browser as JSON, where `__proto__` is a key like any other; in an object
-      // literal it would set the prototype.
+      // Parsed as JSON in the browser too: in an object literal `__proto__` sets the prototype.
       code = `export default JSON.parse(${JSON.stringify(JSON.stringify(JSON.parse(source)))});\n`;
     } catch (error) {
       problems.push({
@@ -293,7 +280,7 @@ async function compileGraph(
     if (source === undefined) continue;
     const isScene = options.scenes.has(path);
     const key = sha256(`${SVELTE_VERSION}\0${isScene}\0${path}\0${source}`);
-    let file = options.cache?.get(key) ?? fresh.get(key);
+    let file = options.cache?.get(key);
     if (!file) {
       file = compileFile(path, source, isScene);
       fresh.set(key, file);
@@ -312,7 +299,7 @@ async function compileGraph(
       }
       // What compileMedia left of media/: analyze.ts says what is wrong with it.
       if (spec.startsWith(MEDIA)) continue;
-      if (spec.startsWith('./') || spec.startsWith('../')) {
+      if (isRelative(spec)) {
         const target = resolvePath(path, spec);
         if (target === undefined) error(`"${spec}" points outside the deck.`);
         else if (target.endsWith('.css'))
@@ -352,7 +339,7 @@ async function compileGraph(
   const known = new Map<string, Named>();
   const moduleOf = (path: string) => sha256(compiled.get(path)!.code);
   const relative = (path: string, spec: string) =>
-    spec.startsWith('./') || spec.startsWith('../') ? resolvePath(path, spec) : undefined;
+    isRelative(spec) ? resolvePath(path, spec) : undefined;
   const exportsOf = (path: string, seen = new Set<string>()): Named | undefined => {
     const done = known.get(path);
     if (done) return done;
@@ -367,7 +354,7 @@ async function compileGraph(
     for (const name of exports.names) named.names.set(name, `${here}#${name}`);
     for (const [name, spec, there] of exports.from) {
       // A package is one module to the browser, whoever passes its names on.
-      if (!spec.startsWith('./') && !spec.startsWith('../')) {
+      if (!isRelative(spec)) {
         named.names.set(name, `${spec}#${there}`);
         continue;
       }
@@ -399,7 +386,7 @@ async function compileGraph(
   };
   for (const [path, file] of compiled)
     for (const { specifier, names, line, column } of file.analysis.takes ?? []) {
-      if (!specifier.startsWith('./') && !specifier.startsWith('../')) continue;
+      if (!isRelative(specifier)) continue;
       const target = resolvePath(path, specifier);
       const exported = target === undefined ? undefined : exportsOf(target);
       if (!exported) continue;
@@ -426,9 +413,6 @@ interface Named {
   partial: boolean;
 }
 
-const and = (items: string[]) =>
-  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
-
 function notExported(spec: string, target: string, name: string, exported: string[]): string {
   const names = [...new Set(exported.filter((other) => other !== 'default'))];
   const shown = names.length > 20 ? [...names.slice(0, 20), `${names.length - 20} more`] : names;
@@ -446,9 +430,6 @@ function notExported(spec: string, target: string, name: string, exported: strin
     .trim();
 }
 
-const isRelative = (spec: string | undefined): spec is string =>
-  !!spec && (spec.startsWith('./') || spec.startsWith('../'));
-
 /**
  * Address each module by its content, `m/<hash>.js`, its imports of the deck's other files
  * rewritten to their addresses. So a module's address is new exactly when its code or anything it
@@ -462,7 +443,7 @@ function emitModules(
 ): { modules: Map<string, string>; imports: Record<string, string>; linked: boolean } {
   const targets = (path: string, file: CompiledFile) =>
     file.imports.flatMap(({ specifier }) =>
-      isRelative(specifier) ? [resolvePath(path, specifier)!] : [],
+      specifier && isRelative(specifier) ? [resolvePath(path, specifier)!] : [],
     );
 
   // Each file after those it imports.
@@ -493,7 +474,7 @@ function emitModules(
     let code = '';
     let last = 0;
     for (const entry of file.imports) {
-      if (!isRelative(entry.specifier)) continue;
+      if (!entry.specifier || !isRelative(entry.specifier)) continue;
       const target = DECK_PREFIX + resolvePath(path, entry.specifier)!;
       const replacement = linked ? `./${imports[target]!.slice('m/'.length)}` : target;
       const quoted = entry.dynamic && /^['"`]/.test(file.code.slice(entry.start, entry.start + 1));
@@ -532,7 +513,7 @@ function modulesUses(compiled: Map<string, CompiledFile>): Uses['modules'] {
   for (const [path, file] of [...compiled].sort(([a], [b]) => a.localeCompare(b))) {
     const imports = new Set<string>();
     for (const { specifier } of file.imports)
-      if (specifier?.startsWith('./') || specifier?.startsWith('../'))
+      if (specifier && isRelative(specifier))
         imports.add(DECK_PREFIX + resolvePath(path, specifier)!);
     const names = new Set<string>();
     const patterns = new Set<string>();

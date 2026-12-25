@@ -28,7 +28,7 @@
   } = $props();
 </script>
 
-<Frame layout="content">
+<Frame>
   {#if wayfinder}
     <Wayfinder label={typeof wayfinder === 'string' ? wayfinder : undefined} />
   {/if}

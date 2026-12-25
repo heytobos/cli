@@ -4,21 +4,7 @@
  * and the slide cropped round it, for their AI's picture of it.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../letterbox.ts';
-
-export interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** A comment's mark, in the stage's pixels: an area, or a point (and what it is on, `target`). */
-export interface Mark extends Box {
-  kind: 'area' | 'point';
-  /** Its number, drawn beside it. */
-  n?: number;
-  target?: Box;
-}
+import type { Box, Mark } from './mark.ts';
 
 export interface Words {
   inside: string[];
@@ -29,7 +15,6 @@ export interface Words {
 const MOST = 12;
 const LONGEST = 160;
 
-/** What is shown on the stage and has text or is a picture, from top to bottom. */
 function shown(element: Element): boolean {
   const check = (element as HTMLElement).checkVisibility;
   return check ? check.call(element, { opacityProperty: true, visibilityProperty: true }) : true;
@@ -95,39 +80,25 @@ export function wordsUnder(stage: HTMLElement, mark: Mark): Words {
     h: r.height / scale,
   });
 
-  // Cached across sibling text nodes so style and visibility are read once per element.
-  const visible = new Map<Element, boolean>();
-  const isShown = (el: Element) => {
-    let ok = visible.get(el);
-    if (ok === undefined) visible.set(el, (ok = shown(el)));
-    return ok;
-  };
-  const blockCache = new Map<Element, Element>();
-  const blockFor = (el: Element) => {
-    let found = blockCache.get(el);
-    if (!found) blockCache.set(el, (found = blockOf(el, stage)));
-    return found;
-  };
-
   // Each block's text and where its lines are, and each picture.
   const blocks = new Map<Element, { text: string; rects: Box[] }>();
   const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement;
-    if (!parent || !isShown(parent)) continue;
+    if (!parent || !shown(parent)) continue;
     // Empty, as an interpolation of nothing leaves it: nothing between the words either side.
     if (!node.textContent) continue;
     // Only a space: one between the words either side of it, in the block that has them.
     if (!node.textContent.trim()) {
-      const entry = blocks.get(blockFor(parent));
+      const entry = blocks.get(blockOf(parent, stage));
       if (entry && !entry.text.endsWith(' ')) entry.text += ' ';
       continue;
     }
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()].map(toStage).filter((r) => area(r) > 0);
     if (!rects.length) continue;
-    const block = blockFor(parent);
+    const block = blockOf(parent, stage);
     const entry = blocks.get(block) ?? { text: '', rects: [] };
     entry.text += node.textContent;
     entry.rects.push(...rects);
@@ -136,7 +107,7 @@ export function wordsUnder(stage: HTMLElement, mark: Mark): Words {
   for (const element of stage.querySelectorAll('img, video, svg')) {
     if (element.tagName.toLowerCase() === 'svg' && element.parentElement?.closest('svg')) continue;
     const name = pictureOf(element);
-    if (!name || !isShown(element)) continue;
+    if (!name || !shown(element)) continue;
     const box = toStage(element.getBoundingClientRect());
     if (area(box) > 0) blocks.set(element, { text: name, rects: [box] });
   }
@@ -163,12 +134,12 @@ export function wordsUnder(stage: HTMLElement, mark: Mark): Words {
   const sy = frame.top + mark.y * scale;
   let target: Box | undefined;
   for (const element of document.elementsFromPoint(sx, sy)) {
-    if (element === stage || !stage.contains(element) || !isShown(element)) continue;
+    if (element === stage || !stage.contains(element) || !shown(element)) continue;
     const box = toStage(element.getBoundingClientRect());
     // The scene's own ground is everything: not what was pointed at.
     if (area(box) > STAGE_WIDTH * STAGE_HEIGHT * 0.8) continue;
     target = box;
-    const block = blocks.get(element) ? element : blockFor(element);
+    const block = blocks.get(element) ? element : blockOf(element, stage);
     const said =
       blocks.get(block)?.text ?? pictureOf(element) ?? (element as HTMLElement).innerText;
     if (said) add(inside, said);
@@ -286,41 +257,4 @@ export function showMarks(
     root.style.transformOrigin = '0 0';
     root.style.transform = `scale(${zoom}) translate(${-crop.x * scale}px, ${-crop.y * scale}px)`;
   }
-}
-
-/** A mark from the render link's `mark` (`area,x,y,w,h[,n]`, `point,x,y[,n[,tx,ty,tw,th]]`). */
-export function markFromQuery(value: string | null): Mark | null {
-  if (!value) return null;
-  const [kind, ...rest] = value.split(',');
-  const n = rest.map(Number);
-  if (n.some((v) => !Number.isFinite(v))) return null;
-  if (kind === 'area' && n.length >= 4)
-    return { kind, x: n[0]!, y: n[1]!, w: n[2]!, h: n[3]!, ...(n.length > 4 ? { n: n[4] } : {}) };
-  if (kind === 'point' && n.length >= 2)
-    return {
-      kind,
-      x: n[0]!,
-      y: n[1]!,
-      w: 0,
-      h: 0,
-      ...(n.length > 2 ? { n: n[2] } : {}),
-      ...(n.length >= 7 ? { target: { x: n[3]!, y: n[4]!, w: n[5]!, h: n[6]! } } : {}),
-    };
-  return null;
-}
-
-/** The render link's `mark` for a mark. */
-export function markQuery(mark: Mark): string {
-  const r = (v: number) => Math.round(v);
-  if (mark.kind === 'area')
-    return ['area', r(mark.x), r(mark.y), r(mark.w), r(mark.h), mark.n ?? 0].join(',');
-  return [
-    'point',
-    r(mark.x),
-    r(mark.y),
-    mark.n ?? 0,
-    ...(mark.target
-      ? [r(mark.target.x), r(mark.target.y), r(mark.target.w), r(mark.target.h)]
-      : []),
-  ].join(',');
 }

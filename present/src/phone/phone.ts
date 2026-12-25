@@ -4,6 +4,7 @@
  * (Kept), and a phone that only looks keeps and sends nothing.
  */
 import type { PhoneActivity, PhoneState } from '../activities.ts';
+import { icon } from '../viewer/icon.ts';
 import { stream } from '../viewer/stream.ts';
 
 const code = location.pathname.split('/')[1] ?? '';
@@ -51,11 +52,9 @@ function uuid(): string {
 }
 
 /**
- * What the phone keeps for the deck, under `tobos:phone:<code>`, for one session: its id, made
- * with its first answer, what it has answered, and what it has typed but not sent. It goes aside
- * when the phone joins another session, and all of it 3 hours after the page was last open. The
- * next session, or another deck, gets another id, so one phone's answers can't be lined up across
- * them.
+ * What the phone keeps for one session: its id, made with its first answer, what it has answered,
+ * and what it has typed but not sent. It lasts 3 hours after the page was last open. Another
+ * session, or deck, gets another id, so one phone's answers can't be lined up across them.
  */
 interface Kept {
   show: string;
@@ -66,10 +65,7 @@ interface Kept {
 }
 const KEPT = 'tobos:phone:';
 const keptKey = `${KEPT}${code}`;
-/**
- * What it kept for the session before, set aside when it joined another: the presenter may
- * continue that one, where the phone's id and what it sent still count.
- */
+/** What it kept for the session before the one it joined: the presenter may continue that one. */
 const asideKey = `${keptKey}:aside`;
 
 function parse(text: string | null): Kept | null {
@@ -107,21 +103,15 @@ let error = '';
 /** A response's id, kept across retries of the same answer, so a retry is never counted twice. */
 const pending = new Map<string, string>();
 let picked: string | null = null;
-/**
- * An answer the server didn't take because it was away or the deck wasn't live, as while a release
- * restarts it: sent again once the same poll is open again in the same session, else forgotten.
- */
+/** Not taken, the server away or the deck not live: sent again once the same poll is open again. */
 type Unsent = { show: string; activity: string; value: unknown };
 let unsent: Unsent | null = null;
 let soonUntil = 0;
 const lookSoon = () => (soonUntil = Date.now() + SOON_FOR_MS);
 
 /**
- * A phone left open from an earlier session is asked to join the next one before it follows or
- * counts in it: someone who left the room counts in no later one. So the tab keeps the session it
- * last followed, for itself alone (sessionStorage): the whole room's session id, which identifies
- * no one. A tab that slept through the session's end, or that the browser reloaded, still knows it
- * came from an earlier session when it wakes into a later one.
+ * The session this tab last followed, the whole room's, which identifies no one: a phone is asked
+ * to join a later one before it counts in it, as someone who left the room counts in none.
  */
 const SEEN = `tobos:seen:${code}`;
 let seen: string | null = (() => {
@@ -193,11 +183,7 @@ function forget() {
   changed();
 }
 
-/**
- * What the phone keeps, for the session that is live, while its time isn't up. Kept for another,
- * it waits while the phone hasn't joined the live one, and goes aside once it has: the presenter
- * may yet continue that session, which has what the phone kept for it back.
- */
+/** What the phone keeps for the live session; once joined, what it kept for another goes aside. */
 function mine(): Kept | null {
   if (kept && kept.until <= Date.now()) forget();
   if (!state?.live || stale() || kept?.show === state.show) return kept;
@@ -237,7 +223,7 @@ const sent = (activity: PhoneActivity) =>
 /** `ended`: presenting stopped, rather than the server restarting: the session's end says so. */
 function apply(next: PhoneState, ended = false) {
   // Presenting stopped: Present again soon after goes on in the same session (activities.ts,
-  // RESUME_MS), which the phone has back within seconds rather than at its next look.
+  // RESUME_MS).
   if (state?.live && !next.live) lookSoon();
   const before = open();
   const after = next.live ? next.activity : null;
@@ -406,34 +392,13 @@ let sendButton: HTMLButtonElement | null = null;
 let errorLine: HTMLElement | null = null;
 let ready: () => boolean = () => false;
 
-/** A screen of one line; that the answer went, with Lucide's check, as Hanken has no ✓. */
 function message(text: string, sent = false) {
   root.replaceChildren(
     sent
-      ? el('p', { className: 'message sent' }, icon('M20 6 9 17l-5-5', 24), text)
+      ? el('p', { className: 'message sent' }, icon('<path d="M20 6 9 17l-5-5"/>'), text)
       : el('p', { className: 'message' }, text),
   );
   sendButton = errorLine = null;
-}
-
-function icon(d: string, size: number): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [name, value] of Object.entries({
-    width: String(size),
-    height: String(size),
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '1.5',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  }))
-    svg.setAttribute(name, value);
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', d);
-  svg.append(path);
-  return svg;
 }
 
 function render() {
@@ -469,7 +434,6 @@ function render() {
   update();
 }
 
-/** A screen of a heading, a line and its buttons: the session ended, or another to join. */
 function screenOf(head: string, line: string, ...buttons: HTMLElement[]) {
   root.replaceChildren(
     el(
@@ -507,7 +471,7 @@ function update() {
 }
 
 const spinner = (label: string) =>
-  el('span', { className: 'spinner' }, icon('M21 12a9 9 0 1 1-6.219-8.56', 16), label);
+  el('span', { className: 'spinner' }, icon('<path d="M21 12a9 9 0 1 1-6.219-8.56"/>'), label);
 
 function actions(onSend: () => void): HTMLElement {
   sendButton = el(

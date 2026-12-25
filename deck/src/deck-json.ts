@@ -11,7 +11,7 @@ import type {
 export const ID = /^[a-z][a-z0-9-]*$/;
 
 /** A new chapter's id: six random letters and digits (`k7gh02`), so no rename leaves it stale. */
-export function chapterId(taken: (id: string) => boolean = () => false): string {
+export function chapterId(taken: (id: string) => boolean): string {
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   const chars = `${letters}0123456789`;
   for (;;) {
@@ -66,7 +66,7 @@ function problem(message: string, rule = 'deck-json'): Problem {
   return { file: FILE, rule, message, severity: 'error' };
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -124,7 +124,7 @@ export function parseDeckJson(text: string | undefined): {
   return { deck, problems, ...(listed ? { listed } : {}) };
 }
 
-export const OUTLINE_MOVED =
+const OUTLINE_MOVED =
   'deck.json\'s "title" and "chapters" are read by nothing now: the outline moved to Tobos. `tobos outline` shows and changes it, and .tobos/FORMAT.md explains it. Tobos takes them out of deck.json.';
 
 export const OUTLINE_IN_DECK_JSON =
@@ -141,89 +141,8 @@ export function outlineInDeckJson(text: string | undefined): string | undefined 
   }
 }
 
-/** `outline.json`, as Tobos's own decks keep their outline in the codebase: returned only if valid. */
-export function parseOutline(
-  text: string | undefined,
-  file = 'outline.json',
-): { outline?: Outline; problems: Problem[] } {
-  const bad = (message: string): Problem => ({ file, rule: 'outline', message, severity: 'error' });
-  if (text === undefined) return { problems: [bad(`${file} is missing.`)] };
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    return { problems: [bad(`${file} is not valid JSON: ${(error as Error).message}`)] };
-  }
-  if (!isObject(raw)) return { problems: [bad(`${file} must be an object.`)] };
-  const problems: Problem[] = [];
-  const titled = (title: unknown, where: string) => {
-    const refused = titleRefusal(title, where);
-    if (refused) problems.push(bad(refused));
-  };
-  titled(raw.title, '"title"');
-  const chapterIds = new Set<string>();
-  const sceneIds = new Set<string>();
-  let shown = 0;
-  const scenesAt = (scenes: unknown[], where: string) =>
-    scenes.forEach((scene: unknown, s) => {
-      const at = `${where}[${s}]`;
-      if (!isObject(scene)) return problems.push(bad(`${at} must be an object.`));
-      if (typeof scene.id !== 'string' || !ID.test(scene.id))
-        problems.push(bad(`${at}.id must be lowercase letters, digits and dashes.`));
-      else if (sceneIds.has(scene.id)) problems.push(bad(`Scene "${scene.id}" is listed twice.`));
-      else sceneIds.add(scene.id);
-      titled(scene.title, `${at}.title`);
-      if (scene.hidden !== undefined && typeof scene.hidden !== 'boolean')
-        problems.push(bad(`${at}.hidden is true or false.`));
-      if (scene.hidden !== true) shown++;
-    });
-  if (raw.chapters !== undefined && raw.scenes !== undefined)
-    return {
-      problems: [bad('An outline has "chapters" or, for a deck with none, "scenes": not both.')],
-    };
-  if (Array.isArray(raw.scenes)) scenesAt(raw.scenes, 'scenes');
-  else if (!Array.isArray(raw.chapters))
-    problems.push(bad('"chapters" must be a list, or "scenes" for a deck with no chapters.'));
-  else
-    raw.chapters.forEach((chapter: unknown, c) => {
-      const where = `chapters[${c}]`;
-      if (!isObject(chapter)) return problems.push(bad(`${where} must be an object.`));
-      if (typeof chapter.id !== 'string' || !ID.test(chapter.id))
-        problems.push(bad(`${where}.id must be lowercase letters, digits and dashes.`));
-      else if (chapterIds.has(chapter.id))
-        problems.push(bad(`Chapter "${chapter.id}" is listed twice.`));
-      else chapterIds.add(chapter.id);
-      titled(chapter.title, `${where}.title`);
-      if (!Array.isArray(chapter.scenes))
-        return problems.push(bad(`${where}.scenes must be a list.`));
-      scenesAt(chapter.scenes, `${where}.scenes`);
-    });
-  if (sceneIds.size > SCENES_MAX)
-    problems.push(bad(`${sceneIds.size} scenes; a deck may have ${SCENES_MAX}.`));
-  if (shown === 0) problems.push(bad(AT_LEAST_ONE_SHOWN));
-  if (problems.length > 0) return { problems };
-  type Raw = { id: string; title: string };
-  const scenesOf = (scenes: (Raw & { hidden?: boolean })[]) =>
-    scenes.map((scene) => ({
-      id: scene.id,
-      title: scene.title.trim(),
-      ...(scene.hidden ? { hidden: true as const } : {}),
-    }));
-  const title = (raw.title as string).trim();
-  if (Array.isArray(raw.scenes))
-    return { outline: { title, scenes: scenesOf(raw.scenes) }, problems };
-  const outline: Outline = {
-    title,
-    chapters: (raw.chapters as (Raw & { scenes: (Raw & { hidden?: boolean })[] })[]).map(
-      (chapter) => ({
-        id: chapter.id,
-        title: chapter.title.trim(),
-        scenes: scenesOf(chapter.scenes),
-      }),
-    ),
-  };
-  return { outline, problems };
-}
+/** `outline.json`, as Tobos's own decks keep their outline in the codebase. */
+export const parseOutline = (text: string) => JSON.parse(text) as Outline;
 
 export function titleRefusal(title: unknown, where = 'A title'): string | undefined {
   if (typeof title !== 'string' || title.trim() === '')

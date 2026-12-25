@@ -13,9 +13,8 @@ export type EventType = (typeof TYPES)[number];
 const listeners = new Map<EventType, Set<Listener>>(TYPES.map((type) => [type, new Set()]));
 /** Latest payload seen per event type on the active stream, replayed to late-mounting listeners. */
 const latest = new Map<EventType, string>();
-/** Told each time the stream opens again after a gap; with `first` (the value), when it first opens too. */
-const reopened = new Map<() => void, boolean>();
-let opened = false;
+/** Told each time the stream opens again after a gap. */
+const reopened = new Set<() => void>();
 let stop: (() => void) | undefined;
 
 /** Listen for one type of event on `url`, the window's stream: until the returned function runs. */
@@ -24,10 +23,9 @@ export function listen(
   type: EventType,
   listener: Listener,
   onReopen?: () => void,
-  first = false,
 ): () => void {
   listeners.get(type)!.add(listener);
-  if (onReopen) reopened.set(onReopen, first);
+  if (onReopen) reopened.add(onReopen);
   const hadStream = stop !== undefined;
   stop ??= stream(
     url,
@@ -41,14 +39,12 @@ export function listen(
       ]),
     ),
     (again) => {
-      opened = true;
-      reopened.forEach((fFirst, f) => (again || fFirst) && f());
+      if (again) reopened.forEach((f) => f());
     },
   );
   if (hadStream) {
     const cached = latest.get(type);
     if (cached !== undefined) listener(cached);
-    if (onReopen && first && opened) onReopen();
   }
   return () => {
     listeners.get(type)!.delete(listener);
@@ -56,7 +52,6 @@ export function listen(
     if ([...listeners.values()].every((set) => set.size === 0)) {
       stop?.();
       stop = undefined;
-      opened = false;
       latest.clear();
     }
   };

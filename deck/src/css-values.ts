@@ -206,7 +206,7 @@ export function spacingsIn(property: string, value: string): string[] {
 }
 
 /** The lengths, in px or rem, a value writes by hand, but 0. */
-export function lengthsIn(value: string): string[] {
+function lengthsIn(value: string): string[] {
   return [...without(value).matchAll(LENGTH)]
     .filter((m) => Number(m[1]) !== 0)
     .map((m) => `${m[1]}${m[2]!.toLowerCase()}`);

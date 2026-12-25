@@ -1,9 +1,8 @@
 /**
  * How what opens moves: what belongs to something comes from it. A menu or popover grows out of
  * what opened it, from the edge that meets it; a dialog, which belongs to no control, appears in
- * place. Each closes by fading, in half the time. In a narrow window (SHEET) a sheet rises from
- * the foot instead. Under reduced motion only the fades stay. In --t-ui on --ease (VOICE.md,
- * Motion); rows that make room slide on Svelte's cubicOut, as flip takes a function.
+ * place. In a narrow window (SHEET) a sheet rises from the foot instead (VOICE.md, Motion). Rows
+ * that make room slide on Svelte's cubicOut, as flip takes a function.
  */
 import { cubicOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
@@ -77,7 +76,6 @@ export function originOf(box: Box, from: Box) {
  * again, so what is fixed inside it (a submenu, Share's level menu) places itself by the screen.
  */
 export function grow(el: HTMLElement, box: Box, from: Box) {
-  if (!el.animate) return;
   const { ms, ease } = tokens();
   if (reduced())
     return void el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: ease });
@@ -99,7 +97,6 @@ export function growHere(el: HTMLElement, from: Box) {
 
 /** A dialog appearing in place, from 96%, as it belongs to no control; its scrim fades in with it. */
 export function appear(el: HTMLElement) {
-  if (!el.animate) return;
   const { ms, ease } = tokens();
   const backdrop = { duration: ms, easing: ease, pseudoElement: '::backdrop' };
   try {
@@ -125,7 +122,6 @@ export function appear(el: HTMLElement) {
  * `scrim: false` for one that had none, so the page doesn't flash dim as it goes.
  */
 export function fadeAway(el: HTMLElement, { scrim = true }: { scrim?: boolean } = {}) {
-  if (!el.animate) return;
   const { ms, ease } = tokens();
   const box = el.getBoundingClientRect();
   const layer = document.createElement('div');
@@ -182,7 +178,6 @@ export function rows() {
 }
 
 export function rise(el: HTMLElement) {
-  if (!el.animate) return;
   const { ms, ease } = tokens();
   el.animate(
     reduced()
@@ -196,7 +191,6 @@ export function rise(el: HTMLElement) {
 }
 
 export function dim(el: HTMLElement) {
-  if (!el.animate) return;
   const { ms, ease } = tokens();
   el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: ease });
 }
@@ -210,7 +204,7 @@ export function slide(els: Iterable<Element>, back: boolean) {
         { opacity: 0, transform: `translateX(${back ? -24 : 24}px)` },
         { opacity: 1, transform: 'none' },
       ];
-  for (const el of els) (el as HTMLElement).animate?.(keys, { duration: ms, easing: ease });
+  for (const el of els) el.animate(keys, { duration: ms, easing: ease });
 }
 
 /** The transition it closes with (`out:vanish`): a fade in half the time; a sheet sinks instead. */
@@ -253,7 +247,7 @@ export function pullToClose(sheet: HTMLElement, close: () => void): () => void {
     sheet.style.transform = '';
     if (reduced() || !from) return;
     const { ms, ease } = tokens();
-    sheet.animate?.([{ transform: from }, { transform: 'none' }], {
+    sheet.animate([{ transform: from }, { transform: 'none' }], {
       duration: ms / 2,
       easing: ease,
     });
@@ -306,8 +300,7 @@ export function pullToClose(sheet: HTMLElement, close: () => void): () => void {
 }
 
 /** A sheet sinking back to the foot from where it is. For one drawn without Svelte's `out:vanish`. */
-export function sink(el: HTMLElement): Animation | undefined {
-  if (!el.animate) return undefined;
+export function sink(el: HTMLElement): Animation {
   const { ms, ease } = tokens();
   const from = el.style.transform || 'none';
   el.style.transform = '';
@@ -320,8 +313,7 @@ export function sink(el: HTMLElement): Animation | undefined {
 }
 
 /** Something that grew fading out, in half of --t-ui. For a popup drawn without `out:vanish`. */
-export function fade(el: HTMLElement): Animation | undefined {
-  if (!el.animate) return undefined;
+export function fade(el: HTMLElement): Animation {
   const { ms, ease } = tokens();
   return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms / 2, easing: ease });
 }

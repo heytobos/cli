@@ -1,10 +1,6 @@
 /**
  * A divider: the line between two areas that sets how large each is (system.css's .divider), a
- * window splitter as WAI-ARIA has it, a separator that takes the focus and moves. Dragged, it
- * follows the pointer, once a frame however often the pointer moves; in focus, the arrows move
- * it a step; a double click, or Enter, puts it back where it has somewhere to go
- * back to. What it sets, and how far it may go, is its owner's: it is told where it was put, and
- * handed its element, for the room it lies in.
+ * window splitter as WAI-ARIA has it. What it sets, and how far it may go, is its owner's.
  *
  * `divider(options)` is an attachment, for `{@attach}` or called with the element; what it
  * returns takes it off again. The element says the rest itself: the class `divider`, its

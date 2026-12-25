@@ -1,4 +1,4 @@
-/** Bundle the CLI into one file: the deck compiler included, so `tobos check` runs offline. */
+/** Bundle the CLI, with the skills it installs and the engine's types it checks scenes against. */
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -55,7 +55,6 @@ function toolchain(): Record<string, string> {
 
 const pkg = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
 await esbuild.build({
-  // The compiler in a file of its own, which only a command that checks loads (runCheck).
   entryPoints: { cli: 'src/main.ts' },
   outdir: 'dist',
   splitting: true,

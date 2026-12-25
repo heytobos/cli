@@ -1,20 +1,16 @@
 /**
- * A tooltip: a few words about what the pointer rests on (VOICE.md, The look: Tooltips). The less
- * its trigger says itself, the sooner it comes, so each tooltip names its kind, never a number:
+ * A tooltip: a few words about what the pointer rests on (VOICE.md, The look: Tooltips). Each names
+ * its kind, which says how soon it comes (REST):
  *
- * - `point`   a mark alone, a step's dot or a chart's bar: 100ms.
- * - `name`    an icon alone, whose tooltip is its name: 300ms.
- * - `explain` words, which the tooltip adds to: 450ms. The default.
- * - `reveal`  a title cut short with …: 700ms, and only while it is cut. It lays the whole title
- *             over the cut one, and takes no part in the handover below.
+ * - `point`   a mark alone, a step's dot or a chart's bar.
+ * - `name`    an icon alone, whose tooltip is its name.
+ * - `explain` words, which the tooltip adds to. The default.
+ * - `reveal`  a title cut short with …, only while it is cut: the whole title, over the cut one.
  *
- * Once one is open, or within WARM of one closing, the next shows at once, without motion. It goes
- * when the pointer leaves the trigger and the tooltip both (it may be moved onto: WCAG 1.4.13), on
- * a scroll, Escape, or a press, which takes it unfaded: what the press opens grows from where the
- * tooltip is, and the two fading across each other read as a flicker. Never on a device that is
- * touch alone, so what it says is said elsewhere too: a name becomes the trigger's aria-label
- * where it has none, an explanation its description. A disabled control that explains itself is
- * aria-disabled, as `disabled` takes no focus and, in some browsers, no pointer.
+ * A press takes it unfaded: what the press opens grows from where it is, and the two fading across
+ * each other read as a flicker. It never shows on a device that is touch alone, so what it says is
+ * said elsewhere too. A disabled control that explains itself is aria-disabled, as `disabled` takes
+ * no focus and, in some browsers, no pointer.
  */
 
 export type TooltipKind = 'point' | 'name' | 'explain' | 'reveal';
@@ -24,12 +20,8 @@ export interface TooltipOptions {
   kind?: TooltipKind;
   /** A key that does the same, after the words, as a keycap. */
   shortcut?: string;
-  /** A line over the words, at 500, for a tooltip that says who sees what. */
-  heading?: string;
-  /** The heading's icon, as SVG markup (TOOLTIP_ICONS). */
-  icon?: string;
-  /** Under the trigger unless asked, or beside it; on the other side where there's no room. */
-  placement?: 'bottom' | 'top' | 'left' | 'right';
+  /** Beside the trigger, rather than under it; on the other side where there's no room. */
+  placement?: 'left' | 'right';
   /**
    * Beside: a closest() selector for an element round the trigger whose edge it sits beyond, as a
    * menu's. While the pointer is anywhere in it, the tooltip stays, until another row's takes over.
@@ -53,18 +45,6 @@ const OFFSET = 8;
 const EDGE = 12;
 /** The scale it grows from: a little less than a menu's .95, as it is a little thing. */
 const FROM = 0.97;
-
-/** Lucide's lock and globe (ISC), at 12px and 1.5: the audiences Share names. */
-const svg = (paths: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-export const TOOLTIP_ICONS = {
-  lock: svg(
-    '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  ),
-  globe: svg(
-    '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
-  ),
-};
 
 const touchOnly = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -120,7 +100,7 @@ export function tooltip(options: TooltipOptions) {
       said = document.createElement('span');
       said.id = `tooltip-${++ids}`;
       said.hidden = true;
-      said.textContent = [options.heading, options.text].filter(Boolean).join(': ');
+      said.textContent = options.text;
       if (options.shortcut)
         said.textContent += said.textContent ? ` (${options.shortcut})` : options.shortcut;
       document.body.append(said);
@@ -138,16 +118,8 @@ export function tooltip(options: TooltipOptions) {
     const build = () => {
       const el = document.createElement('div');
       el.className = `tooltip tooltip-${kind}`;
-      if (options.heading) el.classList.add('tooltip-rich');
       if (trigger.closest('.on-ink')) el.classList.add('on-ink');
       el.setAttribute('aria-hidden', 'true');
-      if (options.heading) {
-        const head = document.createElement('span');
-        head.className = 'tooltip-heading';
-        head.innerHTML = options.icon ?? '';
-        head.append(options.heading);
-        el.append(head);
-      }
       // A key alone after a button that says what it does: its words would repeat the label.
       if (options.text) {
         const words = document.createElement('span');
@@ -205,7 +177,7 @@ export function tooltip(options: TooltipOptions) {
       }
       const w = el.offsetWidth;
       const h = el.offsetHeight;
-      if (options.placement === 'left' || options.placement === 'right') {
+      if (options.placement) {
         const o =
           (options.outside && trigger.closest(options.outside)?.getBoundingClientRect()) || t;
         const beside = {
@@ -221,9 +193,7 @@ export function tooltip(options: TooltipOptions) {
         return side;
       }
       const room = { bottom: innerHeight - EDGE - (t.bottom + OFFSET), top: t.top - OFFSET - EDGE };
-      const want = options.placement ?? 'bottom';
-      const other = want === 'bottom' ? 'top' : 'bottom';
-      const side = room[want] >= h || room[want] >= room[other] ? want : other;
+      const side = room.bottom >= h || room.bottom >= room.top ? 'bottom' : 'top';
       const from = options.align === 'start' ? t.left : t.left + t.width / 2 - w / 2;
       const left = Math.min(Math.max(EDGE, from), innerWidth - EDGE - w);
       el.style.left = `${Math.round(left)}px`;
@@ -238,8 +208,7 @@ export function tooltip(options: TooltipOptions) {
       if (kind === 'reveal' && !cut(titleIn(trigger))) return;
       // Beside a menu, taking over from one still open: that one goes at once, and this one comes
       // from where it was, so the two read as one tooltip moving with the pointer.
-      const beside = options.placement === 'left' || options.placement === 'right';
-      const from = beside && current?.kind === kind ? current.box() : undefined;
+      const from = options.placement && current?.kind === kind ? current.box() : undefined;
       current?.hide(Boolean(from));
       tip = build();
       if (fading) unmount(fading);
