@@ -114,6 +114,15 @@ const catchUp = () => {
   if (realTime) gsap.ticker.tick();
 };
 
+/** Run what lets go of a slide: what it throws is its own, and the next slide comes all the same. */
+function letGo(run: () => unknown) {
+  try {
+    run();
+  } catch (error) {
+    console.error('[tobos] a scene threw as it was left', error);
+  }
+}
+
 // Safari has no requestIdleCallback.
 const idle = (fn: () => void) =>
   typeof window.requestIdleCallback === 'function'
@@ -160,7 +169,10 @@ export class Stage {
 
   /** Once the cue is on screen, a later one asked for instead, or its scene failed to load. */
   show(cue: Cue): Promise<'shown' | 'overtaken' | 'failed'> {
-    const shown = this.place(cue);
+    const shown = this.place(cue).catch((error: unknown) => {
+      console.error(`[tobos] scene ${cue.scene} failed to show`, error);
+      return 'failed' as const;
+    });
     this.lastShow = shown;
     return shown;
   }
@@ -183,8 +195,9 @@ export class Stage {
 
     const entering = this.current !== layer;
     if (entering) {
-      this.current?.timeline.finish();
-      this.current?.timeline.leave();
+      const left = this.current?.timeline;
+      letGo(() => left?.finish());
+      letGo(() => left?.leave());
       for (const other of this.layers.values()) if (other !== layer) this.hide(other);
       this.reveal(layer);
       this.current = layer;
@@ -262,7 +275,7 @@ export class Stage {
   }
 
   finish() {
-    this.current?.timeline.finish();
+    letGo(() => this.current?.timeline.finish());
   }
 
   /** What the scene on screen has running: null while a cue loads. */
@@ -395,7 +408,10 @@ export class Stage {
       this.pending.delete(key);
       return undefined;
     }
-    const timeline = new SceneTimeline(element, module.beats);
+    const timeline = new SceneTimeline(element, module.beats, (beat, error) => {
+      console.error(`[tobos] ${context.scene.id}/${beat}: an animation crashed`, error);
+      element.dataset.crashed = beat;
+    });
     timeline.loops(!this.options.still);
     // Its clips are made to fetch their whole file (playback.ts): not yet, off the screen.
     if (this.options.hold) holdMedia(element, held);
@@ -414,9 +430,9 @@ export class Stage {
   }
 
   private unmountLayer(layer: Layer) {
-    layer.timeline.kill();
+    letGo(() => layer.timeline.kill());
     stopFetching(layer.element);
-    unmount(layer.instance);
+    letGo(() => unmount(layer.instance));
     layer.element.remove();
     this.layers.delete(layer.key);
     this.pending.delete(layer.key);

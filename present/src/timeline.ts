@@ -42,6 +42,62 @@ interface LoopRange extends Range {
   loop: gsap.core.Timeline;
 }
 
+/** Told of an animation that crashed, by the id of the beat it is in, once for each error. */
+export type Crashed = (beat: string, error: unknown) => void;
+
+const said: Crashed = (beat, error) =>
+  console.error(`[tobos] beat "${beat}": an animation crashed`, error);
+
+const contained = new WeakSet<gsap.core.Animation>();
+const CALLBACKS = ['onStart', 'onUpdate', 'onRepeat', 'onComplete', 'onReverseComplete'] as const;
+
+/**
+ * GSAP renders an animation that throws again at each frame and each seek, and what is due after
+ * it in the same render never comes. So each that `timeline` holds, and itself, throws no further
+ * than its own render: a tween is switched off where it stands, its time kept, so a timeline's
+ * length and labels stay; a timeline, which throws only in its callbacks, goes on without them.
+ */
+function contain(timeline: gsap.core.Timeline, crashed: (error: unknown) => void) {
+  for (const child of timeline.getChildren(false)) {
+    if (child instanceof gsap.core.Timeline) {
+      contain(child, crashed);
+      continue;
+    }
+    // A staggered tween holds a timeline of its own, a tween for each target.
+    const inner = (child as { timeline?: gsap.core.Timeline }).timeline;
+    if (inner) contain(inner, crashed);
+    guard(child, (error) => {
+      child.render = () => child;
+      crashed(error);
+      // What it made as it threw, GSAP leaves in its timeline.
+      contain(timeline, crashed);
+    });
+  }
+  guard(timeline, (error, ...args) => {
+    crashed(error);
+    if (!CALLBACKS.some((name) => timeline.eventCallback(name))) return;
+    for (const name of CALLBACKS) timeline.eventCallback(name, null);
+    timeline.render(args[0], args[1], true);
+  });
+}
+
+function guard(
+  animation: gsap.core.Animation,
+  threw: (error: unknown, ...args: Parameters<gsap.core.Animation['render']>) => void,
+) {
+  if (contained.has(animation)) return;
+  contained.add(animation);
+  const render = animation.render;
+  animation.render = function (...args) {
+    try {
+      return render.apply(animation, args);
+    } catch (error) {
+      threw(error, ...args);
+      return animation;
+    }
+  };
+}
+
 /** What a scene has running, and how far in, for another window showing the same beat to pick up. */
 export interface Running {
   /** Seconds into the animation into the beat shown, while a step forward still plays it. */
@@ -69,15 +125,17 @@ export class SceneTimeline {
   /** Off until a stage that plays loops says so: a page of the PDF never does. */
   private looping = false;
   private fades = new Set<Promise<void>>();
+  private crashed: Crashed;
 
-  constructor(root: Element, beats: readonly Beat[]) {
+  constructor(root: Element, beats: readonly Beat[], crashed: Crashed = said) {
+    this.crashed = crashed;
     const q: Query = (selector) => Array.from(root.querySelectorAll(selector));
     this.timeline = gsap.timeline({ paused: true });
     this.ids = beats.map((beat) => beat.id);
     scenes.set(this.timeline, this);
     beats.forEach((beat, index) => {
       this.building = index;
-      beat.enter?.(this.timeline, q);
+      this.build(beat.id, this.timeline, () => beat.enter?.(this.timeline, q));
       // Labels are namespaced so a beat called "start" can't collide with GSAP's own words.
       const label = `beat:${index}`;
       this.timeline.addLabel(label);
@@ -86,6 +144,22 @@ export class SceneTimeline {
     this.building = -1;
     this.timeline.seek(0, false);
     beats.forEach((beat, index) => this.addLoop(beat, index, q));
+  }
+
+  /** Run a beat's `add`, which adds to `timeline`: neither it nor what it adds throws further than here. */
+  private build(beat: string, timeline: gsap.core.Timeline, add: () => void) {
+    const known = new Set<string>();
+    const crashed = (error: unknown) => {
+      if (known.has(String(error))) return;
+      known.add(String(error));
+      this.crashed(beat, error);
+    };
+    try {
+      add();
+    } catch (error) {
+      crashed(error);
+    }
+    contain(timeline, crashed);
   }
 
   addSpan(until: string, span: Span): boolean {
@@ -126,7 +200,7 @@ export class SceneTimeline {
       return;
     }
     const loop = gsap.timeline({ paused: true, repeat: -1 });
-    beat.loop(loop, q);
+    this.build(beat.id, loop, () => beat.loop!(loop, q));
     // A round that takes no time would repeat for ever within one frame.
     if (loop.duration() === 0) {
       console.warn(`[tobos] beat "${beat.id}": its loop animates nothing, so nothing repeats`);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { gsap } from 'gsap';
+import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Beat } from '../src/index.ts';
 import { addSpan, SceneTimeline } from '../src/timeline.ts';
@@ -297,5 +298,159 @@ describe("a beat's loop", () => {
     expect(x()).toBe(0);
     tl.kill();
     warn.mockRestore();
+  });
+});
+
+describe('an animation that crashes', () => {
+  const elapse = (seconds: number) => gsap.updateRoot(gsap.globalTimeline.rawTime() + seconds);
+  const x = (cls: string) => Number(gsap.getProperty(root.querySelector(cls)!, 'x'));
+  // An arc that ends where it starts is no path, and GSAP throws on it, at each frame.
+  const round = { motionPath: { path: 'M9 9A5 5 0 1 1 9 9' }, duration: 2 };
+  const crash = () => {
+    throw new Error('crash');
+  };
+  gsap.registerPlugin(MotionPathPlugin);
+
+  it('is switched off alone, and said once: its loop, the steps and leaving go on', () => {
+    const crashed = vi.fn();
+    const tl = new SceneTimeline(
+      root,
+      [
+        { id: 'a', enter: (tl, q) => tl.from(q('.a'), { opacity: 0, duration: 0.5 }) },
+        {
+          id: 'b',
+          enter: (tl, q) => tl.from(q('.b'), { opacity: 0, duration: 0.5 }),
+          loop: (tl, q) =>
+            tl.to(q('.a'), round).to(q('.b'), { x: 100, duration: 4, ease: 'none' }, 0),
+        },
+        { id: 'c', enter: (tl, q) => tl.from(q('.c'), { opacity: 0, duration: 0.5 }) },
+      ],
+      crashed,
+    );
+    tl.loops(true);
+    tl.show(0, false);
+    expect(crashed).not.toHaveBeenCalled();
+    tl.show(1, true);
+    elapse(1);
+    elapse(1);
+    expect(crashed).toHaveBeenCalledTimes(1);
+    expect(crashed).toHaveBeenCalledWith('b', expect.any(TypeError));
+    expect(snapshot()).toEqual([1, 1, 0]);
+    expect(x('.b')).toBeCloseTo(50);
+    tl.show(2, true);
+    tl.finish();
+    expect(snapshot()).toEqual([1, 1, 1]);
+    tl.leave();
+    expect(x('.b')).toBe(0);
+    tl.kill();
+  });
+
+  it('in a step, leaves the rest of the step and those after it', () => {
+    const crashed = vi.fn();
+    const tl = new SceneTimeline(
+      root,
+      [
+        {
+          id: 'a',
+          enter: (tl, q) => tl.to(q('.c'), round).from(q('.a'), { opacity: 0, duration: 0.5 }, 0),
+        },
+        { id: 'b', enter: (tl, q) => tl.call(crash).from(q('.b'), { opacity: 0, duration: 0.5 }) },
+      ],
+      crashed,
+    );
+    tl.show(0, false);
+    expect(opacity('.a')).toBe(1);
+    tl.show(1, true);
+    tl.finish();
+    expect(opacity('.b')).toBe(1);
+    expect(crashed.mock.calls.map(([beat]) => beat)).toEqual(['a', 'b']);
+    tl.kill();
+  });
+
+  it('one of a staggered set is off alone', () => {
+    const crashed = vi.fn();
+    const tl = new SceneTimeline(
+      root,
+      [
+        {
+          id: 'a',
+          enter: (tl, q) =>
+            tl.to(q('p'), { x: (i: number) => (i === 1 ? crash() : 100), stagger: 0.1 }),
+        },
+      ],
+      crashed,
+    );
+    tl.show(0, false);
+    expect([x('.a'), x('.b'), x('.c')]).toEqual([100, 0, 100]);
+    expect(crashed).toHaveBeenCalledTimes(1);
+    tl.kill();
+  });
+
+  it('leaves nothing behind that crashes later: steps back land as they would', () => {
+    const crashed = vi.fn();
+    const tl = new SceneTimeline(
+      root,
+      [
+        {
+          id: 'a',
+          enter: (tl, q) =>
+            tl.fromTo(q('.c'), { x: crash }, { x: 9, duration: 0.5, immediateRender: false }),
+        },
+        { id: 'b', enter: (tl, q) => tl.to(q('.a'), { x: 100, duration: 0.5 }) },
+        { id: 'c', enter: (tl, q) => tl.to(q('.b'), { x: 100, duration: 0.5 }) },
+      ],
+      crashed,
+    );
+    for (const beat of [0, 1, 2]) tl.show(beat, false);
+    expect([x('.a'), x('.b')]).toEqual([100, 100]);
+    tl.show(0, false);
+    expect([x('.a'), x('.b')]).toEqual([0, 0]);
+    expect(crashed).toHaveBeenCalledTimes(1);
+    tl.kill();
+  });
+
+  it("in a timeline's own callback, leaves what the timeline holds", () => {
+    const crashed = vi.fn();
+    const nested = (vars: gsap.TimelineVars, target: Element[]) =>
+      gsap.timeline(vars).to(target, { x: 100, duration: 1, ease: 'none' });
+    const tl = new SceneTimeline(
+      root,
+      [
+        { id: 'a', enter: (tl, q) => tl.add(nested({ onStart: crash }, q('.a'))) },
+        {
+          id: 'b',
+          loop: (tl, q) => tl.add(nested({ repeat: 1, onRepeat: crash }, q('.b'))),
+        },
+      ],
+      crashed,
+    );
+    tl.loops(true);
+    tl.show(0, true);
+    elapse(0.5);
+    expect(x('.a')).toBeCloseTo(50);
+    tl.show(1, false);
+    expect(x('.a')).toBe(100);
+    elapse(0.5);
+    elapse(0.75);
+    expect(x('.b')).toBeCloseTo(25);
+    elapse(0.25);
+    expect(x('.b')).toBeCloseTo(50);
+    expect(crashed.mock.calls.map(([beat]) => beat)).toEqual(['a', 'b']);
+    tl.kill();
+  });
+
+  it('as it is made, keeps the other beats, and is said in the console', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const tl = new SceneTimeline(root, [
+      { id: 'a', enter: crash },
+      { id: 'b', enter: (tl, q) => tl.from(q('.b'), { opacity: 0, duration: 0.5 }), loop: crash },
+    ]);
+    tl.loops(true);
+    tl.show(1, false);
+    expect(opacity('.b')).toBe(1);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(error.mock.calls[0]![0]).toContain('beat "a"');
+    error.mockRestore();
+    tl.kill();
   });
 });

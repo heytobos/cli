@@ -281,6 +281,13 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       if (!document.fullscreenElement) show();
     });
   }
+  // Not to the audience nor a share link's visitors, who can do nothing about it.
+  if (view === 'deck' && !shared) {
+    const crashed = document.createElement('div');
+    crashed.className = 'tobos-crash-note tobos-chrome';
+    crashed.innerHTML = '<div class="alert">An animation crashed</div>';
+    root.append(crashed);
+  }
   // Until the window has had a click or key press, a sound the browser refuses waits for one.
   const soundHint = document.createElement('div');
   soundHint.className = 'tobos-sound-hint tobos-chrome on-ink';

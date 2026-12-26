@@ -116,6 +116,24 @@ html:fullscreen .tobos-fullscreen-hint {
   text-align: center;
 }
 
+/* While the slide on stage has an animation that crashed (stage.svelte.ts). */
+.tobos-crash-note {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  pointer-events: none;
+}
+.tobos-crash-note .alert {
+  padding: var(--s1) var(--s2);
+  font-size: var(--text-small);
+  box-shadow: var(--shadow-float);
+}
+/* Nor over the ghost of the next one, on its way. */
+.tobos-letterbox:has(.tobos-skeleton) > .tobos-crash-note,
+.tobos-letterbox:not(:has(.tobos-layer[data-crashed]:not([inert]))) > .tobos-crash-note {
+  display: none;
+}
+
 /* Embedded in a page, the stage shows that page's background where it doesn't reach. */
 html.tobos-embedded,
 html.tobos-embedded body,

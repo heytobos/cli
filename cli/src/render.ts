@@ -266,6 +266,9 @@ export async function drawComments(
     });
     page.setDefaultTimeout(30_000);
     page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     try {
       await page.waitForFunction(() => '__tobos' in window, null, { timeout: 30_000 });
