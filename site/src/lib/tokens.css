@@ -38,6 +38,7 @@
   --text-cta: 15px; /* a large button's words: the site's main calls to action */
   --text-heading: 16px; /* a section, a dialog, a card, an empty state */
   --text-read: 17px; /* reading: the site's body, a lead under a title */
+  --text-post: 18px; /* long reading: 72 characters to a 560px line */
   --text-title: 24px; /* a page */
   --text-headline: 36px; /* the site's section heads */
   --text-display: clamp(36px, 4.2vw, 62px); /* the site's statements */
