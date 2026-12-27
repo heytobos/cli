@@ -286,7 +286,7 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     const crashed = document.createElement('div');
     crashed.className = 'tobos-crash-note tobos-chrome';
     crashed.innerHTML =
-      '<div class="alert">This slide’s animation has an error. Ask your AI to fix it.</div>';
+      '<div class="alert">An animation on this slide seems to crash. The cause is in the slide, not in Tobos. Please ask your AI to review it.</div>';
     root.append(crashed);
   }
   // Until the window has had a click or key press, a sound the browser refuses waits for one.
