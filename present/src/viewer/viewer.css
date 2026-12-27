@@ -121,6 +121,7 @@ html:fullscreen .tobos-fullscreen-hint {
   position: absolute;
   bottom: 4px;
   left: 4px;
+  max-width: calc(100% - 8px);
   pointer-events: none;
 }
 .tobos-crash-note .alert {

@@ -33,6 +33,8 @@ export interface ViewerConfig {
    * long they may be.
    */
   notes?: { url: string; limit: number };
+  /** The deck's page, for someone who may edit the deck: it says when an animation crashed. */
+  edits?: true;
   /** A share link's page, for people outside the deck's account: never presented, never in sync. */
   shared?: {
     pdf?: string;

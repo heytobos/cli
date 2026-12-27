@@ -281,11 +281,12 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
       if (!document.fullscreenElement) show();
     });
   }
-  // Not to the audience nor a share link's visitors, who can do nothing about it.
-  if (view === 'deck' && !shared) {
+  // Not in the room, nor to anyone who can't change the deck: they can do nothing about it.
+  if (view === 'deck' && config.edits) {
     const crashed = document.createElement('div');
     crashed.className = 'tobos-crash-note tobos-chrome';
-    crashed.innerHTML = '<div class="alert">An animation crashed</div>';
+    crashed.innerHTML =
+      '<div class="alert">This slide’s animation has an error. Ask your AI to fix it.</div>';
     root.append(crashed);
   }
   // Until the window has had a click or key press, a sound the browser refuses waits for one.
