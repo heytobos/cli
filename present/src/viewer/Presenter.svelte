@@ -101,7 +101,6 @@
     return chapters.findIndex((c) => position.scene < (n += c.scenes.length));
   });
   const digits = $derived(String(scenes.length).length);
-  /** Each scene's notes, by its id, as the server has them. */
   let notes = $state<Record<string, string>>({});
   /** For someone who may edit the deck: what they type in the notes is saved. */
   const writesTo = untrack(() => config.notes);
@@ -110,14 +109,12 @@
         notes = { ...notes, [scene]: text };
       })
     : undefined;
-  /** The scene's notes, as typed here before the server has them. */
   const textHere = $derived.by(() => {
     const id = scenes[position.scene]?.id ?? '';
     return writer?.typed(id) ?? (Object.hasOwn(notes, id) ? notes[id]! : '');
   });
   const notesHere = $derived(paragraphs(textHere));
   const activityHere = $derived(scenes[position.scene]?.activity);
-  /** Answers in the session, to every poll: before Present, what is left from the last one. */
   const answeredAll = $derived(
     Object.values(results.activities).reduce((sum, a) => sum + a.answered, 0),
   );
@@ -128,7 +125,6 @@
         ? `${results.joined} joined · ${results.activities[activityHere.id]?.answered ?? 0} answered`
         : `${results.joined} joined`,
   );
-  /** Answers the room has given in this session, or the last one: the room's count shows them. */
   const answered = $derived(Object.keys(results.activities).length > 0);
 
   /**
@@ -169,7 +165,6 @@
   }
   /** Stopped: a report still on its way doesn't keep again what the stop let go of. */
   let letGo = false;
-  /** A report answered: the session it began, if it began one. */
   function heard(response: Response | undefined) {
     if (!response?.ok || letGo) return;
     const began = response.headers.get('tobos-began');
@@ -180,7 +175,6 @@
     if (!kept || (began && !was.began.includes(began)))
       keep({ ...was, began: began ? [...was.began, began] : was.began });
   }
-  /** The session as the chip says it, once the window has reported and heard which it is. */
   const sessionHere = $derived.by(() => {
     if (!session?.show || session.started === null || !kept || results.show !== session.show)
       return null;
@@ -203,7 +197,6 @@
       keep({ ...kept, base: { ...kept.base, [session.show]: answeredAll } });
   });
 
-  /** The timer, from the first Present; the clock beside it is the time of day. */
   let timer = $state.raw(NEW_TIMER);
   const elapsed = $derived(seconds(timer, now));
   const pauseTimer = () => (timer = toggled(timer, (now = Date.now())));
@@ -223,7 +216,6 @@
   let mainHeight = $state(0);
   let nowLabel = $state(0);
   let mainEl: HTMLElement;
-  /** Whether the slides play their animations, in the room and on Now alike. */
   let animate = $state(loadAnimate(storage()));
   function toggleAnimate() {
     animate = !animate;
@@ -234,7 +226,6 @@
 
   /** Notes come from the server, with a live deck: without, the slide takes the column. */
   const hasNotes = $derived(!!(config.live && config.events));
-  /** Next's caption's height. */
   let nextHead = $state(0);
   const sized = $derived(
     arrange(layout, {
@@ -252,7 +243,6 @@
     saveLayout(storage(), layout);
   }
 
-  /** The layout a divider sets, put at `at` of `size`, each keeping what the others set. */
   const dividerAt = {
     left: (at: number, size: number): Partial<Layout> => ({ left: dragLeft(at, size) }),
     slide: (at: number, size: number): Partial<Layout> => ({ slide: dragSlide(at, size) }),
@@ -268,7 +258,6 @@
   const fitAgain = () =>
     relayout({ left: DEFAULT_LAYOUT.left, slide: DEFAULT_LAYOUT.slide, next: DEFAULT_LAYOUT.next });
 
-  /** A divider (divider.ts) between two parts of the layout; reset, it fits all of them again. */
   const splits = (which: 'left' | 'slide' | 'next') =>
     divider({
       orientation: which === 'left' ? 'vertical' : 'horizontal',
@@ -306,12 +295,10 @@
   let notesAbove = $state(false);
   const sceneId = $derived(scenes[position.scene]?.id);
 
-  /** The notes being written, in a box in their place: the scene's they were opened on. */
   let writing = $state<{ scene: string; text: string; limit: number } | null>(null);
   let notesBox = $state<HTMLTextAreaElement>();
   const writes = $derived(!!writer && !!sceneId);
 
-  /** The notes as a box, the caret at `caret` (where they were clicked), else at their end. */
   async function write(caret?: number) {
     if (!writer || !sceneId || writing) return;
     // Up to the limit, or as long as they are already: a story made into notes may have been.
@@ -322,7 +309,6 @@
     notesBox?.setSelectionRange(at, at);
   }
 
-  /** The box closes, what it holds saved. */
   function written() {
     if (!writing) return;
     writing = null;
@@ -338,7 +324,6 @@
     else writer?.flush();
   }
 
-  /** A click on the notes opens them to write, at the place clicked; not one that selected words. */
   function clickedNotes(event: MouseEvent) {
     if (!writes || event.button !== 0 || !getSelection()?.isCollapsed) return;
     const point = caretAt(event.clientX, event.clientY);
@@ -346,7 +331,6 @@
     void write(p && point ? Number(p.dataset.at) + point.offset : undefined);
   }
 
-  /** The text and offset under a point, in every browser. */
   function caretAt(x: number, y: number): { node: Node; offset: number } | undefined {
     if (document.caretPositionFromPoint) {
       const at = document.caretPositionFromPoint(x, y);
@@ -386,7 +370,6 @@
       : 0;
   }
 
-  /** ⇧↓ and ⇧↑: to the next paragraph that starts below the top, or the one before. */
   function scrollNotes(by: 1 | -1) {
     const n = notesEl;
     if (!n) return;
@@ -405,7 +388,6 @@
       if (notesEl) notesEl.scrollTop = 0;
     });
   });
-  // Closed, the notes read as they were written.
   $effect(() => {
     if (!writing) void tick().then(measureNotes);
   });
@@ -440,7 +422,6 @@
     section.querySelector<HTMLElement>('h3')?.offsetHeight ?? 0;
   const underHeading = (li: HTMLElement) => headingOf(li.closest('section')!) + 8;
 
-  /** A scroll that leaves whole rows under the chapter's heading, stuck on top. */
   function listTarget(list: HTMLElement, li: HTMLElement): number {
     const head = underHeading(li);
     const want = Math.max(0, li.offsetTop - Math.max(list.clientHeight / 3, head));
@@ -621,10 +602,6 @@
     return () => window.clearInterval(heartbeat);
   });
 
-  /**
-   * A new session, or the one before continued instead of the one Present began. The downloads keep
-   * every answer all the same.
-   */
   let changingSession = $state(false);
   /** A new session asked for, and the session that was the room's then. */
   let restarting = $state(false);
@@ -678,7 +655,6 @@
     else goBack();
   }
 
-  /** A mouse click leaves no focus ring behind; Enter keeps the focus where it is. */
   const blurred = (event: MouseEvent) => {
     if (event.detail > 0) (event.currentTarget as HTMLElement).blur();
   };
@@ -893,7 +869,6 @@
         ['Previous', [['←']], 'The step before, or the end of the scene before.'],
         ['Next scene', [['↓']], "The start of the next scene, past this one's steps."],
         ['Previous scene', [['↑']], 'The start of the scene before.'],
-        // The key a Mac labels delete.
         [
           backTo ? `Back to ${backTo.scene + 1}` : 'Back after a jump',
           [[mac ? 'Delete' : 'Backspace']],
@@ -1337,7 +1312,6 @@
                         aria-label="hidden"
                       />{/if}</button
                   >
-                  <!-- Every step, not a page of them, as the presenter goes to any. -->
                   {#if scene.beats.length > 1}
                     <span class="beats" {@attach peeking(index)}>
                       <BeatStrip
@@ -1401,7 +1375,6 @@
   .acts {
     justify-content: flex-end;
   }
-  /* The title gives way first: the presenter knows it, and not the room's count beside it. */
   header strong {
     flex-shrink: 1000;
     min-width: 0;
@@ -1510,14 +1483,13 @@
     position: relative;
     flex: none;
     width: 100%;
-    /* --s2, as layout.ts counts it: outside the chrome, where the system's tokens don't reach. */
+    /* --s2, as nextLabel and nextAt count it: outside the chrome, where no token of it reaches. */
     margin-bottom: 8px;
   }
   .box.next {
     width: 100%;
     aspect-ratio: 16 / 9;
   }
-  /* 2px, so the frame alone says it from a lectern, without the caption read. */
   .next-frame.peeking::before {
     content: '';
     position: absolute;
@@ -1555,7 +1527,6 @@
     visibility: hidden;
   }
 
-  /* Notes */
   .now-label,
   .notes-head {
     display: flex;
@@ -1584,7 +1555,6 @@
   .notes p.none {
     color: var(--ink-2);
   }
-  /* To whoever writes them, a blank line apart, as in the box they are written in. */
   .notes.writes {
     cursor: text;
   }
@@ -1650,7 +1620,6 @@
     );
   }
 
-  /* Time */
   .time {
     display: flex;
     align-items: baseline;
@@ -1661,7 +1630,6 @@
     flex: none;
     align-self: center;
   }
-  /* Midway between the reset's glyph and the clock: the button's own padding is on its left. */
   .time-sep {
     flex: none;
     align-self: center;
@@ -1704,7 +1672,6 @@
     margin-bottom: var(--s2);
   }
 
-  /* The scenes */
   nav {
     position: relative;
     flex: 1;
@@ -1823,7 +1790,6 @@
   li:not(.current, .peeked, :focus-within) .beats {
     visibility: hidden;
   }
-  /* The keys: a menu's popover, its edge a hairline, as the dark swallows its shadow. */
   .keys {
     position: fixed;
     inset: auto;

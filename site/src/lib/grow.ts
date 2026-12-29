@@ -20,7 +20,6 @@ export interface Box {
   bottom: number;
 }
 
-/** The scale it grows from. */
 const FROM = 0.95;
 
 const reduced = () =>

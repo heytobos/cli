@@ -16,11 +16,8 @@ import { onSwipe, onTap } from './taps.ts';
 export interface CaptionsDeck {
   scenes: () => { id: string; title: string; beats: readonly string[] }[];
   scene: () => number | undefined;
-  /** The beat on stage, of the scene's. */
   beat: () => number | undefined;
-  /** A step of the deck, as a tap or swipe on the slide makes. */
   step: (delta: 1 | -1) => void;
-  /** A beat of a scene put on stage, as a click on its dot does. */
   goTo: (scene: number, beat: number) => void;
 }
 
@@ -118,7 +115,6 @@ export function captions(
     if (event.key === 'c' || event.key === 'C') setOpen(!open, true);
   });
 
-  /** The longest caption's height in the label at `width` and `size`. */
   const probe = document.createElement('aside');
   probe.className = 'tc-label tobos-chrome on-ink tc-probe';
   probe.setAttribute('aria-hidden', 'true');
@@ -148,7 +144,6 @@ export function captions(
     return most;
   };
 
-  /** The window's safe-area insets (a phone's notch and home bar), which the caption keeps clear of. */
   const safe = document.createElement('div');
   safe.className = 'tc-safe';
   document.body.append(safe);
@@ -170,7 +165,6 @@ export function captions(
     gap: number;
     /** Whether the divider shows: not on a phone held upright, whose slide is full width. */
     drag: boolean;
-    /** The slide's least and most width while dragging. */
     least: number;
     most: number;
   };
@@ -260,7 +254,6 @@ export function captions(
     };
   };
 
-  // The divider between the slide and its label, as the presenter's view has them.
   const divider = document.createElement('div');
   divider.className = 'tc-divider divider divider-rule tobos-chrome on-ink';
   divider.setAttribute('role', 'separator');
@@ -286,7 +279,6 @@ export function captions(
   };
 
   let last: Place | undefined;
-  /** The caption in its box under the slide, for the scene it shows. */
   const placeLabel = () => {
     const p = last;
     if (!p || !open) return;
@@ -355,10 +347,8 @@ export function captions(
     });
   };
 
-  /** Where a layout puts the divider's middle. */
   const dividerAt = (p: Place) => p.slide.y + (p.slide.w * 9) / 16 + p.gap / 2;
 
-  /** The slide's share that puts the divider at `at`; the divider moves down as it grows. */
   const shareAt = (at: number) => {
     let low = 0.2;
     let high = 1;
@@ -508,7 +498,6 @@ function fill(
   el.replaceChildren(headOf(at, total, beats), ...paragraphs(text));
 }
 
-/** The head: the scene's place in the deck, then its dots' host, if it has one. */
 function headOf(at: number, total: number, beats: HTMLElement | boolean) {
   const head = document.createElement('div');
   head.className = 'tc-head';
@@ -543,7 +532,6 @@ function paragraphs(text: string | undefined) {
     });
 }
 
-/** The bar's buttons as icons alone: their words become their names and tooltips. */
 function nameTheButtons() {
   for (const b of document.querySelectorAll<HTMLButtonElement>('.tobos-share-bar button')) {
     const words = b.querySelector('span')?.textContent?.trim();
@@ -561,7 +549,7 @@ function style(): HTMLStyleElement {
   const el = document.createElement('style');
   el.textContent = `
 /* The bar on a narrow screen: icons alone, inside the slide's corners (the slide's box is #tobos),
-   so the Captions button fits beside the others; a wider one keeps their words. */
+   so the Captions button fits beside the others; viewer.css hides their words up to 960px. */
 @media (width < 640px) {
   html.tc-icons .tobos-share-bar .btn > span { display: none; }
   html.tc-icons .tobos-share-bar .btn { padding-inline: 0; width: 36px; justify-content: center; }

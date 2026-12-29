@@ -43,10 +43,9 @@ export interface MediaEntry {
   type: string;
 }
 
-/** media.json: path inside media/ → the file's content hash. */
+/** media.json: path inside media/ → the file's content hash, size and type. */
 export type MediaJson = Record<string, MediaEntry>;
 
-/** A multiple-choice poll: each phone picks one option. */
 export interface ChoiceActivity {
   id: string;
   kind: 'choice';
@@ -64,7 +63,10 @@ export interface TextField {
   max?: number;
 }
 
-/** An open-text poll: each phone fills in its fields. The answers are only stored. */
+/**
+ * An open-text poll: each phone fills in its fields. The projector hears only how many answered;
+ * the deck's page shows the answers.
+ */
 export interface TextActivity {
   id: string;
   kind: 'text';

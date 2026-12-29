@@ -1,6 +1,6 @@
 /**
  * Video and sound in beats. The scene's timeline is the clock and a clip follows it, so what a
- * video shows depends only on the position, and a sound is heard only while a step forward plays it.
+ * video shows depends only on the position, and a sound starts only as a step forward plays it.
  */
 import { gsap } from 'gsap';
 import { addSpan, playingForward } from './timeline.ts';
@@ -90,7 +90,7 @@ export function playVideo(
 /**
  * Play a sound (or the clip `from`–`to` of it) as part of a beat. Stepping forward plays it in
  * real time; a click while it plays stops it and plays the next beat; going back, jumping or
- * reloading is silent. So is a scene mounted ahead, and a window that only follows another.
+ * reloading is silent. So is a scene mounted ahead, and the presenter's view (silenceWindow).
  */
 export function playAudio(
   tl: gsap.core.Timeline,
@@ -124,7 +124,6 @@ export function playAudio(
   return tl;
 }
 
-/** Call `listener` each time the browser refuses this window sound. */
 export function onSoundRefused(listener: () => void) {
   onRefusal = listener;
 }
@@ -276,7 +275,8 @@ function start(element: HTMLMediaElement) {
   const turn = next(element);
   element.play().catch((error: unknown) => {
     const name = (error as Error)?.name;
-    // Paused again before it started (a click finished the beat), or refused after the clip stopped.
+    // Paused again before it started (a click finished the beat), or refused after the clip
+    // stopped.
     if (name === 'AbortError' || turns.get(element) !== turn) return;
     if (name === 'NotAllowedError' && !element.muted && sounding.has(element)) {
       refused.add(element);

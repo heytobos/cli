@@ -4,8 +4,8 @@ import { icon } from './icon.ts';
 
 /**
  * A share link's own controls, over the stage's corners. They show while the pointer moves or the
- * stage is tapped, and fade a moment after, but stay while the contents are open. `moved` is for
- * each move of the deck, and each push.
+ * stage is tapped, and fade a moment after, but the left half stays while the contents are open.
+ * `moved` is for each move of the deck, and each push.
  */
 export function shareBar(
   root: HTMLElement,

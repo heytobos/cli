@@ -2,7 +2,6 @@
 const CLIP_BITS_PER_SECOND = 8_000_000;
 /** Files this small come in the time a request takes, whatever the connection: they say nothing. */
 const TELLING_BYTES = 64_000;
-/** How many of the latest such files to go by. */
 const LATEST = 12;
 
 /**

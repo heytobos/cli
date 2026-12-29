@@ -26,11 +26,9 @@
     carried: boolean;
     /** The room has answered here since: the chip quietens. */
     settled: boolean;
-    /** Answers in the session, to every poll. */
     answers: number;
     /** The session before, while this one may continue it instead. */
     previous: { started: string; answers: number } | null;
-    /** A change asked for and not yet made. */
     busy: boolean;
     onnew: () => void;
     oncontinue: () => void;
@@ -58,7 +56,6 @@
     list.style.left = `${box.left}px`;
   }
 
-  // Open, a click elsewhere closes it, as Esc does.
   $effect(() => {
     if (!step) return;
     const away = (event: PointerEvent) => {
@@ -67,7 +64,6 @@
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
   });
-  // Nothing left to offer, as after the first answer of a new session: nothing stays open.
   $effect(() => {
     if (!menu) step = null;
   });

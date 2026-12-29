@@ -54,7 +54,6 @@ interface Layer {
 /** Pictures stopped on their way, with the addresses to put back should their scene show again. */
 type Stopped = Map<HTMLImageElement, { src: string | null; srcset: string | null }>;
 
-/** Stop `root`'s pictures still on their way (stopFetching says why). */
 function stopPictures(root: HTMLElement, stopped: Stopped) {
   for (const img of root.querySelectorAll('img')) {
     if (img.complete || stopped.has(img)) continue;
@@ -73,7 +72,6 @@ function restartPictures(stopped: Stopped) {
   stopped.clear();
 }
 
-/** Hold `root`'s videos and sounds at their length (StageOptions.hold), until releaseMedia. */
 function holdMedia(root: HTMLElement, held: Set<HTMLMediaElement>) {
   for (const media of root.querySelectorAll<HTMLMediaElement>('video, audio')) {
     if (media.preload !== 'auto') continue;

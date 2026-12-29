@@ -66,7 +66,7 @@ export function nextScene(outline: Outline, index: number, by: number): number |
   return undefined;
 }
 
-/** Where presenting starts: the first beat that isn't in a hidden scene (deck.json has one). */
+/** Where presenting starts: the first beat that isn't in a hidden scene (there is always one). */
 export function firstShown(outline: Outline): Position {
   return {
     scene: Math.max(

@@ -4,7 +4,6 @@
  * are a conflict. The one merge: the server's `write`, and the CLI's `pull`.
  */
 
-/** What a side made of the base's lines `[from, to)`: the lines in their place. */
 interface Hunk {
   from: number;
   to: number;
@@ -74,7 +73,6 @@ function overlaps(hunk: Hunk, from: number, to: number): boolean {
   );
 }
 
-/** The base's lines `[from, to)` with a side's hunks in them made. */
 function applied(base: string[], hunks: Hunk[], from: number, to: number): string[] {
   const out: string[] = [];
   let at = from;

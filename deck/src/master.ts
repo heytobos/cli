@@ -3,7 +3,6 @@ import { parseMediaJson } from './deck-json.ts';
 import { readText } from './tree.ts';
 import type { DeckTree, MediaJson } from './types.ts';
 
-/** A deck's slide master, to copy into another deck. */
 export interface Master {
   files: Record<string, Uint8Array>;
   /** The media under media/master/ (its fonts, a logo), as media.json entries. */

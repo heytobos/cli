@@ -29,14 +29,12 @@ const AGAIN_MS = 3000;
  * server refuses says why, and isn't. Until the server has a text, it shows over the server's.
  */
 export class NotesWriter {
-  /** Texts typed and not saved yet, by scene. */
   readonly #typed = new SvelteMap<string, string>();
   #problem = $state('');
   #timer: ReturnType<typeof setTimeout> | undefined;
   #due: string | undefined;
   #sending: Promise<void> = Promise.resolve();
   readonly #url: string;
-  /** Told of each text the server has. */
   readonly #saved: (scene: string, text: string) => void;
 
   constructor(url: string, saved: (scene: string, text: string) => void) {
@@ -44,7 +42,6 @@ export class NotesWriter {
     this.#saved = saved;
   }
 
-  /** What went wrong with the last save, or ''. */
   get problem() {
     return this.#problem;
   }

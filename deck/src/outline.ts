@@ -39,7 +39,6 @@ export function currentBuild(build: StoredBuild): Build {
   return { ...rest, scenes: buildScenes(build) };
 }
 
-/** The outline a legacy build has, from deck.json: where the deck's came from. */
 export function legacyOutline(build: LegacyBuild): Outline {
   return {
     title: build.title,
@@ -89,7 +88,6 @@ export function joinOutline(build: StoredBuild, outline: Outline): Manifest {
   };
 }
 
-/** The scenes a build has that the outline doesn't place, by id: what waits to be placed. */
 export function unplacedScenes(build: StoredBuild, outline: Outline): string[] {
   const placed = new Set(chaptersOf(outline).flatMap((c) => c.scenes.map((s) => s.id)));
   return Object.keys(buildScenes(build))

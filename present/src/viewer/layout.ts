@@ -58,7 +58,6 @@ export function saveLayout(storage: Pick<Storage, 'setItem'> | undefined, layout
 
 const ANIMATE_KEY = 'tobos:presenter-animate';
 
-/** Whether the audience plays the animations, as last set in this browser: on unless turned off. */
 export function loadAnimate(storage: Pick<Storage, 'getItem'> | undefined): boolean {
   try {
     return storage?.getItem(ANIMATE_KEY) !== 'false';
@@ -118,7 +117,6 @@ export function arrange(
   // A column dragged wider has the slide grow into the notes' room, as far as one dragged would.
   const most = !notes ? height : layout.left ? SLIDE_MOST * height - GUTTER / 2 : height - room;
   const left = Math.max(0, (layout.left || fitted) * width - GUTTER / 2);
-  // The height at which Now's slide fills the column's width: the most it takes.
   const fullSlide = label + (left * 9) / 16;
   const pane = !notes
     ? height

@@ -31,7 +31,6 @@ const TYPES: Record<string, string> = {
   '.txt': 'text/plain',
 };
 
-/** The type of a file in media/ by its name's extension: bytes of no type if it has none of these. */
 export function mediaTypeOf(name: string): string {
   return TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream';
 }

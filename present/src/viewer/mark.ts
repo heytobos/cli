@@ -9,7 +9,6 @@ export interface Box {
 /** A comment's mark, in the stage's pixels: an area, or a point (and what it is on, `target`). */
 export interface Mark extends Box {
   kind: 'area' | 'point';
-  /** Its number, drawn beside it. */
   n?: number;
   target?: Box;
 }
@@ -35,7 +34,6 @@ export function markFromQuery(value: string | null): Mark | null {
   return null;
 }
 
-/** The render link's `mark` for a mark. */
 export function markQuery(mark: Mark): string {
   const r = (v: number) => Math.round(v);
   if (mark.kind === 'area')

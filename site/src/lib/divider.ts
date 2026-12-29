@@ -36,7 +36,6 @@ export function divider(options: Divider): (el: HTMLElement) => () => void {
     /** While dragged, the whole page has its cursor and selects nothing (system.css). */
     const dragging = across ? 'dividing-across' : 'dividing-along';
 
-    /** Ends the drag under way, if any. */
     let drop = () => {};
 
     const down = (event: PointerEvent) => {

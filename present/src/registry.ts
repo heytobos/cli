@@ -22,7 +22,6 @@ export function setMedia(media: Media, modules: Record<string, string> = {}) {
 /** The media a module looks up, by its URL: those of a module compiled before, the viewer's now. */
 const mediaOf = (module: string | undefined) => (module && byModule.get(fileOf(module))) || files;
 
-/** The URL of a file in media/, for the module at `module`, its `import.meta.url`. */
 export function mediaUrl(name: string, module?: string): string {
   const files = mediaOf(module);
   // Only its own names: `constructor` is a file like any other, not Object's.

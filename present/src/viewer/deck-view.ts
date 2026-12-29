@@ -88,14 +88,12 @@ export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
     return { scene: scene.id, beat: scene.beats[p.beat]! };
   };
 
-  // A comment's picture, for its AI: the render link's mark drawn, the slide cropped round it.
   const asked = render ? markFromQuery(new URLSearchParams(location.search).get('mark')) : null;
   // The audience may open on a hidden scene's beat: presenting begins at the next that shows.
   const ready = player.go(player.startOf(location.hash));
 
   if (render) {
     // The API `tobos render` drives: goto and sample say whether the frame was drawn in time.
-    /** Draw marks on the slide, cropped round the first or not. */
     const mark = (marks: Mark[], crop: boolean) => {
       document.documentElement.style.overflow = 'hidden';
       showMarks(root, stage, marks, crop ? cropOf(marks[0]!) : null);

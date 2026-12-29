@@ -40,7 +40,6 @@ const QUICK = 150;
 /** A scroll that is browsing, not a notch: past a row, or longer than this. */
 const SCROLLED_PX = 36;
 const SCROLLED_MS = 100;
-/** How long a scroll has stopped before the preview comes back. */
 const SETTLE = 120;
 const PREVIEW = 480;
 const SMALLEST = 200;
@@ -646,7 +645,8 @@ export function contents(deck: ContentsDeck, onToggle: (open: boolean) => void):
   };
   window.addEventListener('keydown', onKey, true);
 
-  // Its shape is the window's at opening: a window that changes it closes it.
+  // Its shape and a list's place are the window's at opening: any resize closes a list, and one
+  // wide enough for a list closes a sheet.
   const resized = () => {
     if (open && (isSheet() !== sheet || !sheet)) hide();
   };

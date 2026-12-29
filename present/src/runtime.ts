@@ -58,7 +58,6 @@ export interface ViewerPage {
   preloads: string[];
   /** Font URLs to preload in <head> (woff2). */
   fontPreloads: string[];
-  /** The tab's icon, a URL. */
   icon?: string;
   /** A page meant to be found, as the tour on tobos.ai is: every other page stays unlisted. */
   listed?: { description: string; url: string; image: string };

@@ -17,7 +17,6 @@ interface Token {
   value: string;
 }
 
-/** A master's tokens by the kind of value they hold, each in the order tokens.css has them. */
 export type Tokens = Record<Written['kind'], Token[]>;
 
 const TOKENS = 'master/tokens.css';
@@ -85,7 +84,6 @@ export function tokensOf(css: string | undefined): Tokens {
   return tokens;
 }
 
-/** Up to `most` of the items, and how many more there are, where. */
 function some(items: string[], most: number, more = ''): string {
   if (items.length <= most) return items.join(', ');
   return `${items.slice(0, most).join(', ')} and ${items.length - most} more${more}`;
@@ -93,7 +91,6 @@ function some(items: string[], most: number, more = ''): string {
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
-/** Warnings, never errors, for values the deck's own files write by hand, if it follows a theme. */
 export function deviationsOf(tree: DeckTree, written: Map<string, Written[]>): Problem[] {
   const record = lookRecordIn(tree);
   if (!record) return [];

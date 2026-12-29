@@ -4,7 +4,6 @@ import type { JoinInfo } from '../registry.ts';
 const VIEWS = ['deck', 'audience', 'presenter', 'print', 'render', 'sheet'] as const;
 export type View = (typeof VIEWS)[number];
 
-/** What the viewer page passes to start(). */
 export interface ViewerConfig {
   /** Names the channel the deck's windows share while it is presented. */
   deck: string;
@@ -16,7 +15,6 @@ export interface ViewerConfig {
   bundle?: string;
   /** The window's server-sent events (events.ts); absent in a static folder (the e2e suite's fixture). */
   events?: string;
-  /** Where the latest manifest is, for live follow. */
   manifestUrl?: string;
   /** The deck's page in the app, where the presenter goes back to when presenting stops. */
   home?: string;
@@ -26,7 +24,6 @@ export interface ViewerConfig {
   answers?: true;
   /** Where the presenter reports where they are, that presenting stopped, or a new session. */
   live?: string;
-  /** The projector's link, which the presenter's view opens it with. */
   projector?: string;
   /**
    * For someone who may edit the deck: where the presenter's view saves a scene's notes, and how

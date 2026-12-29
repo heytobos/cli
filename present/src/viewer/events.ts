@@ -13,11 +13,9 @@ export type EventType = (typeof TYPES)[number];
 const listeners = new Map<EventType, Set<Listener>>(TYPES.map((type) => [type, new Set()]));
 /** Latest payload seen per event type on the active stream, replayed to late-mounting listeners. */
 const latest = new Map<EventType, string>();
-/** Told each time the stream opens again after a gap. */
 const reopened = new Set<() => void>();
 let stop: (() => void) | undefined;
 
-/** Listen for one type of event on `url`, the window's stream: until the returned function runs. */
 export function listen(
   url: string,
   type: EventType,

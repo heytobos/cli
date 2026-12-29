@@ -41,7 +41,6 @@
     perPage?: number;
     /** A beat shown elsewhere (a preview stepped by the keys): its number over its dot, as hovered. */
     pointed?: number;
-    /** What the strip is, to a screen reader: "5 steps". */
     summary?: string;
     /** What the page adds to the strip (the deck page's letGo). */
     attach?: Attachment<HTMLElement>;
@@ -77,11 +76,9 @@
     const beat = at;
     untrack(() => follow(beat));
   });
-  /** Back to the page of the beat on stage, or the first: the row is no longer the one pointed at. */
   export function reset() {
     turned = pageOf(at);
   }
-  /** A chevron's click: a page on or back, the preview (onturn) at the first beat it brings in. */
   function turn(by: 1 | -1, chevron: HTMLElement) {
     const from = start;
     const to = clamp(from + by * page);
@@ -102,7 +99,6 @@
 
   const shown = $derived(paged ? beats.slice(start, start + page) : beats);
 
-  // A page turned, its new dots slide in from the side it was turned to.
   let strip: HTMLElement | undefined = $state();
   let was = untrack(() => start);
   $effect(() => {

@@ -1,7 +1,7 @@
 /**
  * The phone page, at `<content origin>/<code>`: whatever activity the presenter is on, to answer
  * once. No account and no cookies: what the phone keeps in localStorage is for one session only
- * (Kept), and a phone that only looks keeps and sends nothing.
+ * (Kept). One that only looks keeps, in its tab, and sends only which session it follows (SEEN).
  */
 import type { PhoneActivity, PhoneState } from '../activities.ts';
 import { icon } from '../viewer/icon.ts';
@@ -12,7 +12,7 @@ const root = document.getElementById('tobos-phone')!;
 
 /** How often a phone looks whether the deck went live, while it isn't. */
 const POLL_MS = 30_000;
-/** How often it looks instead, and for how long, once the server is back from a restart. */
+/** How often it looks instead, and for how long, while the deck may soon be live (lookSoon). */
 const SOON_MS = 2_000;
 const SOON_FOR_MS = 60_000;
 /** How long what the phone keeps lasts after the page was last open. */
@@ -250,7 +250,6 @@ function apply(next: PhoneState, ended = false) {
     void send(after, held.value);
 }
 
-/** Asks the server what is open now: whether it could be asked. */
 async function look(): Promise<boolean> {
   try {
     const response = await fetch(`/${code}/state`, { cache: 'no-store' });

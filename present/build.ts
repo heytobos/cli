@@ -1,5 +1,5 @@
 /**
- * Build the runtime every viewer page loads, as ES modules with shared chunks, so scenes and the
+ * Build the runtime every viewer page loads, as ES modules around one core.js, so scenes and the
  * engine share one Svelte. It goes to dist/runtime/<id>/, <id> a hash of the output.
  */
 import { createHash } from 'node:crypto';
@@ -86,7 +86,6 @@ const entries: { out: string; specifiers: string[] }[] = [
   },
 ];
 
-/** What every file of the runtime is built with. */
 const esm = {
   bundle: true,
   format: 'esm',
@@ -132,7 +131,6 @@ const clientSet = new Set(clientExports);
 const svelteOnly = svelteExports.filter((n) => n !== 'default' && !clientSet.has(n));
 const extraExports = EXTRA_SVELTE.map((spec, i) => ({ spec, exports: extraExportLists[i] ?? [] }));
 
-// Internal modules shared between core.js and lazy views (presenter, share-bar, captions, print, sheet).
 const SHARED_INTERNAL = [
   'src/index.ts',
   'src/letterbox.ts',
@@ -215,7 +213,8 @@ const corePlugin: esbuild.Plugin = {
       loader: 'js',
       resolveDir: root,
     }));
-    // Keep lazy view modules external to core.js so deck views do not download Presenter/share-bar/print.
+    // Keep lazy view modules external to core.js so deck views do not download
+    // Presenter/share-bar/print.
     build.onResolve({ filter: /^\.\// }, (args) => {
       if (args.kind !== 'dynamic-import') return undefined;
       const target = lazyByAbs.get(join(args.resolveDir, args.path));
@@ -388,7 +387,7 @@ for (const file of readdirSync(fonts).filter((f) =>
 ))
   cpSync(join(fonts, file), join(tmp, 'fonts', file));
 
-// Each view preloads only core.js, the legacy flag shim, and its own single lazy view module.
+// Each view preloads only what it loads at once: core.js, and its own lazy views, if any.
 const LEGACY_FLAG = 'svelte/internal/flags/legacy.js';
 const preloads = {
   deck: ['core.js', LEGACY_FLAG],
@@ -418,8 +417,8 @@ for (const file of rawFiles) {
   );
 }
 
-// The new runtime goes in beside the one runtime.json named, and runtime.json is replaced whole,
-// so there is always one to load: pages served before keep theirs, which stays until the next build.
+// The new runtime goes in beside the one runtime.json named, and runtime.json is replaced whole, so
+// there is always one to load: pages served before keep theirs, which stays until the next build.
 const out = join(root, 'dist/runtime');
 mkdirSync(out, { recursive: true });
 let before: string | undefined;

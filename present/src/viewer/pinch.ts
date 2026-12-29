@@ -17,14 +17,12 @@ export const pinching = () => fingers;
 /** Safari on a phone or tablet, and every browser there on iOS. A Mac has gestures, but no touch. */
 const isTouchSafari = () => 'ongesturestart' in window && navigator.maxTouchPoints > 1;
 
-/** Whether what is touched, or something it is in, keeps every gesture for itself. */
 function keepsTouch(target: Element, within: HTMLElement): boolean {
   for (let at: Element | null = target; at && at !== within; at = at.parentElement)
     if (getComputedStyle(at).touchAction === 'none') return true;
   return false;
 }
 
-/** Two touches' middle and how far apart they are, in `box`. */
 function between(touches: TouchList, box: DOMRect) {
   const [a, b] = [touches[0]!, touches[1]!];
   return {

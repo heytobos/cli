@@ -9,7 +9,6 @@ import { contextFor } from './shown.ts';
 
 const KEEP = 20;
 
-/** A scene drawn small: the 1920×1080 stage scaled into its box. */
 export interface Preview {
   box: HTMLElement;
   /** -1 for its last step, the whole slide. Once drawn, if it isn't yet. */

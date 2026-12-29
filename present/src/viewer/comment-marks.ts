@@ -37,7 +37,6 @@ const tidy = (text: string) => {
   return one.length > LONGEST ? `${one.slice(0, LONGEST - 1)}…` : one;
 };
 
-/** A picture's name for the AI: its file in media/, else what it says it shows. */
 function pictureOf(element: Element): string | null {
   if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement) {
     const src = element.currentSrc || element.getAttribute('src') || '';
@@ -80,7 +79,6 @@ export function wordsUnder(stage: HTMLElement, mark: Mark): Words {
     h: r.height / scale,
   });
 
-  // Each block's text and where its lines are, and each picture.
   const blocks = new Map<Element, { text: string; rects: Box[] }>();
   const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
   const range = document.createRange();

@@ -13,8 +13,8 @@ html.dividing-along * {
   cursor: col-resize !important;
 }
 
-/* The presenter's faces, tobos.ai's own, under names no deck's master uses. A browser fetches a
-   face only when text uses it, so the audience's page never loads them. */
+/* The chrome's faces, tobos.ai's own, under names no deck's master uses. A browser fetches a face
+   only when text uses it, so a page that shows none of the chrome never loads them. */
 @font-face {
   font-family: 'Tobos Sans';
   font-weight: 100 900;

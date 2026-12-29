@@ -11,7 +11,6 @@ export function sceneProps(beat: string, index: number): SceneProps {
 
 export interface Strip {
   set: (state: { on: boolean; current: number; pointed: number }) => void;
-  /** Another scene's beats, the strip staying where it is. */
   beats: (beats: string[]) => void;
   /** Back on the page of the step on stage, or the first, from one a chevron turned to. */
   reset: () => void;

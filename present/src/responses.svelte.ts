@@ -6,7 +6,6 @@ import type { Activity, SharedManifest } from '@tobos/deck/types';
 import type { Results } from './activities.ts';
 import { listen } from './viewer/events.ts';
 
-/** One activity's responses in the current session. */
 export interface Responses {
   /** The most phones that had the join link open at once this session, never fewer than answered. */
   readonly joined: number;
@@ -27,7 +26,6 @@ export function setActivities(manifest: SharedManifest) {
   );
 }
 
-/** The current session's responses: reactive, for a scene or the presenter's view. */
 export function liveResults(): Readonly<Results> {
   return results;
 }
