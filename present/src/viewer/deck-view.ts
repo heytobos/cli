@@ -18,6 +18,7 @@ import {
 import { follow } from './live.ts';
 import { Player } from './player.svelte.ts';
 import { settled } from './ready.ts';
+import { pinchZoom } from './pinch.ts';
 import { introduceAudience } from './screens.ts';
 import { joinWindows, type BeatRef } from './windows.ts';
 import { onSwipe, onTap } from './taps.ts';
@@ -28,8 +29,10 @@ import { onSwipe, onTap } from './taps.ts';
  * them open on one deck don't move together, nor steer a show.
  */
 export function showDeck(root: HTMLElement, config: ViewerConfig, view: View) {
-  const { stage } = letterbox(root);
+  const box = letterbox(root);
+  const { stage } = box;
   const render = view === 'render';
+  if (!render) pinchZoom(root, box);
   // A share link shows no poll, nor a hidden scene: of a deck that is only those, nothing. It says
   // so, and opens afresh once a push brings something to show.
   if (

@@ -1,3 +1,5 @@
+import { enlarged, pinching } from './pinch.ts';
+
 const INTERACTIVE = 'a, button, input, textarea, select, label, [data-interactive]';
 
 /** How far a pointer may move between down and up and still tap, in CSS pixels. */
@@ -18,7 +20,7 @@ export function onTap(element: HTMLElement, step: (delta: 1 | -1) => void) {
   const onUp = (event: PointerEvent) => {
     const from = down;
     down = null;
-    if (event.button !== 0) return;
+    if (event.button !== 0 || pinching()) return;
     if (interactive(event.target)) return;
     if (window.getSelection()?.toString()) return;
     if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > SLOP) return;
@@ -46,7 +48,7 @@ export function onSwipe(element: HTMLElement, step: (delta: 1 | -1) => void) {
     const from = start;
     start = null;
     if (!from || !touch || event.touches.length) return;
-    if ((window.visualViewport?.scale ?? 1) > 1.01) return;
+    if (enlarged()) return;
     const dx = touch.clientX - from.x;
     const dy = touch.clientY - from.y;
     if (Math.abs(dx) < SWIPE || Math.abs(dx) < 2 * Math.abs(dy)) return;

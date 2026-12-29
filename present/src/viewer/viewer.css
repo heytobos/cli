@@ -45,6 +45,10 @@ body {
   width: min(100vw, 100vh * 16 / 9 + 2px);
   height: min(100vh, 100vw * 9 / 16 + 1.125px);
 }
+/* The slide is enlarged by pinch.ts, and Safari doesn't zoom the page. */
+html.tobos-own-zoom {
+  touch-action: pan-x pan-y;
+}
 .tobos-letterbox {
   position: absolute;
   inset: 0;
