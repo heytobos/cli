@@ -536,7 +536,7 @@ function handedOverText(items: number, done: HandedOver, handover: boolean): str
       `${plural(done.unshared, 'folder')} that ${done.unshared === 1 ? 'was' : 'were'} shared with people ${done.unshared === 1 ? 'is' : 'are'} no longer; folder links stay on.`,
     done.shortcutsDropped &&
       `${plural(done.shortcutsDropped, 'shortcut')} to decks shared with you taken away: a shared drive holds none. They stay in Shared with me.`,
-    done.themeKept && 'A deck still follows your Personal theme, as it was saved while it moved.',
+    done.themeKept && 'A deck still follows the theme it had, as it was saved while it moved.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -1024,7 +1024,7 @@ function saidFollowed(followed: Followed, preview?: string): string {
   const said = (what: string, keys: string[]) =>
     keys.length ? `\n  ${what}: ${keys.join(', ')}` : '';
   return [
-    `${preview ? 'Following' : '✓ Follows'} ${followed.name} ${followed.version.slice(0, 7)}`,
+    `${preview ? 'With' : '✓ Took'} ${followed.name} ${followed.version.slice(0, 7)}`,
     said('from the theme', [...followed.replaced, ...followed.added]),
     said('the deck’s own, kept', followed.kept),
     said('new in the theme, where the deck has its own, kept', followed.clashes),

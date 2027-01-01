@@ -5,6 +5,7 @@ import {
   formatLookRecord,
   lookRecordOf,
   memoryTree,
+  parseLookRecord,
   type Problem,
 } from '../src/index.ts';
 
@@ -68,6 +69,27 @@ describe('the theme’s tokens', () => {
 });
 
 describe('the linter', () => {
+  it('leaves the design a deck brought from elsewhere, not what it changes or adds since', async () => {
+    const other = { ...master, files: { 'master/tokens.css': encode(':root { --x: #000; }') } };
+    const on = { theme: 'd', name: 'Default', version: 'd'.repeat(40) };
+    const warned = async (look: string, files: Record<string, string> = {}) =>
+      theme((await buildDeck(deck(files, look))).problems).map((p) => p.file);
+    const boxes = async (look: string, files?: Record<string, string>) =>
+      new Set(await warned(look, files));
+    expect(await boxes(formatLookRecord(lookRecordOf(other, on)))).toEqual(
+      new Set(['master/Box.svelte']),
+    );
+    const brought = formatLookRecord(lookRecordOf(other, on, deck({})));
+    expect(parseLookRecord(brought)).toEqual(lookRecordOf(other, on, deck({})));
+    expect(await warned(brought)).toEqual([]);
+    const since = {
+      'master/Box.svelte': BOX.replace('#333333', '#444444'),
+      'master/New.svelte': BOX,
+      'scenes/a.svelte': scene('<p style="color: #8c3a27">A</p>'),
+    };
+    expect(await boxes(brought, since)).toEqual(new Set(Object.keys(since)));
+  });
+
   it('refuses nothing: every warning a warning, and the deck builds as it would without them', async () => {
     const files = {
       'scenes/a.svelte': scene(

@@ -56,7 +56,7 @@ const CHANGESET_SCHEMA = {
     follow: {
       type: 'object',
       description:
-        'A deck’s write: the deck follows this theme, at `version` or its newest published, its design merged by Tobos file by file with the theme’s, its own changes kept, with the write’s files on top; `base` must be its latest version. With `dry`, a preview, kept a day for its owner to `read` and `render` by its `rev`. `outline`: the outline’s version a comparison was made on, refused as a conflict if it, or the theme’s newest version, moved on. Going back is a follow of an earlier `version`.',
+        'A deck’s write: the deck follows this theme, at `version` or its newest published, its design merged by Tobos file by file with the theme’s, its own changes kept, with the write’s files on top; `base` must be its latest version. With `dry`, a preview, kept a day for its owner to `read` and `render` by its `rev`. `outline`: the outline’s version a comparison was made on, refused as a conflict if it, or the theme’s newest version, moved on. Going back is a follow of an earlier `version`. Of a theme of another workspace the deck takes the design only, as `words` in the answer says.',
       properties: {
         theme: { type: 'string' },
         version: { type: 'string' },
@@ -108,7 +108,7 @@ const CHANGESET_SCHEMA = {
 
 export const VERBS = {
   list: {
-    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks follow, `default` on the one new decks in its workspace follow unless they name another (none while that workspace asks which theme). Each with its title, the person’s level on it and whose it is, whether it is frozen (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for one in a drive the person is in, that drive (`where`: `My drive in Personal`, `Sales in Acme`; `driveId`, its `id` in `drives`) and its folder there. And `drives`, those drives, each with every folder in it, empty ones too, and the folder’s share link (`shareLink`, or null while it is off). With a path, what that folder of the person’s My drive in Personal holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
+    does: 'The decks the person works on, by id: their own, and those shared with them that they may present or change; and apart, as `themes`, the themes they may use or edit, which new decks start from, `default` on the one new decks in its workspace follow unless they name another (none while that workspace asks which theme). Each with its title, the person’s level on it and whose it is, whether it is frozen (beyond the decks its owner’s plan keeps editable: it takes no change), when it last changed, its address in Tobos (`url`, its page, which opens only for its owner and the people on it), its share link (`shareLink`, for anyone who has it, no account needed, or null while it is off), and, for one in a drive the person is in, that drive (`where`: `My drive in Personal`, `Sales in Acme`; `driveId`, its `id` in `drives`) and its folder there. And `drives`, those drives, each with every folder in it, empty ones too, and the folder’s share link (`shareLink`, or null while it is off). With a path, what that folder of the person’s My drive in Personal holds: its folders, then its decks, a shortcut to a deck shared with the person marked as one, with its owner.',
     input: { properties: { path: { type: 'string', description: FOLDER_PATH } }, required: [] },
     cli: [
       {
@@ -190,14 +190,14 @@ export const VERBS = {
     chat: 'A file is given as its text in full, a patch of part of it, a web address for a file in media/, or null to delete it. All or nothing: a call’s files, its `outline` changes, its `notes` and its `captions` all land, or none does.',
   },
   new: {
-    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos, on Account (looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The workspace’s default theme, unless `theme` names another; a workspace that asks which theme for each new deck (chosen by its admins in its Settings) refuses a deck without `theme`, so ask the person which. Someone with more than one workspace who chose none is asked too: without `workspace` the deck is refused, naming theirs. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it. In a shared workspace everyone can use a theme and read its slides, so one made from a deck only the person reaches is refused there until `workspace` is given: ask the person which.',
+    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos, on Account (looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The workspace’s default theme, unless `theme` names another; a workspace that asks which theme for each new deck (chosen by its admins in its Settings) refuses a deck without `theme`, so ask the person which. Someone with more than one workspace who chose none is asked too: without `workspace` the deck is refused, naming theirs. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s and in the same workspace, then follows it. In a shared workspace everyone can use a theme and read its slides, so one made from a deck only the person reaches is refused there until `workspace` is given: ask the person which.',
     input: {
       properties: {
         title: { type: 'string', description: 'The title of the talk, or of the theme.' },
         theme: {
           type: 'string',
           description:
-            'The theme the deck follows, by its name or id, as `list` gives them: one the person owns or may use.',
+            'The theme the deck follows, by its name or id, as `list` gives them: one the person owns or may use. Of one of another workspace it takes the design only, without its updates.',
         },
         themeFrom: {
           type: 'string',

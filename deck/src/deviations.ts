@@ -2,7 +2,7 @@
  * The check's linter for a deck that follows a theme: it warns, and never refuses, where the deck's
  * own code writes by hand a value of a kind its master/tokens.css names in tokens. A colour or a
  * font is named where written; sizes and spacings are counted once a file. A master/ file kept as
- * theme.json records it is the theme's, not the deck's own; a deck without theme.json isn't linted.
+ * theme.json records it, the theme's or brought from another, is left; so is a deck without one.
  */
 import { parse as parseSvelte } from 'svelte/compiler';
 import type { Written } from './analyze.ts';
@@ -96,11 +96,11 @@ export function deviationsOf(tree: DeckTree, written: Map<string, Written[]>): P
   if (!record) return [];
   const tokens = tokensOf(readText(tree, TOKENS));
   const theme = record.name;
-  /** Whether the file is the deck's own: anything but a master/ file kept as the theme had it. */
+  /** Whether the deck wrote the file: anything but a master/ file as the theme had or it brought. */
   const own = (file: string) => {
-    if (!file.startsWith('master/') || !Object.hasOwn(record.files, file)) return true;
-    const bytes = tree.read(file);
-    return bytes === undefined || sha256(bytes) !== record.files[file];
+    const bytes = file.startsWith('master/') ? tree.read(file) : undefined;
+    const hash = bytes && sha256(bytes);
+    return !hash || (hash !== record.files[file] && hash !== record.brought?.[file]);
   };
   const vars = (list: Token[]) => list.map((t) => `var(${t.name})`);
   const scale = (list: Token[]) => list.map((t) => `var(${t.name}) ${t.value}`);

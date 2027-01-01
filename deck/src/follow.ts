@@ -102,7 +102,9 @@ export function planFollow(
     const d = ours.get(key);
     const r = had.get(key);
     const t = theirs.get(key);
-    if (d !== undefined && d === r) {
+    if (d !== undefined && d === record?.brought?.[key]) {
+      if (t !== d) plan.kept.push(key);
+    } else if (d !== undefined && d === r) {
       if (t === undefined) {
         if (used(key)) plan.kept.push(key);
         else {
@@ -127,6 +129,7 @@ export function planFollow(
     // Deleted by the deck, and still the theme's: it stays deleted, as the record says.
     if (d === undefined && r !== undefined) plan.kept.push(key);
   }
+  if (record?.brought) next.brought = record.brought;
   next.files = sorted(next.files);
   next.packages = sorted(next.packages);
   return plan;
