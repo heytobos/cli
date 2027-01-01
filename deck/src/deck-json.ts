@@ -50,6 +50,8 @@ const PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 /** Packages the runtime provides: one copy, shared by the engine and the deck. */
 const PROVIDED = new Set(['svelte', 'gsap']);
+/** The most packages a deck may list, each fetched on its own: far more than any deck has. */
+const DEPENDENCIES_MAX = 100;
 /** The most scenes a deck's outline places: a bound on what its shared PDF prints. */
 export const SCENES_MAX = 500;
 /** The longest title, of the deck, a chapter or a scene: they show in lists, tabs and file names. */
@@ -89,6 +91,12 @@ export function parseDeckJson(text: string | undefined): {
 
   if (raw.dependencies !== undefined) {
     if (!isObject(raw.dependencies)) problems.push(problem('"dependencies" must be an object.'));
+    else if (Object.keys(raw.dependencies).length > DEPENDENCIES_MAX)
+      problems.push(
+        problem(
+          `"dependencies" lists ${Object.keys(raw.dependencies).length} packages; at most ${DEPENDENCIES_MAX}. List only those the deck imports: npm brings what they need.`,
+        ),
+      );
     else
       for (const [name, version] of Object.entries(raw.dependencies)) {
         if (!PACKAGE.test(name) || name.startsWith('@deck/') || name.startsWith('@tobos/'))

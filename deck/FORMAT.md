@@ -182,7 +182,7 @@ import 'katex/dist/katex.min.css';
 With each version, Tobos fetches each package from npm (it never runs install scripts or package code) and bundles what the deck imports into ES modules for the browser, one copy of each package: `three` and `three/addons/…` share one three. Use packages that ship ES modules and run in a browser. One that needs Node (`fs`, `path`, …) is rejected with what it tried to import. A CommonJS package gives only its default export, so take its ES-module build (`lodash-es`, not `lodash`). Files a package loads next to its code, such as WebAssembly, aren't served.
 
 - **A package's CSS**: import it for its effect, and the viewer links it, with the fonts and images it points to. Your deck's own CSS goes in `<style>` blocks: a `.css` file in the deck can't be imported.
-- **Limits**: a deck's packages may take 200 MB installed on the server, and what the deck imports from them may bundle to 20 MB. A version over either is refused, naming the largest packages or files.
+- **Limits**: a deck lists at most 100 packages, which may take 200 MB installed on the server, and what the deck imports from them may bundle to 20 MB. A version over either is refused, naming the largest packages or files.
 
 ## Data
 

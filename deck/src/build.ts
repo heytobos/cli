@@ -1,6 +1,12 @@
 import { init as initLexer, parse as lexImports } from 'es-module-lexer';
 import { compile as compileSvelte, VERSION as SVELTE_VERSION } from 'svelte/compiler';
-import { analyzeScript, analyzeSvelte, exportsBeats, type Analysis } from './analyze.ts';
+import {
+  analyzeScript,
+  analyzeSvelte,
+  exportsBeats,
+  type Analysis,
+  type Exports,
+} from './analyze.ts';
 import { ID, parseDeckJson, parseMediaJson } from './deck-json.ts';
 import { deviationsOf } from './deviations.ts';
 import { sha256 } from './hash.ts';
@@ -334,55 +340,109 @@ async function compileGraph(
   }
 
   // A name a file imports that its module doesn't export stops the browser loading the scene; so
-  // does one two of its `export *` bring from different places. Each name is kept with where it is
-  // declared, a module named by its code, since the browser loads files with the same code once.
-  const known = new Map<string, Named>();
-  const moduleOf = (path: string) => sha256(compiled.get(path)!.code);
-  const relative = (path: string, spec: string) =>
-    isRelative(spec) ? resolvePath(path, spec) : undefined;
-  const exportsOf = (path: string, seen = new Set<string>()): Named | undefined => {
-    const done = known.get(path);
-    if (done) return done;
-    const exports = compiled.get(path)?.analysis.exports;
+  // does one two of its `export *` bring from different places.
+  interface Own {
+    /** By its code, since the browser loads files with the same code once. */
+    module: string;
+    /** The names the file itself exports, each with the module it passes it on from, if it does. */
+    names: Map<string, Exports['from'][number] | undefined>;
+    /** The files it exports everything of, and a package it does, whose names aren't known here. */
+    stars: string[];
+    packaged?: string;
+  }
+  const own = new Map<string, Own | undefined>();
+  const ownOf = (path: string): Own | undefined => {
+    if (own.has(path)) return own.get(path);
+    const file = compiled.get(path);
+    const exports = file?.analysis.exports;
+    const made = exports && {
+      module: sha256(file.code),
+      names: new Map([
+        ...exports.names.map((name) => [name, undefined] as const),
+        ...exports.from.map((from) => [from[0], from] as const),
+      ]),
+      stars: exports.all.filter(isRelative).map((spec) => resolvePath(path, spec) ?? ''),
+      packaged: exports.all.find((spec) => !isRelative(spec)),
+    };
+    own.set(path, made);
+    return made;
+  };
+  /**
+   * Where a name is declared, as the browser finds it: undefined for nowhere, null for two places
+   * at once. Each file is asked for a name once, so a circle of re-exports ends. Asked only about
+   * names a file takes: about every name of every file, it would take minutes.
+   */
+  const originOf = (
+    path: string,
+    name: string,
+    asked = new Map<string, string | null | undefined>(),
+  ): string | null | undefined => {
+    const key = `${path}\0${name}`;
+    if (asked.has(key)) return asked.get(key);
+    asked.set(key, undefined);
+    const exports = ownOf(path);
     if (!exports) return undefined;
-    const named: Named = { names: new Map(), ambiguous: new Set(), partial: false };
-    // `export *` in a circle: what the file adds is counted where the circle began, and what was
-    // read on the way round is partial, so it isn't kept.
-    if (seen.has(path)) return { ...named, partial: true };
-    seen.add(path);
-    const here = moduleOf(path);
-    for (const name of exports.names) named.names.set(name, `${here}#${name}`);
-    for (const [name, spec, there] of exports.from) {
+    let origin: string | null | undefined;
+    if (exports.names.has(name)) {
+      const [, spec, there] = exports.names.get(name) ?? [];
+      if (!spec) origin = `${exports.module}#${name}`;
       // A package is one module to the browser, whoever passes its names on.
-      if (!isRelative(spec)) {
-        named.names.set(name, `${spec}#${there}`);
-        continue;
+      else if (!isRelative(spec)) origin = `${spec}#${there}`;
+      else {
+        const target = resolvePath(path, spec) ?? '';
+        origin = there === '*' ? `${ownOf(target)?.module}#*` : originOf(target, there!, asked);
       }
-      const target = relative(path, spec);
-      if (target === undefined || !compiled.has(target)) continue;
-      const from = there === '*' ? undefined : exportsOf(target, new Set(seen));
-      if (from?.partial) named.partial = true;
-      const origin = there === '*' ? `${moduleOf(target)}#*` : from?.names.get(there);
-      if (origin) named.names.set(name, origin);
-    }
-    const starred = new Map<string, string>();
-    for (const spec of exports.all) {
-      const target = relative(path, spec);
-      // A package's names aren't known here.
-      const more = target === undefined ? undefined : exportsOf(target, seen);
-      if (!more) return undefined;
-      if (more.partial) named.partial = true;
-      for (const [name, origin] of more.names) {
-        if (name === 'default' || named.names.has(name)) continue;
-        if (starred.has(name) && starred.get(name) !== origin) named.ambiguous.add(name);
-        else starred.set(name, origin);
+    } else if (name !== 'default') {
+      for (const file of exports.stars) {
+        const found = originOf(file, name, asked);
+        if (found === null || (origin && found && found !== origin)) {
+          origin = null;
+          break;
+        }
+        origin ??= found;
       }
-      for (const name of more.ambiguous) if (!named.names.has(name)) named.ambiguous.add(name);
+      if (origin === undefined && exports.packaged) origin = `${exports.packaged}#${name}`;
     }
-    for (const [name, origin] of starred)
-      if (!named.ambiguous.has(name)) named.names.set(name, origin);
-    if (!named.partial) known.set(path, named);
+    asked.set(key, origin);
+    return origin;
+  };
+  const known = new Map<string, Named | undefined>();
+  /** What a file exports, each file its `export *` reach read once; undefined if one is a package's. */
+  const exportsOf = (path: string): Named | undefined => {
+    if (known.has(path)) return known.get(path);
+    known.set(path, undefined);
+    const names = new Set<string>();
+    const twice = new Set<string>();
+    const seen = new Set<string>();
+    const next = [path];
+    while (next.length > 0) {
+      const file = next.pop()!;
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const exports = ownOf(file);
+      if (!exports || exports.packaged) return undefined;
+      for (const name of exports.names.keys()) {
+        if (file !== path && name === 'default') continue;
+        if (!names.has(name)) names.add(name);
+        else if (!ownOf(path)!.names.has(name)) twice.add(name);
+      }
+      next.push(...exports.stars.toReversed());
+    }
+    const named = { names, twice, list: exportedList(names) };
+    known.set(path, named);
     return named;
+  };
+  const circled = new Map<string, boolean>();
+  /** Whether the names a file passes on lead into a circle of files. */
+  const inCircle = (path: string): boolean => {
+    const done = circled.get(path);
+    if (done !== undefined) return done;
+    circled.set(path, true);
+    const { from = [], all = [] } = compiled.get(path)?.analysis.exports ?? {};
+    const specs = [...from.flatMap(([, spec, there]) => (there === '*' ? [] : [spec])), ...all];
+    const found = specs.some((spec) => isRelative(spec) && inCircle(resolvePath(path, spec) ?? ''));
+    circled.set(path, found);
+    return found;
   };
   for (const [path, file] of compiled)
     for (const { specifier, names, line, column } of file.analysis.takes ?? []) {
@@ -390,36 +450,43 @@ async function compileGraph(
       const target = resolvePath(path, specifier);
       const exported = target === undefined ? undefined : exportsOf(target);
       if (!exported) continue;
-      for (const name of names.filter((name) => !exported.names.has(name)))
+      for (const name of names) {
+        const ambiguous = exported.twice.has(name) && originOf(target!, name) === null;
+        if (exported.names.has(name) && !ambiguous) continue;
         problems.push({
           file: path,
           line,
           column,
           rule: 'imports',
-          message: exported.ambiguous.has(name)
+          message: ambiguous
             ? `"${specifier}" exports ${name} from two of its \`export *\` modules, which cancel out: export it by name from the one it means.`
-            : notExported(specifier, target!, name, [...exported.names.keys()]),
-          severity: 'error',
+            : notExported(specifier, target!, name, exported.list),
+          // In a circle, some decks with one have compiled: warned of, not refused.
+          severity: ambiguous && inCircle(target!) ? 'warning' : 'error',
         });
+      }
     }
   return { compiled, fresh, problems };
 }
 
-/** What a module exports, each name with where it is declared, and the names that cancel out. */
+/** The names a module exports, those `export *` brings more than once, and all as a list to read. */
 interface Named {
-  names: Map<string, string>;
-  ambiguous: Set<string>;
-  /** Read with a circle of `export *` cut short. */
-  partial: boolean;
+  names: Set<string>;
+  twice: Set<string>;
+  list: string;
 }
 
-function notExported(spec: string, target: string, name: string, exported: string[]): string {
-  const names = [...new Set(exported.filter((other) => other !== 'default'))];
+function exportedList(exported: Set<string>): string {
+  const names = [...exported].filter((name) => name !== 'default');
   const shown = names.length > 20 ? [...names.slice(0, 20), `${names.length - 20} more`] : names;
-  if (exported.includes('default')) shown.push('a default export');
+  if (exported.has('default')) shown.push('a default export');
+  return shown.length === 0 ? 'nothing' : and(shown);
+}
+
+function notExported(spec: string, target: string, name: string, exported: string): string {
   return [
     name === 'default' ? `"${spec}" has no default export.` : `"${spec}" doesn't export ${name}.`,
-    shown.length === 0 ? 'It exports nothing.' : `It exports ${and(shown)}.`,
+    `It exports ${exported}.`,
     target.startsWith('master/')
       ? 'master/GUIDE.md says what the master has.'
       : name !== 'default' && target.endsWith('.ts')

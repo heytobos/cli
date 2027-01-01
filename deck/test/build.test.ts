@@ -197,6 +197,21 @@ describe('deck.json', () => {
     expect(built.manifest!.scenes).toEqual((await buildDeck(sample)).manifest!.scenes);
   });
 
+  it('lists at most 100 dependencies', async () => {
+    const listing = (count: number) =>
+      variant({
+        'deck.json': JSON.stringify({
+          dependencies: Object.fromEntries(
+            Array.from({ length: count }, (_, i) => [`package-${i}`, '1.0.0']),
+          ),
+        }),
+      });
+    expect(await checkDeck(listing(100))).toEqual([]);
+    expect((await checkDeck(listing(101))).map((p) => p.message)).toEqual([
+      '"dependencies" lists 101 packages; at most 100. List only those the deck imports: npm brings what they need.',
+    ]);
+  });
+
   it('needs exact versions for dependencies', async () => {
     const deck = JSON.parse(new TextDecoder().decode(sample.read('deck.json')));
     deck.dependencies = { d3: '^7.9.0' };
@@ -743,7 +758,62 @@ describe('imports', () => {
           circle,
         ),
       ).toEqual([]);
+    // In a circle too, a name passed on from where it is being looked for is no second one.
+    const passedOn = {
+      'lib/top.ts': "export * from './l.ts';\nexport * from './r.ts';",
+      'lib/l.ts': "export { x } from './top.ts';",
+      'lib/r.ts': 'export const x = 1;',
+    };
+    expect(await importing("import { x } from '../lib/top.ts';", passedOn)).toEqual([]);
   });
+
+  it('warn of a name two `export *` in a circle bring from different places, refusing nothing', async () => {
+    const problems = await checkDeck(
+      variant({
+        'lib/top.ts': "export * from './l.ts';\nexport * from './r.ts';",
+        'lib/l.ts': "export const x = 1;\nexport * from './top.ts';",
+        'lib/r.ts': 'export const x = 2;',
+        'lib/use.ts': "import { x } from './top.ts';\nexport const used = x;",
+      }),
+    );
+    expect(problems).toMatchObject([{ file: 'lib/use.ts', line: 1, severity: 'warning' }]);
+    expect(problems[0]!.message).toContain('which cancel out');
+  });
+
+  it('are followed through each file once, however many ways lead there', async () => {
+    // Each file passes on two names of the next: a walk of every way to the end takes 2^18 steps.
+    const passing = (last: (name: string) => string) =>
+      Object.fromEntries(
+        Array.from({ length: 18 }, (_, i) => {
+          const next = i === 17 ? undefined : `./f${i + 1}.ts`;
+          const lines = ['a', 'b'].map((name) =>
+            next ? `export { ${name} } from '${next}';` : last(name),
+          );
+          return [`lib/f${i}.ts`, [...lines, next ? `export * from '${next}';` : ''].join('\n')];
+        }),
+      );
+    for (const last of [
+      // Round to the first again, or to a package, whose names aren't known here.
+      (name: string) => `export { ${name} } from './f0.ts';`,
+      () => "export * from 'gsap';",
+    ])
+      expect(await checkDeck(variant(passing(last)))).toEqual([]);
+  }, 10_000);
+
+  it('are looked for only where a file takes them, not all from every file', async () => {
+    // 600 files in a row, each taking one of the 400 names the last brings two ways.
+    const names = Array.from({ length: 400 }, (_, i) => `v${i}`);
+    const files: Record<string, string> = {
+      'lib/base.ts': names.map((name) => `export const ${name} = 1;`).join('\n'),
+      'lib/l.ts': `export { ${names.join(', ')} } from './base.ts';`,
+      'lib/r.ts': `export { ${names.join(', ')} } from './base.ts';\nexport const r = 1;`,
+      'lib/f600.ts': "export * from './l.ts';\nexport * from './r.ts';",
+    };
+    for (let i = 0; i < 600; i++)
+      files[`lib/f${i}.ts`] =
+        `import { v${i % 400} } from './f${i + 1}.ts';\nexport * from './f${i + 1}.ts';\nexport const f${i} = v${i % 400};`;
+    expect(await checkDeck(variant(files))).toEqual([]);
+  }, 10_000);
 
   it("leave the names of a package's module, re-exported, to the package", async () => {
     const tree = variant({
