@@ -625,7 +625,7 @@ function unusedMedia(
   manifest: Pick<Build, 'format' | 'scenes' | 'media' | 'uses'>,
 ): Problem | undefined {
   const { media } = manifest;
-  const used = mediaInUse(manifest);
+  const used = mediaInUse(manifest, true);
   const unused = Object.keys(media).filter((name) => !Object.hasOwn(used, name));
   if (unused.length === 0) return undefined;
   const bytes = unused.reduce((sum, name) => sum + media[name]!.size, 0);

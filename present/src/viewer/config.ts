@@ -40,9 +40,12 @@ export interface ViewerConfig {
   };
 }
 
-/** The view a link's `view` asks for. A share link is only ever clicked through, or printed. */
+/**
+ * The view a link's `view` asks for. A share link is only ever clicked through, printed, or drawn
+ * as a still.
+ */
 export function viewOf(value: string | null, shared: boolean): View {
-  if (shared) return value === 'print' ? 'print' : 'deck';
+  if (shared) return value === 'print' || value === 'render' ? value : 'deck';
   return VIEWS.find((view) => view === value) ?? 'deck';
 }
 

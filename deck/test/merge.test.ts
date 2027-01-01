@@ -47,6 +47,28 @@ describe('merging a text file three ways, line by line', () => {
 });
 
 describe('a merge too large to make', () => {
+  it('is a conflict once the merges made with it have spent what they may take together', () => {
+    const [base, ours, theirs] = ['a\nb\nc\n', 'x\nb\nc\n', 'a\nb\ny\n'];
+    const budget = { cells: 200 };
+    expect(mergeText(base, ours, theirs, budget)).toBe('x\nb\ny\n');
+    expect(budget.cells).toBeLessThan(200);
+    for (let i = 0; i < 5; i++) mergeText(base, ours, theirs, budget);
+    expect(mergeText(base, ours, theirs, budget)).toBe(undefined);
+    expect(mergeText(base, ours, theirs)).toBe('x\nb\ny\n');
+  });
+
+  it('takes nothing from the merges after it', () => {
+    const budget = { cells: 200 };
+    const long = 'l\n'.repeat(100);
+    expect(mergeText(long, `a${long}`, `${long}b`, budget)).toBe(undefined);
+    expect(mergeText('a\nb\nc\n', 'x\nb\nc\n', 'a\nb\ny\n', budget)).toBe('x\nb\ny\n');
+  });
+
+  it('is no longer one for its lines alone', () => {
+    const long = 'l\n'.repeat(200_000);
+    expect(mergeText(`a\n${long}b\n`, `x\n${long}b\n`, `a\n${long}y\n`)).toBe(`x\n${long}y\n`);
+  });
+
   it('is a conflict, made quickly, where the lines both keep around the change are many', () => {
     const many = Array.from({ length: 50_000 }, (_, i) => `line ${i}\n`);
     const base = many.join('');

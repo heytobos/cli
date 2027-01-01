@@ -26,14 +26,7 @@ export function readText(tree: DeckTree, path: string): string | undefined {
  * tree's files to disk, so every such write needs this.
  */
 export function isSafePath(path: string): boolean {
-  return (
-    !path.includes('\0') &&
-    path
-      .split('/')
-      .every(
-        (part) => part !== '' && part !== '.' && part !== '..' && part.toLowerCase() !== '.git',
-      )
-  );
+  return !path.includes('\0') && !/(?:^|\/)(?:\.{0,2}|\.git)(?:\/|$)/i.test(path);
 }
 
 /** Resolve `spec` relative to the file `from`. Returns undefined if it leaves the deck. */

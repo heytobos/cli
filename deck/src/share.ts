@@ -1,4 +1,4 @@
-import { mediaMatching } from './media-pattern.ts';
+import { matcherOf } from './media-pattern.ts';
 import { buildScenes } from './outline.ts';
 import { DECK_PREFIX } from './tree.ts';
 import type {
@@ -50,18 +50,21 @@ export function sharedManifest(manifest: Manifest): SharedManifest {
  * The media a revision has in use, which must be on the server for it to be saved and counts toward
  * its account's fair use: what its scenes import, placed in the outline or not, polls' too; what
  * the master's modules import, and all of media/master/, its fonts' licences among them; and what
- * tokens.css links. A property of the build: the outline changing changes nothing in it.
+ * tokens.css links. A property of the build: the outline changing changes nothing in it. Where its
+ * patterns take too long to match (matcherOf) they match nothing, as what is in use may be loaded;
+ * to `keep`, and to check, everything is in use.
  */
 export function mediaInUse(
   manifest: Pick<Build, 'format' | 'media' | 'uses'> &
     ({ scenes: Record<string, BuildScene> } | { chapters: ManifestChapter[] }),
+  keep = false,
 ): MediaJson {
   const { uses } = manifest;
   const roots = [
     ...Object.values(buildScenes(manifest)).map((s) => s.module),
     ...Object.keys(uses.modules).filter((specifier) => specifier.startsWith(MASTER_PREFIX)),
   ];
-  const { media } = walk(manifest, uses, roots);
+  const { media } = walk(manifest, uses, roots, keep);
   return Object.fromEntries(
     Object.entries(manifest.media).filter(
       ([name]) => media.has(name) || name.startsWith('master/'),
@@ -82,29 +85,52 @@ export function scenePlays(
   manifest: Pick<Build, 'format' | 'media' | 'uses'>,
   scene: Pick<BuildScene, 'module' | 'sound'>,
 ): Plays {
-  const { media } = walk(manifest, manifest.uses, [scene.module], false);
-  const types = [...media].map((name) =>
-    Object.hasOwn(manifest.media, name) ? manifest.media[name]!.type : '',
-  );
+  let playing = playingModules.get(manifest);
+  if (!playing) playingModules.set(manifest, (playing = modulesPlaying(manifest)));
   return (['video', 'audio'] as const).filter(
-    (kind) =>
-      types.some((type) => type.startsWith(`${kind}/`)) || (kind === 'audio' && !!scene.sound),
+    (kind) => playing[kind].has(scene.module) || (kind === 'audio' && !!scene.sound),
   );
 }
 
+/** Found once for each manifest: a page asks for each of its scenes. */
+const playingModules = new WeakMap<object, ReturnType<typeof modulesPlaying>>();
+
+/** The modules that reach a video, and those that reach a sound: back from each to its importers. */
+function modulesPlaying({ format, media, uses }: Pick<Build, 'format' | 'media' | 'uses'>) {
+  const modules = Object.entries(uses.modules);
+  const importers = new Map<string, string[]>();
+  for (const [module, { imports = [] }] of modules)
+    for (const file of imports) {
+      if (!importers.has(file)) importers.set(file, []);
+      importers.get(file)!.push(module);
+    }
+  const reaching = (kind: string) => {
+    const names = new Set(Object.keys(media).filter((name) => media[name]!.type.startsWith(kind)));
+    const matching = matcherOf([...names], format !== 1);
+    const found = new Set<string>();
+    for (const [module, { media: named = [], patterns = [] }] of modules)
+      if (named.some((name) => names.has(name)) || patterns.some((p) => matching(p)?.length))
+        found.add(module);
+    // A Set goes on to what is added on the way.
+    for (const module of found) for (const by of importers.get(module) ?? []) found.add(by);
+    return found;
+  };
+  return { video: reaching('video/'), audio: reaching('audio/') };
+}
+
 /**
- * The deck's modules `roots` reach through their imports, and the media.json names they and,
- * unless `styles` is false, tokens.css name, a pattern as every name it matches. A manifest of
- * format 1 has media()'s patterns, whose `*` matches `/` too; a later one its globs'.
+ * The deck's modules `roots` reach through their imports, and the media.json names they and
+ * tokens.css name, a pattern as every name it matches: past the budget none, or to `keep`, all. A
+ * manifest of format 1 has media()'s patterns, whose `*` matches `/` too; a later one its globs'.
  */
 function walk(
   manifest: Pick<Manifest, 'format' | 'media'>,
   uses: Uses,
   roots: string[],
-  styles = true,
+  keep = false,
 ): { reached: Set<string>; media: Set<string> } {
   const reached = new Set<string>();
-  const media = new Set(styles ? uses.styles : []);
+  const media = new Set(uses.styles);
   const patterns = new Set<string>();
   const queue = [...roots];
   while (queue.length > 0) {
@@ -116,8 +142,10 @@ function walk(
     for (const name of used?.media ?? []) media.add(name);
     for (const pattern of used?.patterns ?? []) patterns.add(pattern);
   }
-  const named = Object.keys(manifest.media).filter((name) => !media.has(name));
-  for (const name of mediaMatching(named, patterns, manifest.format !== 1)) media.add(name);
+  const names = Object.keys(manifest.media);
+  const matched = [...patterns].map(matcherOf(names, manifest.format !== 1));
+  for (const found of keep && matched.includes(undefined) ? [names] : matched)
+    for (const name of found ?? []) media.add(name);
   return { reached, media };
 }
 

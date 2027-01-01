@@ -16,7 +16,7 @@
  */
 import { sha256 } from './hash.ts';
 import { lookRecordOf, sorted, type LookRecord } from './look.ts';
-import { globMatcher } from './media-pattern.ts';
+import { matchBudget, matcherOf } from './media-pattern.ts';
 import type { Master } from './master.ts';
 import { packageName, resolvePath } from './tree.ts';
 import type { MediaEntry, MediaJson } from './types.ts';
@@ -134,11 +134,16 @@ export function planFollow(
 
 const IMPORTS =
   /\bfrom\s*['"]([^'"]+)['"]|\bimport\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
-/** What `import.meta.glob(…)` is given: a pattern, or a list of them, up to its options. */
-const GLOBS = /\bimport\.meta\.glob\s*\(\s*(\[[^\]]*\]|'[^']*'|"[^"]*"|`(?:[^`$]|\$(?!\{))*`)/g;
+/**
+ * What `import.meta.glob(…)` is given: a pattern, or a list of them, up to its options. A list never
+ * closed is read to the text's end, once: many of them would each be read to it.
+ */
+const GLOBS =
+  /\bimport\.meta\.glob\s*\(\s*(\[[^\]]*(?:\]|$)|'[^']*'|"[^"]*"|`[^`$]*(?:\$(?!\{)[^`$]*)*`)/g;
 /** The strings in what a glob is given: a template string's without `${…}` in it. */
-const STRINGS = /'([^']*)'|"([^"]*)"|`((?:[^`$]|\$(?!\{))*)`/g;
-const URLS = /url\(\s*(?:'([^']*)'|"([^"]*)"|([^'")\s]+))\s*\)/g;
+const STRINGS = /'([^']*)'|"([^"]*)"|`([^`$]*(?:\$(?!\{)[^`$]*)*)`/g;
+/** Without quotes, a URL holds no `(`, so `url(url(…` isn't read again from each. */
+const URLS = /url\(\s*(?:'([^']*)'|"([^"]*)"|([^'"()\s]+))\s*\)/g;
 const CODE = /\.(svelte|ts|js|mjs|json)$/;
 
 /**
@@ -158,22 +163,44 @@ export function usedFromScenes(files: Map<string, Uint8Array>): (key: string) =>
 
 /**
  * The scenes, by id, whose look a change of `changed` (keys as FollowPlan has them) may change:
- * each that reaches one, and every one when tokens.css or what it imports or links changes.
+ * each that reaches one, and every one when tokens.css or what it imports or links changes. The
+ * files are read once, for every change asked about.
  */
-export function scenesReaching(files: Map<string, Uint8Array>, changed: string[]): string[] {
+export function scenesReaching(files: Map<string, Uint8Array>): (changed: string[]) => string[] {
   const scenes = [...files.keys()].flatMap(
     (path) => /^scenes\/([^/]+)\.svelte$/.exec(path)?.[1] ?? [],
   );
   const linked = reachedFrom(files, ['master/tokens.css']);
-  // A package's stylesheet, as tokens.css and all it imports or links, is on every page.
-  if (
-    changed.some((key) => key === 'master/tokens.css' || key.startsWith('package:') || linked(key))
-  )
-    return scenes;
-  return scenes.filter((id) => {
-    const reaches = reachedFrom(files, [`scenes/${id}.svelte`]);
-    return changed.some(reaches);
-  });
+  const named = namesFrom(
+    files,
+    scenes.map((id) => `scenes/${id}.svelte`),
+  );
+  const importers = new Map<string, string[]>();
+  for (const [path, { next }] of named)
+    for (const file of next) {
+      if (!importers.has(file)) importers.set(file, []);
+      importers.get(file)!.push(path);
+    }
+  const budget = matchBudget();
+  return (changed) => {
+    // A package's stylesheet, as tokens.css and all it imports or links, is on every page.
+    if (changed.some((key) => key.startsWith('package:') || linked(key))) return scenes;
+    const keys = new Set(changed);
+    const media = changed.flatMap(mediaName);
+    const matching = matcherOf(media, true, budget);
+    const reaching = new Set<string>();
+    for (const [path, names] of named)
+      if (
+        keys.has(path) ||
+        [...names.keys].some((key) => keys.has(key)) ||
+        // Past the budget, it may.
+        (media.length > 0 && [...names.globs].some((glob) => matching(glob)?.length !== 0))
+      )
+        reaching.add(path);
+    // Back to all that import them: a Set goes on to what is added on the way.
+    for (const path of reaching) for (const by of importers.get(path) ?? []) reaching.add(by);
+    return scenes.filter((id) => reaching.has(`scenes/${id}.svelte`));
+  };
 }
 
 /** A URL's path, each part percent-decoded; a malformed escape or a `%2F` stays as written. */
@@ -193,45 +220,55 @@ function decodedPath(url: string): string {
 
 /** Whether what `roots` reach through their imports and links has a key (usedFromScenes). */
 function reachedFrom(files: Map<string, Uint8Array>, roots: string[]): (key: string) => boolean {
-  const used = new Set<string>();
-  const globs: ((key: string) => boolean)[] = [];
-  const queue = [...roots];
-  while (queue.length) {
-    const path = queue.pop()!;
-    if (used.has(path)) continue;
-    used.add(path);
-    const bytes = files.get(path);
-    if (!bytes) continue;
-    const text = Buffer.from(bytes).toString('utf8');
-    for (const given of text.matchAll(GLOBS))
-      for (const m of given[1]!.matchAll(STRINGS)) {
-        const pattern = m[1] ?? m[2] ?? m[3] ?? '';
-        // Matched as the viewer matches a glob over media.json's names (media-pattern.ts).
-        if (pattern.startsWith('$media/')) {
-          const matches = globMatcher(pattern.slice('$media/'.length));
-          globs.push((key) => key.startsWith('media/') && matches(key.slice('media/'.length)));
-        }
+  const named = [...namesFrom(files, roots)];
+  const used = new Set(named.flatMap(([path, { keys }]) => [path, ...keys]));
+  const globs = [...new Set(named.flatMap(([, names]) => [...names.globs]))];
+  const budget = matchBudget();
+  return (key) => {
+    const media = mediaName(key);
+    if (used.has(key) || !media.length) return used.has(key);
+    const matching = matcherOf(media, true, budget);
+    // Past the budget, it may.
+    return globs.some((glob) => matching(glob)?.length !== 0);
+  };
+}
+
+const mediaName = (key: string) => (key.startsWith('media/') ? [key.slice('media/'.length)] : []);
+
+/** What a file names: the deck's files it imports or links, other keys, and its globs over media. */
+type Names = Record<'next' | 'keys' | 'globs', Set<string>>;
+
+/** The files `roots` reach through their imports and links, themselves too, with what each names. */
+function namesFrom(files: Map<string, Uint8Array>, roots: string[]): Map<string, Names> {
+  const found = new Map<string, Names>();
+  const paths = new Set(roots);
+  for (const path of paths) {
+    const [next, keys, globs] = [new Set<string>(), new Set<string>(), new Set<string>()];
+    found.set(path, { next, keys, globs });
+    const text = Buffer.from(files.get(path) ?? []).toString('utf8');
+    for (const [, given] of path.endsWith('.css') ? [] : text.matchAll(GLOBS))
+      for (const pattern of written(given!, STRINGS))
+        if (pattern.startsWith('$media/')) globs.add(pattern.slice('$media/'.length));
+    for (const link of path.endsWith('.css') ? written(text, URLS) : []) {
+      // The browser asks without the fragment (`#iefix`); the server serves whatever the query.
+      const url = link.replace(/[?#].*$/, '');
+      // As written too: the build looks a stylesheet's media up by its name literally.
+      for (const name of new Set([url, decodedPath(url)])) {
+        const at = resolvePath(path, name);
+        if (at) (at.endsWith('.css') && files.has(at) ? next : keys).add(at);
       }
-    const specifiers = [...text.matchAll(IMPORTS)].map((m) => m[1] ?? m[2] ?? m[3]);
-    if (path.endsWith('.css'))
-      for (const m of text.matchAll(URLS)) {
-        // The browser asks without the fragment (`#iefix`); the server serves whatever the query.
-        const url = (m[1] ?? m[2] ?? m[3]!).replace(/[?#].*$/, '');
-        // As written too: the build looks a stylesheet's media up by its name literally.
-        for (const name of new Set([url, decodedPath(url)])) {
-          const at = resolvePath(path, name);
-          if (at && at.endsWith('.css') && files.has(at)) queue.push(at);
-          else if (at) used.add(at);
-        }
-      }
-    for (const specifier of specifiers) {
-      if (!specifier) continue;
-      if (specifier.startsWith('$media/')) used.add(`media/${specifier.slice('$media/'.length)}`);
+    }
+    for (const specifier of written(text, IMPORTS))
+      if (specifier.startsWith('$media/')) keys.add(`media/${specifier.slice('$media/'.length)}`);
       else if (specifier.startsWith('.')) {
         const at = resolvePath(path, specifier);
-        if (at && files.has(at)) queue.push(at);
-      } else used.add(`${PACKAGE}${packageName(specifier)}`);
-    }
+        if (at && files.has(at)) next.add(at);
+      } else keys.add(`${PACKAGE}${packageName(specifier)}`);
+    for (const file of next) paths.add(file);
   }
-  return (key) => used.has(key) || globs.some((matches) => matches(key));
+  return found;
 }
+
+/** What `pattern` finds in a text, each once. */
+const written = (text: string, pattern: RegExp) =>
+  new Set(Array.from(text.matchAll(pattern), (m) => m[1] ?? m[2] ?? m[3] ?? ''));

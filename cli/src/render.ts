@@ -10,6 +10,8 @@ import { dirname, join } from 'node:path';
 import { CliError } from './out.ts';
 
 type Browser = import('playwright-core').Browser;
+type BrowserType = import('playwright-core').BrowserType;
+type LaunchOptions = import('playwright-core').LaunchOptions;
 type Page = import('playwright-core').Page;
 
 interface TobosApi {
@@ -18,6 +20,37 @@ interface TobosApi {
   /** Whether the frame was fully drawn in time: one taken anyway is said to be late. */
   goto(hash: string): Promise<boolean>;
   sample(hash: string, progress: number): Promise<boolean>;
+}
+
+/** Whether Chromium's sandbox works here, once the first start has said so. */
+let sandbox: boolean | undefined;
+
+/**
+ * Chromium in its own sandbox, as someone else may have written the deck. Where it can't have one
+ * (a container, root, a harness's sandbox), without: settled by the first start, before the
+ * deck loads, so no deck can bring it about by crashing its browser.
+ */
+async function start(chromium: BrowserType, options: LaunchOptions): Promise<Browser> {
+  if (sandbox !== false) {
+    let browser: Browser | undefined;
+    try {
+      browser = await chromium.launch({ ...options, chromiumSandbox: true });
+      // macOS refuses one inside another: Chromium starts there, and each of its pages dies.
+      await (await browser.newPage()).close();
+      sandbox = true;
+      return browser;
+    } catch (error) {
+      await browser?.close().catch(() => {});
+      // What Chromium itself wrote: a browser that is missing or broken stays that error.
+      if (sandbox || !/\[err\].*(sandbox|namespace)|Target crashed/i.test((error as Error).message))
+        throw error;
+    }
+  }
+  const browser = await chromium.launch(options);
+  if (sandbox === undefined)
+    process.stderr.write("Chromium's sandbox can't start here: rendering without it.\n");
+  sandbox = false;
+  return browser;
 }
 
 async function launch(): Promise<Browser> {
@@ -37,20 +70,20 @@ async function launch(): Promise<Browser> {
   // A browser named in TOBOS_BROWSER is the one to use: no other in its place.
   const executablePath = process.env.TOBOS_BROWSER;
   if (executablePath) {
-    const named = await firstToLaunch([() => playwright.chromium.launch({ env, executablePath })]);
+    const named = await firstToLaunch([() => start(playwright.chromium, { env, executablePath })]);
     if ('browser' in named) return named.browser;
     throw new CliError(`TOBOS_BROWSER (${executablePath}) didn't start: ${named.error}`);
   }
   const found = await firstToLaunch([
-    () => playwright.chromium.launch({ env }),
-    () => playwright.chromium.launch({ env, channel: 'chrome' }),
-    () => playwright.chromium.launch({ env, channel: 'msedge' }),
+    () => start(playwright.chromium, { env }),
+    () => start(playwright.chromium, { env, channel: 'chrome' }),
+    () => start(playwright.chromium, { env, channel: 'msedge' }),
   ]);
   if ('browser' in found) return found.browser;
 
   // None on this machine: fetch the one this playwright-core was built for, once.
   await installChromium();
-  const installed = await firstToLaunch([() => playwright.chromium.launch({ env })]);
+  const installed = await firstToLaunch([() => start(playwright.chromium, { env })]);
   if ('browser' in installed) return installed.browser;
   throw new CliError(
     `Chromium is installed but didn't start: ${installed.error}\n` +

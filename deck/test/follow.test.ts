@@ -235,17 +235,104 @@ describe('the scenes a theme’s change reaches', () => {
   );
 
   it('are those that reach a changed file, by import or media', () => {
-    expect(scenesReaching(files, ['master/layouts/Title.svelte'])).toEqual(['title']);
-    expect(scenesReaching(files, ['media/master/mark.svg'])).toEqual(['title']);
-    expect(scenesReaching(files, ['master/GUIDE.md'])).toEqual([]);
+    expect(scenesReaching(files)(['master/layouts/Title.svelte'])).toEqual(['title']);
+    expect(scenesReaching(files)(['media/master/mark.svg'])).toEqual(['title']);
+    expect(scenesReaching(files)(['master/GUIDE.md'])).toEqual([]);
   });
 
   it('are every scene when tokens.css, or what it imports or links, changes', () => {
-    expect(scenesReaching(files, ['master/tokens.css']).sort()).toEqual(['chart', 'title']);
-    expect(scenesReaching(files, ['master/base.css']).sort()).toEqual(['chart', 'title']);
-    expect(scenesReaching(files, ['media/master/fonts/a.woff2']).sort()).toEqual([
+    expect(scenesReaching(files)(['master/tokens.css']).sort()).toEqual(['chart', 'title']);
+    expect(scenesReaching(files)(['master/base.css']).sort()).toEqual(['chart', 'title']);
+    expect(scenesReaching(files)(['media/master/fonts/a.woff2']).sort()).toEqual([
       'chart',
       'title',
     ]);
+  });
+
+  it('are found through files that import each other, and by a glob', () => {
+    const circle = new Map(
+      Object.entries({
+        'scenes/a.svelte': `import '../lib/one.ts';`,
+        'scenes/b.svelte': `import '../lib/two.ts';`,
+        'scenes/c.svelte': `import.meta.glob('$media/master/*.svg');`,
+        'lib/one.ts': `import './two.ts';`,
+        'lib/two.ts': `import './one.ts';\nimport '../master/deep.ts';`,
+        'master/deep.ts': '',
+      }).map(([p, t]) => [p, text(t)]),
+    );
+    expect(scenesReaching(circle)(['master/deep.ts'])).toEqual(['a', 'b']);
+    expect(scenesReaching(circle)(['media/master/x.svg'])).toEqual(['c']);
+    expect(scenesReaching(circle)(['scenes/c.svelte'])).toEqual(['c']);
+  });
+});
+
+// The server reads a deck's files on the thread that answers everybody.
+describe('a file that would take long to read', () => {
+  it('is read once, whatever it leaves open', () => {
+    const open = new Map([
+      ['scenes/a.svelte', text('import.meta.glob(['.repeat(8000))],
+      ['master/tokens.css', text('url('.repeat(12_000))],
+    ]);
+    // A few milliseconds; read again from each, seconds.
+    const start = performance.now();
+    usedFromScenes(open);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('is read once for all the scenes that import it', () => {
+    let read = 0;
+    const files = new (class extends Map<string, Uint8Array> {
+      override get(path: string) {
+        if (path === 'master/shared.js') read++;
+        return super.get(path);
+      }
+    })([['master/shared.js', text("import './x.js';")]]);
+    for (let i = 0; i < 100; i++)
+      files.set(`scenes/s${i}.svelte`, text("import '../master/shared.js'"));
+    expect(scenesReaching(files)(['master/shared.js'])).toHaveLength(100);
+    expect(read).toBe(1);
+  });
+
+  it('matches its globs with only so many names, then says it may use any', () => {
+    const using = (globs: string[]) =>
+      new Map([['scenes/a.svelte', text(`import.meta.glob(${JSON.stringify(globs)})`)]]);
+    const media = Array.from({ length: 500 }, (_, i) => `media/m${i}.png`);
+    const many = using(Array.from({ length: 10_000 }, (_, i) => `$media/x${i}/*.png`));
+    const used = usedFromScenes(many);
+    expect(used(media[0]!)).toBe(false);
+    expect(media.map(used).at(-1)).toBe(true);
+    expect(used('master/other.js')).toBe(false);
+    // The versions of a theme together, not each.
+    const reaching = scenesReaching(many);
+    expect(reaching([media[0]!])).toEqual([]);
+    expect(media.map((name) => reaching([name])).at(-1)).toEqual(['a']);
+    // A glob that takes longer to read than any name to match.
+    const long = using([`$media/**/${'a/'.repeat(3_000_000)}x.png`]);
+    expect(usedFromScenes(long)(media[0]!)).toBe(true);
+    expect(scenesReaching(long)([media[0]!])).toEqual(['a']);
+  });
+
+  it('has its globs matched with media only, and none read in a stylesheet', () => {
+    const globs = `import.meta.glob(${JSON.stringify(Array.from({ length: 15_000 }, (_, i) => `$media/x${i}/*.png`))})`;
+    const used = usedFromScenes(new Map([['scenes/a.svelte', text(globs)]]));
+    // A few milliseconds; with each glob, two seconds.
+    const start = performance.now();
+    for (let i = 0; i < 10_000; i++) used(`master/m${i}.ts`);
+    expect(performance.now() - start).toBeLessThan(400);
+    // Its own length counts, though no name starts as it does: a quarter of a second, not seven.
+    const long = Array.from({ length: 50 }, (_, i) => `$media/${'a'.repeat(100_000)}α${i}*`);
+    const spent = usedFromScenes(
+      new Map([['scenes/a.svelte', text(`import.meta.glob(${JSON.stringify(long)})`)]]),
+    );
+    const again = performance.now();
+    for (let i = 0; i < 500; i++) spent(`media/m${i}.png`);
+    expect(performance.now() - again).toBeLessThan(3000);
+    const comment = usedFromScenes(new Map([['master/tokens.css', text(`/* ${globs} */`)]]));
+    expect(comment('media/x1/a.png')).toBe(false);
+  });
+
+  it('is read whatever the length of a template string in it', () => {
+    const long = `import.meta.glob(\`$media/${'a'.repeat(10_000_000)}\`)`;
+    expect(usedFromScenes(new Map([['scenes/a.svelte', text(long)]]))('master/a.js')).toBe(false);
   });
 });

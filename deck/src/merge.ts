@@ -13,14 +13,41 @@ interface Hunk {
 /** The most cells the table of a side's changes may have: past it, a merge is a conflict. */
 const MOST = 4_000_000;
 
+/**
+ * What merges made together may still take, in cells, both sides of each, and a character of the
+ * texts as CHARACTER of them; none left, a conflict.
+ */
+export interface MergeBudget {
+  cells: number;
+}
+
+const CHARACTER = 4;
+
 /** `ours` and `theirs`, both made from `base`, as one text; undefined for a conflict. */
-export function mergeText(base: string, ours: string, theirs: string): string | undefined {
+export function mergeText(
+  base: string,
+  ours: string,
+  theirs: string,
+  budget: MergeBudget = { cells: Infinity },
+): string | undefined {
   if (ours === theirs || theirs === base) return ours;
   if (ours === base) return theirs;
+  const characters = (base.length + ours.length + theirs.length) * CHARACTER;
+  if (characters > budget.cells) return undefined;
+  budget.cells -= characters;
   const [b, o, t] = [base, ours, theirs].map(split) as [string[], string[], string[]];
+  // Each line by a number: two long lines that start alike are compared once, not in every cell.
+  const numbers = new Map<string, number>();
+  const numbered = (lines: string[]) =>
+    lines.map((line) => {
+      const number = numbers.get(line) ?? numbers.size;
+      numbers.set(line, number);
+      return number;
+    });
+  const [bn, on, tn] = [b, o, t].map(numbered) as [number[], number[], number[]];
   let changes: [Hunk[], Hunk[]];
   try {
-    changes = [hunksOf(b, o), hunksOf(b, t)];
+    changes = [hunksOf(bn, on, o, budget), hunksOf(bn, tn, t, budget)];
   } catch (error) {
     if (error instanceof TooLarge) return undefined;
     throw error;
@@ -41,7 +68,7 @@ export function mergeText(base: string, ours: string, theirs: string): string | 
     }
     const from = group[0]!.from;
     const sides = new Set(group.map((h) => h.side));
-    let lines: string[];
+    let lines: string;
     if (sides.size === 1) lines = applied(b, group, from, to);
     else {
       const mine = applied(
@@ -56,13 +83,13 @@ export function mergeText(base: string, ours: string, theirs: string): string | 
         from,
         to,
       );
-      if (mine.join('') !== yours.join('')) return undefined;
+      if (mine !== yours) return undefined;
       lines = mine;
     }
-    merged.push(...b.slice(at, from), ...lines);
+    merged.push(b.slice(at, from).join(''), lines);
     at = to;
   }
-  merged.push(...b.slice(at));
+  merged.push(b.slice(at).join(''));
   return merged.join('');
 }
 
@@ -73,15 +100,14 @@ function overlaps(hunk: Hunk, from: number, to: number): boolean {
   );
 }
 
-function applied(base: string[], hunks: Hunk[], from: number, to: number): string[] {
+function applied(base: string[], hunks: Hunk[], from: number, to: number): string {
   const out: string[] = [];
   let at = from;
   for (const hunk of hunks) {
-    out.push(...base.slice(at, hunk.from), ...hunk.lines);
+    out.push(base.slice(at, hunk.from).join(''), hunk.lines.join(''));
     at = hunk.to;
   }
-  out.push(...base.slice(at, to));
-  return out;
+  return out.join('') + base.slice(at, to).join('');
 }
 
 /** A text's lines, each with its end, the last without one if the text has none. */
@@ -89,8 +115,11 @@ function split(text: string): string[] {
   return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
 }
 
-/** What changed from `all` to `other`: the lines both keep at the start and the end set aside. */
-function hunksOf(all: string[], other: string[]): Hunk[] {
+/**
+ * What changed from `all` to `other`, whose text is `lines`: the lines both keep at the start and
+ * the end set aside.
+ */
+function hunksOf(all: number[], other: number[], lines: string[], budget: MergeBudget): Hunk[] {
   let start = 0;
   while (start < all.length && start < other.length && all[start] === other[start]) start++;
   let end = 0;
@@ -102,14 +131,20 @@ function hunksOf(all: string[], other: string[]): Hunk[] {
     end++;
   const a = all.slice(start, all.length - end);
   const b = other.slice(start, other.length - end);
-  if ((a.length + 1) * (b.length + 1) > MOST) throw new TooLarge();
-  return middleHunks(a, b).map((h) => ({ ...h, from: h.from + start, to: h.to + start }));
+  const cells = (a.length + 1) * (b.length + 1);
+  if (cells > Math.min(MOST, budget.cells)) throw new TooLarge();
+  budget.cells -= cells;
+  return middleHunks(a, b, lines.slice(start)).map((h) => ({
+    ...h,
+    from: h.from + start,
+    to: h.to + start,
+  }));
 }
 
 class TooLarge extends Error {}
 
-/** What changed from `a` to `b`, by their longest common subsequence. */
-function middleHunks(a: string[], b: string[]): Hunk[] {
+/** What changed from `a` to `b`, whose text is `lines`, by their longest common subsequence. */
+function middleHunks(a: number[], b: number[], lines: string[]): Hunk[] {
   const width = b.length + 1;
   const tail = new Int32Array((a.length + 1) * width);
   for (let i = a.length - 1; i >= 0; i--)
@@ -135,7 +170,7 @@ function middleHunks(a: string[], b: string[]): Hunk[] {
       (i === a.length || tail[i * width + j + 1]! >= tail[(i + 1) * width + j]!)
     ) {
       open ??= { from: i, to: i, lines: [] };
-      open.lines.push(b[j++]!);
+      open.lines.push(lines[j++]!);
     } else {
       open ??= { from: i, to: i, lines: [] };
       open.to = ++i;

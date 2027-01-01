@@ -274,3 +274,73 @@ describe('scenePlays', () => {
     ]);
   });
 });
+
+describe('a deck whose patterns take too long to match', () => {
+  const entry = { hash: 'a'.repeat(64), size: 1000, type: 'video/mp4' };
+  const deckOf = (names: number, patterns: number, name: string, pattern: string): Manifest => ({
+    ...manifest,
+    format: 2,
+    media: Object.fromEntries(
+      Array.from({ length: names }, (_, i) => [`${name}${i}.mp4`, entry] as const),
+    ),
+    uses: {
+      modules: {
+        '@deck/scenes/title.svelte': {
+          media: [`${name}0.mp4`],
+          patterns: Array.from({ length: patterns }, (_, i) => `${pattern}${i}*.mp4`),
+        },
+      },
+      styles: [],
+    },
+  });
+
+  it('has only what it names loaded, and all of it checked and kept', () => {
+    const absurd = deckOf(60, 60, 'a/'.repeat(490), `**/${'a/'.repeat(480)}`);
+    for (const { media } of [sharedManifest(absurd), { media: mediaInUse(absurd) }]) {
+      expect(media).toHaveProperty([`${'a/'.repeat(490)}0.mp4`]);
+      expect(Object.keys(media).length).toBeLessThan(60);
+    }
+    expect(Object.keys(mediaInUse(absurd, true))).toHaveLength(60);
+  });
+
+  it('has its patterns read once, however many scenes a page asks about', () => {
+    let read = 0;
+    const deck = deckOf(3, 0, 'clip', '');
+    deck.uses.modules['@deck/scenes/title.svelte'] = {
+      get patterns() {
+        read++;
+        return ['*.mp4'];
+      },
+    };
+    for (let i = 0; i < 100; i++)
+      expect(scenePlays(deck, { module: '@deck/scenes/title.svelte' })).toEqual(['video']);
+    // For what plays a video, and what plays a sound.
+    expect(read).toBe(2);
+  });
+
+  // 60 characters a name, each pattern with ten files of its own.
+  it.each([
+    ['a folder for each', 'charts/chapter-#/quarterly-revenue-by-region-frame-', (p: string) => p],
+    ['one folder', 'charts/quarterly-revenue-by-region-of-chapter-#-frame-', (p: string) => p],
+    [
+      'any folder',
+      'charts/quarterly/revenue-by-region-of-chapter-#-frame-',
+      (p: string) => p.replace('charts/quarterly', '**'),
+    ],
+    [
+      'a part of a name',
+      'charts/quarterly-revenue-by-region-of-chapter-#-frame-',
+      (p: string) => p.replace('quarterly-revenue-by-region', '*'),
+    ],
+  ])('is none that people make: 2,000 files by 200 patterns, %s', (_, name, patternOf) => {
+    const large = deckOf(0, 0, '', '');
+    const at = (i: number) => name.replace('#', String(i % 200).padStart(3, '0'));
+    large.media = Object.fromEntries(
+      Array.from({ length: 2000 }, (_, i) => [`${at(i)}${i}.mp4`, entry]),
+    );
+    large.uses.modules['@deck/scenes/title.svelte'] = {
+      patterns: Array.from({ length: 200 }, (_, i) => patternOf(`${at(i)}*.mp4`)),
+    };
+    expect(Object.keys(sharedManifest(large).media)).toHaveLength(2000);
+  });
+});

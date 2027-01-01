@@ -13,7 +13,7 @@ import {
   type Outline,
   type Problem,
 } from '../src/index.ts';
-import { globMatcher, mediaMatcher } from '../src/media-pattern.ts';
+import { globMatcher, matcherOf, mediaMatcher } from '../src/media-pattern.ts';
 import { directoryTree } from '../src/node.ts';
 
 const sampleDir = directoryTree(fileURLToPath(new URL('../fixtures/sample', import.meta.url)));
@@ -1345,10 +1345,63 @@ describe('media globs', () => {
     expect(globMatcher('**')('cow/ear.png')).toBe(true);
     expect(globMatcher('a/**/b/c')('a/b/b/c')).toBe(true);
     expect(globMatcher('*.png')('cow/ear.png')).toBe(false);
+    expect(matcherOf(['a', 'a/b', 'ab', 'b/a'])('a/**')).toEqual(['a', 'a/b']);
     // The deck writes both sides: a regex would backtrack here for minutes.
     const deep = ('b/'.repeat(100) + 'a/').repeat(19) + 'x.png';
     expect(globMatcher('**/a/'.repeat(20) + '**/x.png')(deep)).toBe(false);
     expect(globMatcher('**/a/'.repeat(19) + '**/x.png')(deep)).toBe(true);
+  });
+
+  it('are matched until what they read is too much, which a large deck never comes to', () => {
+    const many = (count: number, of: (i: number) => string) =>
+      Array.from({ length: count }, (_, i) => of(i));
+    const all = (names: string[], patterns: string[]) => {
+      const matching = matcherOf(names);
+      return patterns.every((pattern) => matching(pattern));
+    };
+    // Folders between two `**`, tried at each of a name's: 3.6 seconds.
+    const deep = many(50, (i) => `${'a'.repeat(19)}/`.repeat(48) + `x${i}`);
+    expect(
+      all(
+        deep,
+        many(986, (i) => `**/${'a*a/'.repeat(24)}y${i}/**`),
+      ),
+    ).toBe(false);
+    // Names and patterns that end alike for 950 letters: 0.3 seconds, letter by letter 1.8.
+    const alike = 'a'.repeat(950);
+    const ends = many(500, (i) => `${1000 + i}${alike}X0000`);
+    const start = performance.now();
+    expect(
+      all(
+        ends,
+        many(3000, (i) => `*${alike}Y${i}`),
+      ),
+    ).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1400);
+    // Large decks: 2,000 pictures whose names begin alike, in 50 chapters, and a glob for each of
+    // 10 variants in each.
+    const review = 'presentations/2026-annual-review';
+    const variant = (i: number) =>
+      `chapter-${1000 + (i % 50)}/quarterly-revenue-breakdown/variant-${Math.floor(i / 50) % 10}`;
+    const pictures = many(2000, (i) => `${review}/${variant(i)}-frame-${i}.png`);
+    for (const from of [review, 'presentations/**'])
+      expect(
+        all(
+          pictures,
+          many(500, (i) => `${from}/${variant(i)}-*.png`),
+        ),
+      ).toBe(true);
+    // In one folder, each glob with a part between two `*`.
+    const flat = many(
+      2000,
+      (i) => `charts/quarterly-revenue-of-chapter-${1000 + (i % 200)}-${i}.mp4`,
+    );
+    expect(
+      all(
+        flat,
+        many(200, (i) => `charts/*-of-chapter-${1000 + i}-*.mp4`),
+      ),
+    ).toBe(true);
   });
 
   it("of format 1, media()'s, match * as anything and the rest literally, without backtracking", () => {
