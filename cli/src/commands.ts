@@ -76,7 +76,7 @@ interface DeckInfo {
   driveId?: string;
   /** Made by `new --theme-from`: the deck that follows the new theme now. */
   followed?: string;
-  /** What the person marked on its slides for their AI, still open. */
+  /** Open comments from the deck’s editors. */
   commentCount?: number;
 }
 
@@ -554,7 +554,7 @@ export async function mkdir(out: Output, args: Args) {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** The comments a deck has, for its AI to read. */
 const saidComments = (n: number) =>
-  `${n === 1 ? 'A comment' : `${n} comments`} the person made on its slides: \`tobos comments\` reads them.`;
+  `${n === 1 ? 'A comment' : `${n} comments`} from the deck’s editors: \`tobos comments\` reads them.`;
 
 /**
  * `tobos pull`: the working copy into step with the deck's latest version, merging what both
@@ -1382,7 +1382,7 @@ function saidComment(c: CommentAnswer, picture?: { path: string; slide: string }
         ? 'the whole slide'
         : `an area of ${Math.round(c.box.w)}×${Math.round(c.box.h)} at ${Math.round(c.box.x)},${Math.round(c.box.y)}`;
   const lines = [
-    `${c.n} · ${where}, ${what}${c.kind === 'point' ? ` at ${Math.round(c.box.x)},${Math.round(c.box.y)}` : ''}`,
+    `${c.n} · From: ${c.by ?? 'Unknown author'} · ${where}, ${what}${c.kind === 'point' ? ` at ${Math.round(c.box.x)},${Math.round(c.box.y)}` : ''}`,
     ...c.text.split('\n').map((line) => `    ${line}`),
   ];
   if (c.inside.length) lines.push(`  ${c.kind === 'point' ? 'On' : 'Inside'}: ${quoted(c.inside)}`);
@@ -1400,7 +1400,7 @@ function saidComment(c: CommentAnswer, picture?: { path: string; slide: string }
 }
 
 /**
- * `tobos comments`: what the person marked on the deck's slides, all or those numbered, with
+ * `tobos comments`: what editors marked on the deck's slides, all or those numbered, with
  * pictures. `tobos comments delete <n…>`: those numbered deleted, as on the deck's page.
  */
 export async function comments(out: Output, args: Args) {
@@ -1487,16 +1487,16 @@ export async function comments(out: Output, args: Args) {
     if (!list.length)
       return [
         missing,
-        `No comments on ${answer.title}. The person makes them on its page, ${answer.url}, with C.`,
+        `No comments on ${answer.title}. Editors can add them on its page, ${answer.url}, with C.`,
       ]
         .filter(Boolean)
         .join('\n');
-    const head = `${list.length === 1 ? 'A comment' : `${list.length} comments`} the person marked on ${answer.title} (version ${answer.rev?.slice(0, 7) ?? 'none'} now):`;
+    const head = `${list.length === 1 ? 'A comment' : `${list.length} comments`} from deck editors on ${answer.title} (version ${answer.rev?.slice(0, 7) ?? 'none'} now):`;
     return [
       missing,
       head,
       ...list.map((c) => saidComment(c, pictures.get(c.n))),
-      'Coordinates are the stage’s, 1920×1080. In each picture the orange mark is theirs. If you carry one out, delete it afterwards: `tobos comments delete <n…>`.',
+      'Coordinates are the stage’s, 1920×1080. The orange marks show where they commented. Follow the user’s instructions when deciding how to address comments. If you carry one out, delete it afterwards: `tobos comments delete <n…>`.',
       errors.length ? `The deck threw while drawing: ${errors[0]}` : '',
     ]
       .filter(Boolean)
