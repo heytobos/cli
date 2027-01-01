@@ -31,8 +31,11 @@ first chapter, \`chapter add\`, takes every scene, and \`chapter remove --all\` 
 out. \`tobos pull\` says what changed in it on the deck's page since. Exit code 4 means it changed
 meanwhile: \`tobos outline\`, then again.
 
-\`.tobos/\` holds this file, THEMES.md, and the version the copy is of: leave it be. A push leaves out what
-is in \`.tobos/\`, \`.git/\`, \`sources/\` and \`node_modules/\` at the copy's top.
+\`.tobos/\` holds this file, THEMES.md, and the version the copy is of: leave it be. At its top, a copy
+holds the deck's folders and only these files: \`deck.json\`, \`media.json\`, \`theme.json\` and
+\`*.md\`; put any other in a folder. Pull and push also leave out dotfiles, what tools load by its
+name (\`package.json\`, \`*.config.*\`), \`node_modules/\`, and \`sources/\` at the top. They name what
+they leave out.
 
 ${verbsAppendix('cli')}
 

@@ -32,18 +32,28 @@ export interface Output {
   result(value: Record<string, unknown>, human: () => string | void): void;
 }
 
+/** Show terminal controls as text while keeping the CLI's line breaks and tabs. */
+export function terminalText(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .replace(
+      /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,
+      (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
+}
+
 export function createOutput(json: boolean): Output {
   return {
     json,
     note(message, always = false) {
-      if (!json || always) process.stderr.write(`${message}\n`);
+      if (!json || always) process.stderr.write(`${terminalText(message)}\n`);
     },
     result(value, human) {
       // An agent reads only stdout in --json mode, so a newer CLI is news in the result itself.
       if (json) process.stdout.write(`${JSON.stringify(update ? { ...value, update } : value)}\n`);
       else {
         const text = human();
-        if (text) process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
+        if (text) process.stdout.write(terminalText(text.endsWith('\n') ? text : `${text}\n`));
       }
     },
   };

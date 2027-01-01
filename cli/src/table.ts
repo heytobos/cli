@@ -64,7 +64,6 @@ export const TABLE: Record<string, { run: Handler; options?: ParseArgsConfig['op
   check: {
     run: commands.check,
     options: {
-      types: { type: 'boolean' },
       follow: { type: 'string' },
       version: { type: 'string' },
     },

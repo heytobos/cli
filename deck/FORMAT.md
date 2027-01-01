@@ -192,7 +192,7 @@ Data that needs computing (model outputs, statistics, cut-outs) is computed befo
 import tokens from '../data/tokens.json';
 ```
 
-Keep those scripts in `scripts/`, so the next person can rerun them. `scripts/` may have its own `package.json` (or `requirements.txt`, anything): Tobos never installs or runs it, and nothing in it is compiled into the deck. Originals the scripts read (a 4000-pixel scan, a raw dataset) go in `sources/`, which is never part of the deck; the scripts write stage-sized results into `media/` and `data/`. For example, `scripts/cut.mjs` reads `sources/proposal.png`, writes the cut-outs to `media/proposal/`, and their boxes to `data/proposal.json`.
+Keep those scripts in `scripts/`, so the next person can rerun them. If they need npm packages, list them in `scripts/packages.json`, written as a `package.json` is: a copy of the deck on a computer holds no file named `package.json`, which tools there run by its name. Whoever reruns the scripts there does so with `cp packages.json package.json && npm install --ignore-scripts` in `scripts/` first, so nothing runs that the list doesn't show; `npm rebuild <package>` then builds a package they trust that needs it. Any other list, such as `requirements.txt`, keeps its name. Tobos never installs or runs what is in `scripts/`, and compiles none of it into the deck. Originals the scripts read (a 4000-pixel scan, a raw dataset) go in `sources/`, which is never part of the deck; the scripts write stage-sized results into `media/` and `data/`. For example, `scripts/cut.mjs` reads `sources/proposal.png`, writes the cut-outs to `media/proposal/`, and their boxes to `data/proposal.json`.
 
 ## Media
 

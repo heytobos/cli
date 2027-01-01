@@ -1,5 +1,5 @@
 import { masterDependencies } from './build.ts';
-import { parseMediaJson } from './deck-json.ts';
+import { parseDeckJson, parseMediaJson } from './deck-json.ts';
 import { readText } from './tree.ts';
 import type { DeckTree, MediaJson } from './types.ts';
 
@@ -10,12 +10,18 @@ export interface Master {
   dependencies: Record<string, string>;
 }
 
-export async function masterOf(tree: DeckTree): Promise<Master> {
+/** `imported` finds the packages it imports, by compiling it: asked only of a deck that lists any. */
+export async function masterOf(
+  tree: DeckTree,
+  imported: (tree: DeckTree) => Promise<Record<string, string>> = masterDependencies,
+): Promise<Master> {
   const files: Record<string, Uint8Array> = {};
   for (const path of tree.files()) if (path.startsWith('master/')) files[path] = tree.read(path)!;
   const { media: all } = parseMediaJson(readText(tree, 'media.json'));
   const media = Object.fromEntries(
     Object.entries(all).filter(([name]) => name.startsWith('master/')),
   );
-  return { files, media, dependencies: await masterDependencies(tree) };
+  const listed = parseDeckJson(readText(tree, 'deck.json')).deck?.dependencies ?? {};
+  const dependencies = Object.keys(listed).length > 0 ? await imported(tree) : {};
+  return { files, media, dependencies };
 }

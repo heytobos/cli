@@ -97,11 +97,27 @@ describe('tobos', () => {
     });
   });
 
+  it('prints terminal controls as text in errors and preserves JSON data', () => {
+    const name = `unknown${String.fromCharCode(127)}`;
+    const human = run([name]);
+    expect(human.status).toBe(1);
+    expect(human.stderr).toContain('unknown\\u007f');
+    expect(JSON.parse(run([name, '--json']).stdout).error).toContain(name);
+  });
+
   it('rejects unknown commands and options', () => {
     expect(run(['frobnicate']).status).toBe(1);
     const bad = run(['push', '--frobnicate', '--json']);
     expect(bad.status).toBe(1);
     expect(JSON.parse(bad.stdout).error).toContain('tobos help');
+  });
+
+  it('points callers of the removed type check to the server check', () => {
+    const result = run(['check', '--types']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toBe(
+      'tobos: `tobos check --types` has been removed. Run `tobos check`.\n',
+    );
   });
 
   it('prints the deck’s page at once, its share link waited for a moment at most, from a server that never answers', async () => {

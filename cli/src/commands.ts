@@ -10,8 +10,10 @@ import {
   baseOfClone,
   changesOf,
   copyFiles,
+  fitsFolder,
   findCopy,
   parseId,
+  pulledBefore,
   pullInto,
   requireCopy,
   writeBase,
@@ -581,10 +583,12 @@ export async function pull(out: Output, args: Args) {
   const found = findCopy();
   if (!found) throw new CliError('Not in a deck. `tobos pull <id>` makes a copy of one.');
   const base = found.base ?? (await baseOfClone(found.root));
+  sayPulledBefore(out, { root: found.root, base });
   const pulled = await pullInto(found.root, base.deck, base.server, base, {
     note,
     clone: !found.base,
   });
+  sayNotPulled(out, pulled.leftOut);
   await writeFormatGuide(found.root, base.server);
   const { page, commentCount } = await pageChanges(out, found.root, base, pulled.rev);
   out.result({ id: base.deck, ...pulled, page, ...(commentCount ? { commentCount } : {}) }, () =>
@@ -676,10 +680,60 @@ const saidPage = (changes: PageChange[]) =>
         .join('\n')
     : '';
 
+/** Which files, why, and what to do. Said with --json too; the first ten, as there may be thousands. */
+function sayLeftOut(out: Output, where: string, paths: string[], how = '') {
+  const say = (list: string[], why: string) => {
+    const more = list.length > 10 ? ` and ${list.length - 10} more` : '';
+    if (list.length)
+      out.note(`Left out of ${where}: ${JSON.stringify(list.slice(0, 10))}${more}. ${why}`, true);
+  };
+  const dotted = (path: string) => /(?:^|\/)\./.test(path);
+  say(
+    paths.filter(dotted),
+    'Tools follow a file whose name starts with a dot, so none travels with a deck: your own stay as they are, on this computer.',
+  );
+  say(
+    paths.filter(fitsFolder),
+    `At a deck's top, a tool may load a file by its name: to share it, move it into a folder, such as data/ or notes/, and change what imports it.${how}`,
+  );
+  say(
+    paths.filter((path) => !dotted(path) && !fitsFolder(path)),
+    `A tool may load or run a file of such a name in any folder: to share it, rename it, as chart.config.ts to chart-config.ts or package.json to packages.json, and change what imports it.${how}`,
+  );
+}
+
+const sayNotPulled = (out: Output, paths: string[]) =>
+  sayLeftOut(
+    out,
+    'this copy, still in the deck',
+    paths,
+    ' Until then this copy can’t change it; an AI in a chat connected to Tobos can.',
+  );
+
+/** Said before the copy's base is written anew, which then forgets where these came from. */
+function sayPulledBefore(out: Output, copy: Copy) {
+  const paths = pulledBefore(copy);
+  if (paths.length)
+    out.note(
+      `These came with the deck: ${JSON.stringify(paths.slice(0, 10))}${paths.length > 10 ? ` and ${paths.length - 10} more` : ''}. An older CLI pulled them, and tools may follow or run them: keep only what you trust.`,
+      true,
+    );
+}
+
+/** The copy's changes, with what a push leaves out said. */
+function changesSaid(out: Output, copy: Copy) {
+  const skipped: string[] = [];
+  const changes = changesOf(copy, (path) => skipped.push(path));
+  sayLeftOut(out, 'this push', skipped);
+  sayPulledBefore(out, copy);
+  return changes;
+}
+
 async function pullCopy(out: Output, info: DeckInfo, dir: string) {
   const { server } = settings();
   out.note(`pulling ${info.title} into ${dir}`);
-  await pullInto(dir, info.id, server, undefined, { note: (m) => out.note(m) });
+  const { leftOut } = await pullInto(dir, info.id, server, undefined, { note: (m) => out.note(m) });
+  sayNotPulled(out, leftOut);
   if (info.outline) keepOutlineVersion(dir, info.outline.version);
   await writeFormatGuide(dir, server);
 }
@@ -752,7 +806,7 @@ export async function check(out: Output, args: Args) {
   const started = performance.now();
   const follow = followAsked(args);
   // Unchanged, there is nothing to ask: the version pulled passed the check when it landed.
-  const unchanged = changesOf(copy).length === 0 && !follow;
+  const unchanged = changesSaid(out, copy).length === 0 && !follow;
   const written: { problems: unknown[]; refused?: boolean; rev?: string; followed?: Followed } =
     unchanged
       ? { problems: [] }
@@ -770,11 +824,7 @@ export async function check(out: Output, args: Args) {
             };
           throw error;
         });
-  const problems = [...(written.problems as Problem[])];
-  if (args.values.types) {
-    const { checkTypes } = await import('./types.ts');
-    problems.push(...(await checkTypes(copy.root, (m) => out.note(m))));
-  }
+  const problems = written.problems as Problem[];
   const { errors, warnings } = problemSummary(problems);
   const ms = Math.round(performance.now() - started);
   const followed = written.followed;
@@ -815,7 +865,7 @@ async function pushCopy(
   message?: string,
   more: { publish?: string; follow?: FollowAsked } = {},
 ) {
-  const changes = changesOf(copy);
+  const changes = changesSaid(out, copy);
   if (changes.length === 0 && more.publish === undefined && more.follow === undefined)
     return { pushed: false as const, rev: copy.base.rev, uploaded: [], page: [] as PageChange[] };
   noteSizes(

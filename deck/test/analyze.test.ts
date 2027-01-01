@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeScript, analyzeSvelte } from '../src/analyze.ts';
+import { analyzeScript, analyzeSvelte, exportsBeats } from '../src/analyze.ts';
 
 /** analyze.ts on its own: what it reads from one file, without a deck, a master or a build. */
 const scene = (module: string, markup = '<Blank><p>hi</p></Blank>') =>
@@ -156,5 +156,13 @@ describe('imports and exports', () => {
       from: [['f', './f.ts', 'f']],
       all: ['./g.ts'],
     });
+  });
+
+  it('scans malformed Svelte linearly in exportsBeats', () => {
+    expect(exportsBeats('<script module>export const beats = [</script>')).toBe(true);
+    const start = performance.now();
+    expect(exportsBeats(`beats ${'<script module>export '.repeat(1200)}<`)).toBe(false);
+    expect(exportsBeats('<script '.repeat(8000))).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
   });
 });

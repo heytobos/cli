@@ -167,8 +167,8 @@ export const VERBS = {
         does: 'in a theme’s copy: its changes pushed, and that version (or its latest) published to the decks that follow it',
       },
       {
-        usage: 'tobos check [--types]',
-        does: 'the copy’s changes checked by the server, nothing saved; --types adds TypeScript’s view, here',
+        usage: 'tobos check',
+        does: 'the copy’s changes checked by the server, nothing saved',
       },
       {
         usage: 'tobos check --follow <theme> [--version <rev>]',
@@ -190,7 +190,7 @@ export const VERBS = {
     chat: 'A file is given as its text in full, a patch of part of it, a web address for a file in media/, or null to delete it. All or nothing: a call’s files, its `outline` changes, its `notes` and its `captions` all land, or none does.',
   },
   new: {
-    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos (their Personal until they choose another; looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The workspace’s default theme, unless `theme` names another; a workspace that asks which theme for each new deck (chosen by its admins in its Settings) refuses a deck without `theme`, so ask the person which. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it.',
+    does: 'Makes a deck in the workspace `workspace` names, else the one the person chose for new decks in Tobos, on Account (looking around in their drive doesn’t change it), in their My drive there, or in the shared drive `drive` names, with its first version, `rev`: one title scene, and the design of the theme it follows, its master, the master’s media and the packages it imports, at the theme’s newest published version. The workspace’s default theme, unless `theme` names another; a workspace that asks which theme for each new deck (chosen by its admins in its Settings) refuses a deck without `theme`, so ask the person which. Someone with more than one workspace who chose none is asked too: without `workspace` the deck is refused, naming theirs. With `themeFrom`, makes a theme instead: a copy of that deck’s design, scenes and outline, published once; the deck, if it is the person’s, then follows it. In a shared workspace everyone can use a theme and read its slides, so one made from a deck only the person reaches is refused there until `workspace` is given: ask the person which.',
     input: {
       properties: {
         title: { type: 'string', description: 'The title of the talk, or of the theme.' },
@@ -232,15 +232,15 @@ export const VERBS = {
       {
         usage:
           'tobos new "Title" [--theme <name>] [--workspace <name>] [--drive <name>] [--dir dir] [--no-pull]',
-        does: 'a deck that follows a theme (the workspace’s default unless --theme, which a workspace that asks which theme needs), in the workspace you chose for new decks unless --workspace, in your My drive there unless --drive names a shared drive; pulled into ./<id> or dir (--no-pull: only made)',
+        does: 'a deck that follows a theme (the workspace’s default unless --theme, which a workspace that asks which theme needs), in the workspace you chose for new decks unless --workspace (needed if you have several and chose none), in your My drive there unless --drive names a shared drive; pulled into ./<id> or dir (--no-pull: only made)',
       },
       {
         usage: 'tobos new "Title" --folder <id>',
         does: 'a deck in a folder shared with you at Can edit (its id from `tobos ls`): its owner keeps it',
       },
       {
-        usage: 'tobos new "Name" --theme-from <id>',
-        does: 'a theme made from a deck: its design, scenes and outline; the deck then follows it',
+        usage: 'tobos new "Name" --theme-from <id> [--workspace <name>]',
+        does: 'a theme made from a deck: its design, scenes and outline; the deck then follows it. In a shared workspace everyone in it reads its slides, so a deck only you reach needs --workspace',
       },
     ],
   },

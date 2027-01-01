@@ -94,6 +94,20 @@ export class BuildCache {
 
 const isNotAName = (segment: string) => segment === '' || segment === '.' || segment === '..';
 
+/** Static import and re-export specifiers of a JS module, ignoring comments and strings. */
+export function staticImports(code: string): string[] {
+  try {
+    const [found] = lexImports(code);
+    return found
+      .filter(
+        (entry) => (entry.type === 'static' || entry.type === 'reexport-star') && entry.specifier,
+      )
+      .map((entry) => entry.specifier!);
+  } catch {
+    return [];
+  }
+}
+
 /** Package specifiers the files import, by package, for the packages in `dependencies`. */
 function packageImports(
   compiled: Map<string, CompiledFile>,
@@ -222,25 +236,31 @@ const sourcesIn = (files: Iterable<string>, folders: string[]) =>
   );
 
 /** The deck's dependencies its master imports. Compiles the master; never runs it. */
-export async function masterDependencies(tree: DeckTree): Promise<Record<string, string>> {
-  return (await importsOf(tree, sourcesIn(tree.files(), ['master/']))).dependencies;
+export async function masterDependencies(
+  tree: DeckTree,
+  cache?: BuildCache,
+): Promise<Record<string, string>> {
+  return (await importsOf(tree, sourcesIn(tree.files(), ['master/']), cache)).dependencies;
 }
 
 /**
  * The deck's files that `paths` import, themselves among them, the media they import (media.json's
  * names, and globs' patterns) and the dependencies of deck.json, through every import they make.
- * Compiles them; never runs them.
+ * Compiles them, but for what `cache` has of the deck's build; never runs them.
  */
 export async function importsOf(
   tree: DeckTree,
   paths: string[],
+  cache?: BuildCache,
 ): Promise<{
   files: string[];
   media: { names: string[]; patterns: string[] };
   dependencies: Record<string, string>;
 }> {
   const dependencies = parseDeckJson(readText(tree, 'deck.json')).deck?.dependencies ?? {};
-  const { compiled } = await compileGraph(tree, paths, { scenes: new Set(), dependencies });
+  // As the build compiled them, or the cache has nothing of a scene.
+  const scenes = new Set(paths.filter((path) => path.startsWith('scenes/')));
+  const { compiled } = await compileGraph(tree, paths, { cache, scenes, dependencies });
   const refs = [...compiled.values()].flatMap((file) => file.analysis.media);
   const named = (pattern: boolean) =>
     [...new Set(refs.filter((ref) => !!ref.pattern === pattern).map((ref) => ref.name))].sort();

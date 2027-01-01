@@ -1,5 +1,5 @@
 export type * from './types.ts';
-export { BuildCache, buildDeck, importsOf } from './build.ts';
+export { BuildCache, buildDeck, importsOf, masterDependencies, staticImports } from './build.ts';
 export type { BuildResult } from './build.ts';
 export { exportsBeats } from './analyze.ts';
 export {

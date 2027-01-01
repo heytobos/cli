@@ -157,6 +157,9 @@ export function titleRefusal(title: unknown, where = 'A title'): string | undefi
     return `${where} must be a non-empty string.`;
   if (title.trim().length > TITLE_MAX)
     return `${where} is ${title.trim().length} characters; at most ${TITLE_MAX}.`;
+  // A line break in it would fake a line of what lists it, such as `tobos ls`.
+  if (/[\p{Cc}\u2028\u2029]/u.test(title.trim()))
+    return `${where} can’t hold a control character, such as a line break or a tab.`;
   return undefined;
 }
 

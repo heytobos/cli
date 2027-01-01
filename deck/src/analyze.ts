@@ -1151,7 +1151,14 @@ export function exportsBeats(source: string): boolean {
   try {
     ast = parseSvelte(source, { modern: true });
   } catch {
-    return /<script[^>]*\bmodule\b[^>]*>[\s\S]*\bexport\b[\s\S]*\bbeats\b/.test(source);
+    // Apart, as one pattern for them all takes minutes on a file made to be slow.
+    for (const tag of source.matchAll(/<script([^<>]*)>/g)) {
+      if (!/\bmodule\b/.test(tag[1]!)) continue;
+      const rest = source.slice(tag.index + tag[0].length);
+      const at = rest.search(/\bexport\b/);
+      return at >= 0 && /\bbeats\b/.test(rest.slice(at));
+    }
+    return false;
   }
   const exports: Exports = { names: [], from: [], all: [] };
   readExports(ast.module?.content as unknown as Node | undefined, exports);

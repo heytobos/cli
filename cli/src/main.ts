@@ -2,7 +2,7 @@ import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { VERSION } from './api.ts';
 import type { Args } from './commands.ts';
 import { commandHelp, HELP } from './help.ts';
-import { CliError, createOutput, EXIT, update } from './out.ts';
+import { CliError, createOutput, EXIT, terminalText, update } from './out.ts';
 import { refresh } from './skill.ts';
 import { TABLE } from './table.ts';
 
@@ -18,7 +18,9 @@ async function main(argv: string[]) {
     const asked = name === 'help' ? rest[0] : undefined;
     const help = asked ? commandHelp(asked, rest[1]) : HELP;
     if (help === undefined) {
-      process.stderr.write(`tobos: Unknown command "${asked}". \`tobos help\` lists them.\n`);
+      process.stderr.write(
+        terminalText(`tobos: Unknown command "${asked}". \`tobos help\` lists them.\n`),
+      );
       process.exitCode = EXIT.error;
     } else process.stdout.write(help);
     return;
@@ -40,6 +42,8 @@ async function main(argv: string[]) {
         allowPositionals: true,
       });
     } catch (error) {
+      if (name === 'check' && (error as Error).message.startsWith("Unknown option '--types'"))
+        throw new CliError('`tobos check --types` has been removed. Run `tobos check`.');
       throw new CliError(`${(error as Error).message}. \`tobos help\` shows the options.`);
     }
     if (parsed.values.help) {
@@ -62,10 +66,10 @@ async function main(argv: string[]) {
       process.stdout.write(
         `${JSON.stringify({ ok: false, error: message, ...(known ? error.extra : {}), ...(update ? { update } : {}) })}\n`,
       );
-    else process.stderr.write(`tobos: ${message}\n`);
+    else process.stderr.write(`tobos: ${terminalText(message)}\n`);
     process.exitCode = known ? error.exit : EXIT.error;
   }
-  if (update && !json) process.stderr.write(`${update}\n`);
+  if (update && !json) process.stderr.write(`${terminalText(update)}\n`);
 }
 
 await main(process.argv.slice(2));

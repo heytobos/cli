@@ -1,6 +1,7 @@
 /**
- * A working copy of a deck: every file in its folder but `.tobos/`, `.git/`, `node_modules/`,
- * `sources/` and any `.DS_Store`. `.tobos/base.json` says which deck and server it is of, the
+ * A working copy holds the deck's folders and, beside them, only the files TOP names. It leaves out
+ * dotfiles, what tools load by its name (LOADED), `node_modules/` and `sources/`.
+ * `.tobos/base.json` says which deck and server the copy is of, the
  * version it is in step with, and each file's SHA-256 there. No git: the server keeps the versions.
  */
 import { execFileSync } from 'node:child_process';
@@ -44,6 +45,24 @@ export interface Copy {
 const BASE = join('.tobos', 'base.json');
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOT_THE_DECK = new Set(['.tobos', '.git', 'node_modules', 'sources']);
+/**
+ * The files at a deck's top. Any other may be one that a tool or a shell runs by its name. Markdown
+ * only says something: a team's AGENTS.md is for its AIs to read.
+ */
+const TOP = /^(?:(?:deck|media|theme)\.json|.+\.md)$/;
+/** What runs, or changes what a tool may do, by its name alone in the folders below. */
+const LOADED =
+  /^(?:package\.(?:json5?|yaml)|pnpm-workspace\.yaml|(?:opencode|crush|tui)\.jsonc?|bunfig\.toml|cargo\.toml|binding\.gyp|mise|mise(?:\..+)?\.toml|node_modules|.+\.config\..+)$/;
+/** Files Windows runs, a script only where a command's name, typed in its folder, would find it. */
+const RUN =
+  /^(?:.+\.(?:exe|com|bat|cmd|vb[se]|jse|ws[fh]|msc)|(?:git|gh|node|npm|npx|pnpm|yarn|bun|deno|python3?|py|uv|ffmpeg|code|claude|codex|gemini|opencode|tobos)\.js)$/;
+/**
+ * Other spellings of a name on a disk Windows reads, which a Mac or Linux may write to as well: a
+ * separator, a file's own stream (`package.json::$DATA`), a short name, an end it drops.
+ */
+const WINDOWS_ALIAS = /\\|:(?:[:$]|$)|^[^.~]{1,6}~\d+(?:\.[^.]{0,3})?$|[. ]$/;
+/** Left out without a word: git's own, which many copies have, and what a Mac's Finder writes. */
+const UNSAID = /(?:^|\/)\.(?:git(?:ignore)?|DS_Store|_[^/]*)(?:\/|$)/;
 
 export function parseId(id: string): string {
   if (!ID.test(id)) throw new CliError(`"${id}" is not a deck's id; \`tobos ls\` lists them.`);
@@ -85,14 +104,34 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
  * out. One that isn't, the copy neither writes nor keeps in its base, so a push never deletes it.
  */
 function held(path: string): boolean {
-  const parts = path.split('/');
-  return (
-    parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\')) &&
-    // Any case: a disk that ignores it would write `.TOBOS/` over the copy's own `.tobos/`.
-    !NOT_THE_DECK.has(parts[0]!.toLowerCase()) &&
-    !parts.includes('.DS_Store')
-  );
+  return path.split('/').every((part, depth, parts) => {
+    // Upper case first: a Mac's disk takes ſ for S.
+    const name = part
+      .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+      .toUpperCase()
+      .toLowerCase();
+    return (
+      name !== '' &&
+      !name.startsWith('.') &&
+      !WINDOWS_ALIAS.test(name) &&
+      // There any colon opens a stream, or a drive; elsewhere it is a letter, as in `Shot 10:30.png`.
+      !(process.platform === 'win32' && name.includes(':')) &&
+      !LOADED.test(name) &&
+      // A folder never runs: `media/example.com/` is one.
+      !(depth === parts.length - 1 && RUN.test(name)) &&
+      // With a file HEAD, git takes a folder for a repository, and runs what its config names.
+      (name !== 'head' || depth < parts.length - 1) &&
+      (depth !== 0 || (parts.length === 1 ? TOP.test(name) : !NOT_THE_DECK.has(name)))
+    );
+  });
 }
+
+/** Whether a file left out at the top would be held in a folder. */
+export const fitsFolder = (path: string) => !path.includes('/') && held(`data/${path}`);
+
+/** What an older CLI pulled from the deck that the copy now leaves out, and is there still. */
+export const pulledBefore = ({ root, base }: Copy) =>
+  Object.keys(base.files).filter((path) => !held(path) && existsSync(join(root, path)));
 
 /** Whether a link stands anywhere on the way to `path` in the copy: nothing is written there. */
 function throughLink(root: string, path: string): boolean {
@@ -109,13 +148,17 @@ function throughLink(root: string, path: string): boolean {
 }
 
 /** Every file of the copy, by path with `/`, and its SHA-256. Links are none. */
-export function copyFiles(root: string): Map<string, string> {
+export function copyFiles(root: string, skipped?: (path: string) => void): Map<string, string> {
   const files = new Map<string, string>();
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       const name = relative(root, path).split(sep).join('/');
-      if ((dir === root && NOT_THE_DECK.has(entry.name)) || entry.name === '.DS_Store') continue;
+      if (!held(entry.isDirectory() ? `${name}/file` : name)) {
+        if (!UNSAID.test(name) && !(dir === root && NOT_THE_DECK.has(entry.name)))
+          skipped?.(entry.isDirectory() ? `${name}/` : name);
+        continue;
+      }
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile()) files.set(name, sha256(readFileSync(path)));
     }
@@ -148,6 +191,8 @@ export interface Pulled {
   rev: string | null;
   changed: string[];
   conflicts: string[];
+  /** What the deck holds and the copy doesn't, for the person to hear of. */
+  leftOut: string[];
 }
 
 /**
@@ -169,6 +214,7 @@ export async function pullInto(
   // Maps, not objects: a file may be called __proto__, which an object would answer for.
   const was = new Map(Object.entries(base?.files ?? {}));
   const next = new Map([...now.hashes].filter(([path]) => held(path)));
+  const leftOut = [...now.hashes.keys()].filter((path) => !held(path) && !UNSAID.test(path));
   const changed: string[] = [];
   const conflicts: string[] = [];
   /** The bytes of a media file, once each hash; null if the server can't give it now. */
@@ -246,7 +292,7 @@ export async function pullInto(
     files: Object.fromEntries(next),
     ...(base?.outline === undefined ? {} : { outline: base.outline }),
   });
-  return { rev: now.rev, changed, conflicts };
+  return { rev: now.rev, changed, conflicts, leftOut };
 }
 
 function marked(ours: string, theirs: string): string {
@@ -306,13 +352,16 @@ export async function baseOfClone(root: string): Promise<Base> {
 }
 
 /** What a push sends: each file the copy changed since its base, and each it deleted. */
-export function changesOf(copy: Copy): { path: string; hash: string | null }[] {
-  const local = copyFiles(copy.root);
+export function changesOf(
+  copy: Copy,
+  skipped?: (path: string) => void,
+): { path: string; hash: string | null }[] {
+  const local = copyFiles(copy.root, skipped);
   const changes: { path: string; hash: string | null }[] = [];
   for (const [path, hash] of local)
     if (path !== 'media.json' && copy.base.files[path] !== hash) changes.push({ path, hash });
   for (const path of Object.keys(copy.base.files))
-    if (path !== 'media.json' && !local.has(path)) changes.push({ path, hash: null });
+    if (path !== 'media.json' && held(path) && !local.has(path)) changes.push({ path, hash: null });
   return changes;
 }
 
